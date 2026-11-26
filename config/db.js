@@ -341,7 +341,28 @@ async function initializeDatabase(db) {
     )
   `);
 
-  // 11. Create Performance Indexes
+  // 12. Expenses Table (Phase 5: Hostel Expenses & Accounting)
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS expenses (
+      id SERIAL PRIMARY KEY,
+      title VARCHAR(255) NOT NULL,
+      category VARCHAR(100) NOT NULL,
+      amount NUMERIC(12, 2) NOT NULL,
+      expenseDate DATE NOT NULL DEFAULT CURRENT_DATE,
+      vendorName VARCHAR(255),
+      paymentMode VARCHAR(100) NOT NULL DEFAULT 'Cash',
+      referenceNumber VARCHAR(255),
+      paymentStatus VARCHAR(50) NOT NULL DEFAULT 'paid',
+      billUrl TEXT,
+      billPublicId VARCHAR(255),
+      notes TEXT,
+      createdBy INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  // Create Performance Indexes
   await db.query(`
     CREATE INDEX IF NOT EXISTS idx_beds_roomid ON beds(roomId);
     CREATE INDEX IF NOT EXISTS idx_beds_status ON beds(status);
@@ -349,18 +370,27 @@ async function initializeDatabase(db) {
     CREATE INDEX IF NOT EXISTS idx_students_roomid ON students(roomId);
     CREATE INDEX IF NOT EXISTS idx_students_bedid ON students(bedId);
     CREATE INDEX IF NOT EXISTS idx_students_userid ON students(userId);
+    CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(expenseDate);
+    CREATE INDEX IF NOT EXISTS idx_expenses_category ON expenses(category);
+    CREATE INDEX IF NOT EXISTS idx_expenses_status ON expenses(paymentStatus);
   `).catch((err) => { console.error('Index creation notice:', err.message); });
 
-  // Seed default admin
+  // Seed or update default admin credentials
   const defaultAdminEmail = 'joelramireddy@gmail.com';
+  const defaultAdminPassword = 'pardhusadhu5@gmail.com';
+  const hashedAdminPassword = await bcrypt.hash(defaultAdminPassword, 10);
+
   const { rows: adminRows } = await db.query('SELECT * FROM users WHERE email = $1', [defaultAdminEmail]);
   if (!adminRows[0]) {
-    const hashedPassword = await bcrypt.hash('Akshaya@2026', 10);
     await db.query(
       `INSERT INTO users (name, email, phone, password, role) VALUES ($1, $2, $3, $4, $5)`,
-      ['Joel Ramireddy', defaultAdminEmail, '9885297517', hashedPassword, 'admin']
+      ['Joel Ramireddy', defaultAdminEmail, '9885297517', hashedAdminPassword, 'admin']
     );
-    console.log('Seeded admin account: joelramireddy@gmail.com');
+    console.log('Seeded admin account: ' + defaultAdminEmail);
+  } else {
+    // Keep admin password synchronized with configured credentials
+    await db.query('UPDATE users SET password = $1, role = $2 WHERE email = $3', [hashedAdminPassword, 'admin', defaultAdminEmail]);
+    console.log('Updated admin credentials for: ' + defaultAdminEmail);
   }
 
   // Check if standard rooms (101, 102, 201, 301, etc.) exist
@@ -458,6 +488,103 @@ async function initializeDatabase(db) {
       console.log('Seeded default hostel settings.');
     } catch (err) {
       console.error('Settings Seeding Error:', err);
+    }
+  }
+
+  // Seed sample initial expenses if empty
+  const { rows: expenseCounts } = await db.query('SELECT COUNT(*) as count FROM expenses').catch(() => ({ rows: [{ count: 0 }] }));
+  if (expenseCounts && parseInt(expenseCounts[0].count) === 0) {
+    try {
+      const sampleExpenses = [
+        {
+          title: 'TSSPDCL Monthly Commercial Electricity Bill',
+          category: 'Electricity',
+          amount: 14850.00,
+          expenseDate: new Date().toISOString().slice(0, 10),
+          vendorName: 'Southern Power Distribution Co.',
+          paymentMode: 'UPI',
+          referenceNumber: 'TXN-ELEC-98201',
+          paymentStatus: 'paid',
+          notes: 'Hostel Main Block + Penthouse meters'
+        },
+        {
+          title: 'Drinking Water Tanker Delivery (4 Tankers)',
+          category: 'Water',
+          amount: 3600.00,
+          expenseDate: new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10),
+          vendorName: 'Sri Sai Water Supply',
+          paymentMode: 'Cash',
+          referenceNumber: 'REC-WAT-4410',
+          paymentStatus: 'paid',
+          notes: 'RO filtration tank refilling'
+        },
+        {
+          title: 'Weekly Vegetable & Grocery Provisioning',
+          category: 'Food',
+          amount: 22400.00,
+          expenseDate: new Date(Date.now() - 5 * 86400000).toISOString().slice(0, 10),
+          vendorName: 'Sri Venkateshwara Wholesale Traders',
+          paymentMode: 'Bank Transfer',
+          referenceNumber: 'NEFT-FOOD-87291',
+          paymentStatus: 'paid',
+          notes: 'Rice, dal, oil, cooking gas cylinders, fresh veggies'
+        },
+        {
+          title: 'Cook & Kitchen Assistant Monthly Wages',
+          category: 'Salaries',
+          amount: 28000.00,
+          expenseDate: new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10),
+          vendorName: 'Hostel Kitchen Staff',
+          paymentMode: 'Bank Transfer',
+          referenceNumber: 'SAL-OCT-01',
+          paymentStatus: 'paid',
+          notes: 'Head cook + 2 assistants'
+        },
+        {
+          title: 'Hostel Cleaning & Housekeeping Supplies',
+          category: 'Cleaning',
+          amount: 3250.00,
+          expenseDate: new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10),
+          vendorName: 'Balaji Supermart',
+          paymentMode: 'UPI',
+          referenceNumber: 'UPI-CLN-1029',
+          paymentStatus: 'paid',
+          notes: 'Disinfectants, mops, phenyl, dustbins'
+        },
+        {
+          title: 'Plumbing Repairs & Bathroom Tap Replacements',
+          category: 'Maintenance',
+          amount: 4500.00,
+          expenseDate: new Date(Date.now() - 12 * 86400000).toISOString().slice(0, 10),
+          vendorName: 'Ghatkesar Plumbing Works',
+          paymentMode: 'Cash',
+          referenceNumber: 'VOUCH-MNT-51',
+          paymentStatus: 'paid',
+          notes: 'Floor 1 & 2 washroom fixture maintenance'
+        },
+        {
+          title: 'ACT Fibernet Commercial High-Speed Wi-Fi',
+          category: 'Others',
+          amount: 2360.00,
+          expenseDate: new Date(Date.now() - 15 * 86400000).toISOString().slice(0, 10),
+          vendorName: 'ACT Fibernet Corp',
+          paymentMode: 'UPI',
+          referenceNumber: 'ACT-OCT-9902',
+          paymentStatus: 'paid',
+          notes: '300 Mbps unlimited plan with 4 mesh routers'
+        }
+      ];
+
+      for (const exp of sampleExpenses) {
+        await db.query(
+          `INSERT INTO expenses (title, category, amount, expenseDate, vendorName, paymentMode, referenceNumber, paymentStatus, notes)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          [exp.title, exp.category, exp.amount, exp.expenseDate, exp.vendorName, exp.paymentMode, exp.referenceNumber, exp.paymentStatus, exp.notes]
+        );
+      }
+      console.log('Seeded sample hostel expenses across all operational categories.');
+    } catch (err) {
+      console.error('Expense Seeding Error:', err.message);
     }
   }
 }
