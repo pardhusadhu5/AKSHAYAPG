@@ -645,341 +645,40 @@
         <button class="food-tab-btn" data-day="sunday">Sun</button>
       </div>
       
-      <!-- Monday Menu -->
+      <!-- Dynamic Day Containers (Loaded from PostgreSQL /api/food/weekly) -->
       <div class="food-menu-content active" id="monday">
-        <div class="food-card glass-card">
-          <span class="food-icon">🌅</span>
-          <h4>Breakfast</h4>
-          <h3>Idli & Vada</h3>
-          <ul class="food-items-list">
-            <li>Soft Steamed Idli (3 pcs)</li>
-            <li>Crispy Urad Dal Vada</li>
-            <li>Coconut Chutney</li>
-            <li>Hot Sambar</li>
-            <li>Tea / Coffee</li>
-          </ul>
-        </div>
-        <div class="food-card glass-card">
-          <span class="food-icon">☀️</span>
-          <h4>Lunch</h4>
-          <h3>South Indian Meal</h3>
-          <ul class="food-items-list">
-            <li>Steaming Hot Rice</li>
-            <li>Tomato Pappu (Dal)</li>
-            <li>Mixed Vegetable Fry</li>
-            <li>Traditional Rasam</li>
-            <li>Fresh Curd & Appalam</li>
-          </ul>
-        </div>
-        <div class="food-card glass-card">
-          <span class="food-icon">🌇</span>
-          <h4>Evening Snacks</h4>
-          <h3>Onion Pakoda</h3>
-          <ul class="food-items-list">
-            <li>Crispy Onion Pakoda</li>
-            <li>Green Chutney</li>
-            <li>Hot Filter Coffee</li>
-            <li>Ginger Tea</li>
-          </ul>
-        </div>
-        <div class="food-card glass-card">
-          <span class="food-icon">🌙</span>
-          <h4>Dinner</h4>
-          <h3>Chapati & Gravy</h3>
-          <ul class="food-items-list">
-            <li>Soft Wheat Chapati (3 pcs)</li>
-            <li>Paneer Butter Masala</li>
-            <li>White Rice</li>
-            <li>Traditional Sambar</li>
-            <li>Pickle & Curd</li>
-          </ul>
+        <div class="food-card glass-card" style="grid-column: 1 / -1; text-align:center;">
+          <p style="margin:0;">Loading published menu...</p>
         </div>
       </div>
-      
-      <!-- Tuesday Menu -->
       <div class="food-menu-content" id="tuesday">
-        <div class="food-card glass-card">
-          <span class="food-icon">🌅</span>
-          <h4>Breakfast</h4>
-          <h3>Mysore Masala Dosa</h3>
-          <ul class="food-items-list">
-            <li>Crispy Butter Masala Dosa</li>
-            <li>Potato Masala Stuffing</li>
-            <li>Red Garlic Chutney</li>
-            <li>Allam (Ginger) Chutney</li>
-            <li>Tea / Coffee</li>
-          </ul>
-        </div>
-        <div class="food-card glass-card">
-          <span class="food-icon">☀️</span>
-          <h4>Lunch</h4>
-          <h3>Veg Pulao Meal</h3>
-          <ul class="food-items-list">
-            <li>Aromatic Vegetable Pulao</li>
-            <li>Onion Raita</li>
-            <li>Steamed White Rice</li>
-            <li>Rasam & Papad</li>
-            <li>Fresh Butter Milk</li>
-          </ul>
-        </div>
-        <div class="food-card glass-card">
-          <span class="food-icon">🌇</span>
-          <h4>Evening Snacks</h4>
-          <h3>Aloo Bonda</h3>
-          <ul class="food-items-list">
-            <li>Potato Battered Dumplings</li>
-            <li>Spicy Garlic Dip</li>
-            <li>Filter Tea / Coffee</li>
-          </ul>
-        </div>
-        <div class="food-card glass-card">
-          <span class="food-icon">🌙</span>
-          <h4>Dinner</h4>
-          <h3>Roti & Veg Kadai</h3>
-          <ul class="food-items-list">
-            <li>Phulka / Roti (3 pcs)</li>
-            <li>Kadai Vegetable Gravy</li>
-            <li>White Rice</li>
-            <li>Curd Rice & Pickle</li>
-          </ul>
+        <div class="food-card glass-card" style="grid-column: 1 / -1; text-align:center;">
+          <p style="margin:0;">Loading published menu...</p>
         </div>
       </div>
-
-      <!-- Wednesday Menu -->
       <div class="food-menu-content" id="wednesday">
-        <div class="food-card glass-card">
-          <span class="food-icon">🌅</span>
-          <h4>Breakfast</h4>
-          <h3>Rava Khara Bath</h3>
-          <ul class="food-items-list">
-            <li>Spicy Sooji Upma</li>
-            <li>Sweet Kesari Bath</li>
-            <li>Coconut Chutney</li>
-            <li>Tea / Coffee</li>
-          </ul>
-        </div>
-        <div class="food-card glass-card">
-          <span class="food-icon">☀️</span>
-          <h4>Lunch</h4>
-          <h3>Special Chicken Curry</h3>
-          <ul class="food-items-list">
-            <li>Home Style Chicken Curry</li>
-            <li>Aloo Jeera (Veg alternative)</li>
-            <li>Hot Rice & Dal</li>
-            <li>Rasam & Papad</li>
-          </ul>
-        </div>
-        <div class="food-card glass-card">
-          <span class="food-icon">🌇</span>
-          <h4>Evening Snacks</h4>
-          <h3>Samosa</h3>
-          <ul class="food-items-list">
-            <li>Crispy Punjabi Samosa</li>
-            <li>Sweet Tamarind Chutney</li>
-            <li>Hot Milk / Tea</li>
-          </ul>
-        </div>
-        <div class="food-card glass-card">
-          <span class="food-icon">🌙</span>
-          <h4>Dinner</h4>
-          <h3>Chapati & Egg Bhurji</h3>
-          <ul class="food-items-list">
-            <li>Hot Chapati (3 pcs)</li>
-            <li>Spicy Egg Bhurji / Curry</li>
-            <li>Alu Fry (Veg Option)</li>
-            <li>White Rice & Sambar</li>
-          </ul>
+        <div class="food-card glass-card" style="grid-column: 1 / -1; text-align:center;">
+          <p style="margin:0;">Loading published menu...</p>
         </div>
       </div>
-
-      <!-- Thursday Menu -->
       <div class="food-menu-content" id="thursday">
-        <div class="food-card glass-card">
-          <span class="food-icon">🌅</span>
-          <h4>Breakfast</h4>
-          <h3>Poori Saagu</h3>
-          <ul class="food-items-list">
-            <li>Puffed Wheat Poori (3 pcs)</li>
-            <li>Potato Peas Saagu</li>
-            <li>Coconut Chutney</li>
-            <li>Tea / Coffee</li>
-          </ul>
-        </div>
-        <div class="food-card glass-card">
-          <span class="food-icon">☀️</span>
-          <h4>Lunch</h4>
-          <h3>Curd Rice & Meal</h3>
-          <ul class="food-items-list">
-            <li>Steaming Rice</li>
-            <li>Bendakaya Pullakura (Okra)</li>
-            <li>Curd Rice with Pomegranate</li>
-            <li>Tomato Rasam & Papad</li>
-          </ul>
-        </div>
-        <div class="food-card glass-card">
-          <span class="food-icon">🌇</span>
-          <h4>Evening Snacks</h4>
-          <h3>Mirchi Bajji</h3>
-          <ul class="food-items-list">
-            <li>Spicy Pepper Fritters</li>
-            <li>Stuffed Onion Lemon Mix</li>
-            <li>Hot Filter Coffee</li>
-          </ul>
-        </div>
-        <div class="food-card glass-card">
-          <span class="food-icon">🌙</span>
-          <h4>Dinner</h4>
-          <h3>Roti & Dal Fry</h3>
-          <ul class="food-items-list">
-            <li>Phulka / Roti (3 pcs)</li>
-            <li>Yellow Dal Tadka</li>
-            <li>White Rice</li>
-            <li>Rasam & Appalam</li>
-            <li>Fresh Curd</li>
-          </ul>
+        <div class="food-card glass-card" style="grid-column: 1 / -1; text-align:center;">
+          <p style="margin:0;">Loading published menu...</p>
         </div>
       </div>
-
-      <!-- Friday Menu -->
       <div class="food-menu-content" id="friday">
-        <div class="food-card glass-card">
-          <span class="food-icon">🌅</span>
-          <h4>Breakfast</h4>
-          <h3>Semiya Upma</h3>
-          <ul class="food-items-list">
-            <li>Roasted Vermicelli Upma</li>
-            <li>Coconut Chutney</li>
-            <li>Tomato Chutney</li>
-            <li>Tea / Coffee</li>
-          </ul>
-        </div>
-        <div class="food-card glass-card">
-          <span class="food-icon">☀️</span>
-          <h4>Lunch</h4>
-          <h3>Andhra Meals</h3>
-          <ul class="food-items-list">
-            <li>White Rice & Ghee</li>
-            <li>Leafy Green Pappu (Dal)</li>
-            <li>Potato Fry</li>
-            <li>Majjiga Pulusu (Buttermilk curry)</li>
-            <li>Papad & Pickle</li>
-          </ul>
-        </div>
-        <div class="food-card glass-card">
-          <span class="food-icon">🌇</span>
-          <h4>Evening Snacks</h4>
-          <h3>Sweet Corn Salad</h3>
-          <ul class="food-items-list">
-            <li>Healthy Steamed Butter Corn</li>
-            <li>Lime & Chat Masala Dressing</li>
-            <li>Hot Milk / Tea</li>
-          </ul>
-        </div>
-        <div class="food-card glass-card">
-          <span class="food-icon">🌙</span>
-          <h4>Dinner</h4>
-          <h3>Chapati & Veg Kurma</h3>
-          <ul class="food-items-list">
-            <li>Soft Chapati (3 pcs)</li>
-            <li>Mixed Vegetable Kurma</li>
-            <li>Rice & Sambar</li>
-            <li>Curd & Pickle</li>
-          </ul>
+        <div class="food-card glass-card" style="grid-column: 1 / -1; text-align:center;">
+          <p style="margin:0;">Loading published menu...</p>
         </div>
       </div>
-
-      <!-- Saturday Menu -->
       <div class="food-menu-content" id="saturday">
-        <div class="food-card glass-card">
-          <span class="food-icon">🌅</span>
-          <h4>Breakfast</h4>
-          <h3>Poha & Sev</h3>
-          <ul class="food-items-list">
-            <li>Light Steamed Onion Poha</li>
-            <li>Crispy Sev Garnishing</li>
-            <li>Lemon Slices</li>
-            <li>Tea / Coffee</li>
-          </ul>
-        </div>
-        <div class="food-card glass-card">
-          <span class="food-icon">☀️</span>
-          <h4>Lunch</h4>
-          <h3>Lemon Rice Meal</h3>
-          <ul class="food-items-list">
-            <li>Tangy Lemon Rice</li>
-            <li>White Rice & Dal</li>
-            <li>Aloo Tomato Gravy</li>
-            <li>Rasam & Sandige (Papad)</li>
-          </ul>
-        </div>
-        <div class="food-card glass-card">
-          <span class="food-icon">🌇</span>
-          <h4>Evening Snacks</h4>
-          <h3>Medu Vada</h3>
-          <ul class="food-items-list">
-            <li>Crispy Lentil Vada (2 pcs)</li>
-            <li>Sambar Dip</li>
-            <li>Filter Tea / Coffee</li>
-          </ul>
-        </div>
-        <div class="food-card glass-card">
-          <span class="food-icon">🌙</span>
-          <h4>Dinner</h4>
-          <h3>Jeera Rice & Dal Makhani</h3>
-          <ul class="food-items-list">
-            <li>Fragrant Jeera Rice</li>
-            <li>Rich Punjabi Dal Makhani</li>
-            <li>Soft Roti (2 pcs)</li>
-            <li>Curd Rice & Onion Rings</li>
-          </ul>
+        <div class="food-card glass-card" style="grid-column: 1 / -1; text-align:center;">
+          <p style="margin:0;">Loading published menu...</p>
         </div>
       </div>
-
-      <!-- Sunday Menu -->
       <div class="food-menu-content" id="sunday">
-        <div class="food-card glass-card">
-          <span class="food-icon">🌅</span>
-          <h4>Breakfast</h4>
-          <h3>Set Dosa System</h3>
-          <ul class="food-items-list">
-            <li>Sponge Set Dosa (3 pcs)</li>
-            <li>Vegetable Saagu</li>
-            <li>Chana Dal Chutney</li>
-            <li>Tea / Coffee</li>
-          </ul>
-        </div>
-        <div class="food-card glass-card">
-          <span class="food-icon">☀️</span>
-          <h4>Lunch</h4>
-          <h3>Akshaya Special Biryani</h3>
-          <ul class="food-items-list">
-            <li>Spicy Chicken Dum Biryani</li>
-            <li>Veg Paneer Dum Biryani</li>
-            <li>Onion Salan & Raita</li>
-            <li>Gulab Jamun (Sweet dessert)</li>
-          </ul>
-        </div>
-        <div class="food-card glass-card">
-          <span class="food-icon">🌇</span>
-          <h4>Evening Snacks</h4>
-          <h3>Hot Onion Samosa</h3>
-          <ul class="food-items-list">
-            <li>Mini Onion Samosa</li>
-            <li>Mint Garlic Chutney</li>
-            <li>Ginger Tea / Coffee</li>
-          </ul>
-        </div>
-        <div class="food-card glass-card">
-          <span class="food-icon">🌙</span>
-          <h4>Dinner</h4>
-          <h3>Light South Indian Meal</h3>
-          <ul class="food-items-list">
-            <li>White Rice</li>
-            <li>Hot Rasam</li>
-            <li>Cabbage Poriyal</li>
-            <li>Crispy Papad</li>
-            <li>Fresh Curd Rice</li>
-          </ul>
+        <div class="food-card glass-card" style="grid-column: 1 / -1; text-align:center;">
+          <p style="margin:0;">Loading published menu...</p>
         </div>
       </div>
     </div>

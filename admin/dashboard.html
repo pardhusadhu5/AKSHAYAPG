@@ -1886,7 +1886,7 @@
           </div>
 
           <!-- Days Tabs -->
-          <div style="display:flex; gap:8px; overflow-x:auto; padding-bottom:10px; margin-bottom:20px; border-bottom:1px solid #e2e8f0;">
+          <div style="display:flex; gap:8px; overflow-x:auto; padding-bottom:10px; margin-bottom:14px; border-bottom:1px solid #e2e8f0;">
             <button class="btn btn-outline admin-day-btn" onclick="selectAdminMenuDay('Monday')" id="adminTabMonday">Monday</button>
             <button class="btn btn-outline admin-day-btn" onclick="selectAdminMenuDay('Tuesday')" id="adminTabTuesday">Tuesday</button>
             <button class="btn btn-outline admin-day-btn" onclick="selectAdminMenuDay('Wednesday')" id="adminTabWednesday">Wednesday</button>
@@ -1894,6 +1894,24 @@
             <button class="btn btn-outline admin-day-btn" onclick="selectAdminMenuDay('Friday')" id="adminTabFriday">Friday</button>
             <button class="btn btn-outline admin-day-btn" onclick="selectAdminMenuDay('Saturday')" id="adminTabSaturday">Saturday</button>
             <button class="btn btn-outline admin-day-btn" onclick="selectAdminMenuDay('Sunday')" id="adminTabSunday">Sunday</button>
+          </div>
+
+          <!-- Date Override & Quick Item Actions Bar -->
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:#f8fafc; padding:12px 14px; border-radius:8px; border:1px solid #e2e8f0; margin-bottom:18px;">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <label for="adminFoodDateScope" style="font-size:0.78rem; font-weight:700; color:var(--primary-deep); text-transform:uppercase;">Schedule Mode:</label>
+              <input type="date" id="adminFoodDateScope" class="form-input" onchange="onAdminFoodDateChange(this.value)" style="height:34px; font-size:0.82rem; width:165px; padding:4px 8px;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="clearAdminFoodDateScope()" id="adminFoodClearDateBtn" style="display:none; padding:5px 10px; font-size:0.78rem;">Back to Weekly Template</button>
+              <span id="adminFoodScopeBadge" style="font-size:0.76rem; font-weight:700; color:#047857; background:#ecfdf5; border:1px solid #a7f3d0; padding:3px 9px; border-radius:12px;">Editing Weekly Template</span>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="publishSelectedDayDrafts()" id="adminFoodPublishDayBtn" style="padding:6px 12px; font-size:0.8rem; color:#047857; border-color:#a7f3d0; font-weight:700;">
+                Publish Selected Day
+              </button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="openFoodItemModal(null, currentAdminMenuDay, 'Breakfast')" style="padding:6px 14px; font-size:0.8rem; font-weight:700;">
+                + Add Food Item
+              </button>
+            </div>
           </div>
 
           <!-- Day Meals Editor Grid -->
@@ -3341,6 +3359,8 @@
         fetchRemindersList();
       } else if (panelId === 'complaintsPanel') {
         fetchComplaintsManagement();
+      } else if (panelId === 'foodPanel') {
+        fetchFoodManagement();
       }
     }
 
@@ -7127,12 +7147,21 @@
           } catch (err) {}
         });
 
+        adminEventSource.addEventListener('food_menu_updated', () => {
+          try {
+            const activePanel = document.querySelector('.panel-view.active');
+            if (activePanel && activePanel.id === 'foodPanel' && typeof fetchFoodManagement === 'function') {
+              fetchFoodManagement(true);
+            }
+          } catch (err) {}
+        });
+
         adminEventSource.onerror = () => {
           // EventSource auto-reconnects natively; fallback polling ensures no missed data
         };
       }
 
-      // Automatic fallback polling every 15 seconds when viewing Applications or Complaints panel
+      // Automatic fallback polling every 15 seconds when viewing Applications, Complaints, or Food panel
       if (applicationsPollTimer) clearInterval(applicationsPollTimer);
       applicationsPollTimer = setInterval(() => {
         const activePanel = document.querySelector('.panel-view.active');
@@ -7140,6 +7169,8 @@
           fetchApplications(true);
         } else if (activePanel && activePanel.id === 'complaintsPanel' && typeof fetchComplaintsManagement === 'function') {
           fetchComplaintsManagement(true);
+        } else if (activePanel && activePanel.id === 'foodPanel' && typeof fetchFoodManagement === 'function') {
+          fetchFoodManagement(true);
         }
       }, 15000);
 
@@ -7151,6 +7182,8 @@
             fetchApplications(true);
           } else if (activePanel && activePanel.id === 'complaintsPanel' && typeof fetchComplaintsManagement === 'function') {
             fetchComplaintsManagement(true);
+          } else if (activePanel && activePanel.id === 'foodPanel' && typeof fetchFoodManagement === 'function') {
+            fetchFoodManagement(true);
           }
         }
       });
@@ -9630,6 +9663,795 @@
       }
     }
 
+    // ==========================================
+    // PHASE 9: FOOD & MESS MANAGEMENT CONSOLE
+    // ==========================================
+    let currentAdminMenuDay = 'Monday';
+    let currentAdminFoodDate = '';
+    let cachedAdminFoodMenus = [];
+    let cachedAdminFoodItems = [];
+    let cachedDietaryRoster = [];
+    let cachedMessConfig = null;
+
+    function escapeFoodHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getAdminCurrentISTDayAndMeal() {
+      try {
+        const now = new Date();
+        const istDay = now.toLocaleDateString('en-US', { timeZone: 'Asia/Kolkata', weekday: 'long' });
+        const istDate = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+        const mins = istDate.getHours() * 60 + istDate.getMinutes();
+        const meal = mins < 630 ? 'Breakfast' : (mins < 930 ? 'Lunch' : 'Dinner');
+        return { day: istDay, meal };
+      } catch (_) {
+        return { day: 'Monday', meal: 'Lunch' };
+      }
+    }
+
+    function switchFoodSubTab(tab) {
+      const views = {
+        menu: 'foodViewMenu',
+        roster: 'foodViewRoster',
+        config: 'foodViewConfig',
+        complaints: 'foodViewComplaints'
+      };
+      const btns = {
+        menu: 'foodSubtabMenu',
+        roster: 'foodSubtabRoster',
+        config: 'foodSubtabConfig',
+        complaints: 'foodSubtabComplaints'
+      };
+
+      Object.keys(views).forEach(k => {
+        const vEl = document.getElementById(views[k]);
+        const bEl = document.getElementById(btns[k]);
+        if (vEl) vEl.style.display = k === tab ? 'block' : 'none';
+        if (bEl) {
+          if (k === tab) {
+            bEl.style.background = 'var(--primary-brand)';
+            bEl.style.color = 'white';
+            bEl.style.borderColor = 'var(--primary-brand)';
+          } else {
+            bEl.style.background = 'white';
+            bEl.style.color = '';
+            bEl.style.borderColor = '';
+          }
+        }
+      });
+
+      if (tab === 'complaints') fetchFoodComplaints();
+    }
+
+    async function fetchFoodManagement(silent = false) {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+
+      const istNow = getAdminCurrentISTDayAndMeal();
+      const todayEl = document.getElementById('foodMetricToday');
+      if (todayEl) todayEl.innerText = `${istNow.day} • ${istNow.meal}`;
+
+      if (!silent && (!cachedAdminFoodMenus.length && !cachedAdminFoodItems.length)) {
+        currentAdminMenuDay = istNow.day || 'Monday';
+      }
+
+      const gridEl = document.getElementById('adminDayMealsGrid');
+      if (gridEl && !silent) {
+        gridEl.innerHTML = '<div style="grid-column: 1/-1; text-align:center; padding:30px; color:var(--text-muted);">Loading meal schedules...</div>';
+      }
+
+      try {
+        const [menuRes, prefRes, cfgRes, compRes] = await Promise.all([
+          fetch('/api/food/admin/menu', { headers: { 'Authorization': `Bearer ${token}` } }),
+          fetch('/api/food/admin/preferences', { headers: { 'Authorization': `Bearer ${token}` } }),
+          fetch('/api/food/config'),
+          fetch('/api/food/admin/complaints', { headers: { 'Authorization': `Bearer ${token}` } })
+        ]);
+
+        const [menuData, prefData, cfgData, compData] = await Promise.all([
+          menuRes.json(),
+          prefRes.json(),
+          cfgRes.json(),
+          compRes.json()
+        ]);
+
+        if (menuData && menuData.success) {
+          cachedAdminFoodMenus = menuData.menu || [];
+          cachedAdminFoodItems = menuData.items || [];
+        } else if (gridEl) {
+          gridEl.innerHTML = `<div style="grid-column: 1/-1; text-align:center; padding:30px; color:#ef4444;">${escapeFoodHtml(menuData?.message || 'Failed to load food menus.')}</div>`;
+        }
+
+        if (prefData && prefData.success) {
+          cachedDietaryRoster = prefData.roster || [];
+          const m = prefData.metrics || {};
+          const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
+          setTxt('foodMetricSubscribers', m.messOptedCount || 0);
+          setTxt('foodMetricVeg', m.vegCount || 0);
+          setTxt('foodMetricNonVeg', m.nonVegCount || 0);
+          filterDietaryRoster();
+        }
+
+        if (cfgData && cfgData.success && cfgData.config) {
+          cachedMessConfig = cfgData.config;
+          const c = cfgData.config;
+          const enEl = document.getElementById('cfgMessEnabled');
+          const incEl = document.getElementById('cfgMessIncludedInRent');
+          const feeEl = document.getElementById('cfgMessMonthlyFee');
+          const bfEl = document.getElementById('cfgBreakfastTimings');
+          const lnEl = document.getElementById('cfgLunchTimings');
+          const dnEl = document.getElementById('cfgDinnerTimings');
+          if (enEl) enEl.checked = c.messEnabled !== false;
+          if (incEl) {
+            incEl.checked = c.messIncludedInRent !== false;
+            toggleMessFeeInput(incEl.checked);
+          }
+          if (feeEl) feeEl.value = c.messMonthlyFee ?? 2500;
+          if (bfEl) bfEl.value = c.breakfastTimings || '7:30 AM - 9:30 AM';
+          if (lnEl) lnEl.value = c.lunchTimings || '12:30 PM - 2:30 PM';
+          if (dnEl) dnEl.value = c.dinnerTimings || '7:30 PM - 9:30 PM';
+        }
+
+        if (compData && compData.success) {
+          const fcEl = document.getElementById('foodMetricComplaints');
+          if (fcEl) fcEl.innerText = compData.count ?? (compData.complaints || []).length;
+          renderFoodComplaintsTable(compData.complaints || []);
+        }
+
+        selectAdminMenuDay(currentAdminMenuDay || 'Monday');
+      } catch (err) {
+        console.error('fetchFoodManagement error:', err);
+        if (gridEl) {
+          gridEl.innerHTML = '<div style="grid-column: 1/-1; text-align:center; padding:30px; color:#ef4444;">Failed to load food management data from server.</div>';
+        }
+      }
+    }
+
+    function onAdminFoodDateChange(dateStr) {
+      currentAdminFoodDate = dateStr || '';
+      const clearBtn = document.getElementById('adminFoodClearDateBtn');
+      const scopeBadge = document.getElementById('adminFoodScopeBadge');
+      if (currentAdminFoodDate) {
+        try {
+          const [y, m, d] = currentAdminFoodDate.split('-').map(Number);
+          const weekday = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+          currentAdminMenuDay = weekday;
+        } catch (_) {}
+        if (clearBtn) clearBtn.style.display = 'inline-block';
+        if (scopeBadge) {
+          scopeBadge.innerText = `Date Override: ${currentAdminFoodDate} (${currentAdminMenuDay})`;
+          scopeBadge.style.background = '#eff6ff';
+          scopeBadge.style.color = '#1d4ed8';
+          scopeBadge.style.borderColor = '#bfdbfe';
+        }
+      } else {
+        clearAdminFoodDateScope();
+        return;
+      }
+      selectAdminMenuDay(currentAdminMenuDay);
+    }
+
+    function clearAdminFoodDateScope() {
+      currentAdminFoodDate = '';
+      const dateInput = document.getElementById('adminFoodDateScope');
+      const clearBtn = document.getElementById('adminFoodClearDateBtn');
+      const scopeBadge = document.getElementById('adminFoodScopeBadge');
+      if (dateInput) dateInput.value = '';
+      if (clearBtn) clearBtn.style.display = 'none';
+      if (scopeBadge) {
+        scopeBadge.innerText = 'Editing Weekly Template';
+        scopeBadge.style.background = '#ecfdf5';
+        scopeBadge.style.color = '#047857';
+        scopeBadge.style.borderColor = '#a7f3d0';
+      }
+      renderAdminDayMeals();
+    }
+
+    function selectAdminMenuDay(dayName) {
+      currentAdminMenuDay = dayName || 'Monday';
+
+      document.querySelectorAll('.admin-day-btn').forEach(btn => {
+        btn.style.background = 'white';
+        btn.style.color = '';
+        btn.style.borderColor = '';
+      });
+      const activeBtn = document.getElementById(`adminTab${currentAdminMenuDay}`);
+      if (activeBtn) {
+        activeBtn.style.background = 'var(--primary-brand)';
+        activeBtn.style.color = 'white';
+        activeBtn.style.borderColor = 'var(--primary-brand)';
+      }
+
+      renderAdminDayMeals();
+    }
+
+    function getAdminItemsForSlot(dayName, mealType) {
+      const targetDate = currentAdminFoodDate || '';
+      return cachedAdminFoodItems.filter(it => {
+        const itDay = String(it.dayofweek || it.dayOfWeek || '').toLowerCase();
+        const itMeal = String(it.mealtype || it.mealType || '').toLowerCase();
+        const itDate = it.applicabledate || it.applicableDate || '';
+        if (targetDate) {
+          return itDate === targetDate && itMeal === mealType.toLowerCase();
+        }
+        return !itDate && itDay === dayName.toLowerCase() && itMeal === mealType.toLowerCase();
+      }).sort((a, b) => (Number(a.displayorder || a.displayOrder || 1) - Number(b.displayorder || b.displayOrder || 1)) || (a.id - b.id));
+    }
+
+    function renderAdminDayMeals() {
+      const grid = document.getElementById('adminDayMealsGrid');
+      if (!grid) return;
+
+      const dayName = currentAdminMenuDay || 'Monday';
+      const mealTypes = ['Breakfast', 'Lunch', 'Dinner'];
+      const icons = { Breakfast: '🌅', Lunch: '☀️', Dinner: '🌙' };
+
+      grid.innerHTML = mealTypes.map(meal => {
+        const slotItems = getAdminItemsForSlot(dayName, meal);
+        const mealRow = !currentAdminFoodDate
+          ? cachedAdminFoodMenus.find(
+              m => String(m.dayofweek || '').toLowerCase() === dayName.toLowerCase()
+                && String(m.mealtype || '').toLowerCase() === meal.toLowerCase()
+            )
+          : null;
+
+        const defaultTimings = meal === 'Breakfast'
+          ? (cachedMessConfig?.breakfastTimings || '7:30 AM - 9:30 AM')
+          : meal === 'Lunch'
+            ? (cachedMessConfig?.lunchTimings || '12:30 PM - 2:30 PM')
+            : (cachedMessConfig?.dinnerTimings || '7:30 PM - 9:30 PM');
+        const timings = mealRow?.timings || slotItems.find(i => i.timings)?.timings || defaultTimings;
+
+        const hasDrafts = slotItems.some(i => String(i.status || '').toUpperCase() === 'DRAFT') || (mealRow && String(mealRow.status || '').toUpperCase() === 'DRAFT');
+        const allPublished = slotItems.length > 0
+          ? slotItems.every(i => String(i.status || '').toUpperCase() === 'PUBLISHED')
+          : (mealRow && String(mealRow.status || '').toUpperCase() === 'PUBLISHED');
+
+        const statusBadge = allPublished
+          ? '<span style="font-size:0.7rem; font-weight:700; padding:2px 8px; border-radius:10px; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;">Published</span>'
+          : (hasDrafts
+              ? '<span style="font-size:0.7rem; font-weight:700; padding:2px 8px; border-radius:10px; background:#fef3c7; color:#b45309; border:1px solid #fde68a;">Draft</span>'
+              : '<span style="font-size:0.7rem; font-weight:700; padding:2px 8px; border-radius:10px; background:#f1f5f9; color:#64748b; border:1px solid #e2e8f0;">Not Set</span>');
+
+        const itemsHtml = slotItems.length > 0
+          ? slotItems.map(it => {
+              const name = escapeFoodHtml(it.itemname || it.itemName);
+              const desc = escapeFoodHtml(it.description || '');
+              const ord = Number(it.displayorder || it.displayOrder || 1);
+              const isVeg = it.isvegetarian !== false && it.isVegetarian !== false;
+              const isSpec = !!(it.isspecial || it.isSpecial);
+              const isDraft = String(it.status || 'PUBLISHED').toUpperCase() === 'DRAFT';
+              const imgUrl = it.imageurl || it.imageUrl;
+
+              return `
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; background:white; border:1px solid ${isDraft ? '#fde68a' : '#e2e8f0'}; border-radius:8px; padding:10px 12px;">
+                  <div style="display:flex; gap:10px; align-items:flex-start; flex:1; min-width:0;">
+                    ${imgUrl ? `<img src="${escapeFoodHtml(imgUrl)}" alt="${name}" style="width:42px; height:42px; border-radius:6px; object-fit:cover; border:1px solid #e2e8f0; flex-shrink:0;">` : ''}
+                    <div style="min-width:0; flex:1;">
+                      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                        <span style="font-size:0.7rem; font-weight:700; color:#64748b;">#${ord}</span>
+                        <span style="font-size:0.72rem;">${isVeg ? '🟢' : '🔴'}</span>
+                        <strong style="font-size:0.88rem; color:var(--dark-slate);">${name}</strong>
+                        ${isSpec ? '<span style="font-size:0.65rem; font-weight:700; background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; padding:1px 6px; border-radius:4px;">Special</span>' : ''}
+                        ${isDraft ? '<span style="font-size:0.65rem; font-weight:700; background:#fef3c7; color:#b45309; padding:1px 6px; border-radius:4px;">DRAFT</span>' : ''}
+                      </div>
+                      ${desc ? `<div style="font-size:0.76rem; color:var(--text-muted); margin-top:3px; line-height:1.35;">${desc}</div>` : ''}
+                    </div>
+                  </div>
+                  <div style="display:flex; gap:4px; flex-shrink:0;">
+                    ${isDraft ? `<button type="button" class="btn btn-outline" style="padding:3px 7px; font-size:0.7rem; color:#047857; border-color:#a7f3d0;" onclick="publishFoodMenuItem(${it.id})" title="Publish item">Publish</button>` : ''}
+                    <button type="button" class="btn btn-outline" style="padding:3px 7px; font-size:0.7rem;" onclick="openFoodItemModal(${it.id})" title="Edit item">Edit</button>
+                    <button type="button" class="btn btn-outline" style="padding:3px 7px; font-size:0.7rem; color:#dc2626; border-color:#fecaca;" onclick="deleteFoodMenuItem(${it.id}, '${name.replace(/'/g, "\\'")}')" title="Delete item">Del</button>
+                  </div>
+                </div>
+              `;
+            }).join('')
+          : `<div style="text-align:center; padding:18px 12px; color:var(--text-muted); font-size:0.82rem; background:white; border:1px dashed #cbd5e1; border-radius:8px;">
+               ${currentAdminFoodDate ? `No custom override items for ${escapeFoodHtml(currentAdminFoodDate)} ${meal}.<br><span style="font-size:0.75rem;">Weekly template continues to apply unless overridden here.</span>` : `No items added yet for ${dayName} ${meal}.`}
+             </div>`;
+
+        return `
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:18px; display:flex; flex-direction:column; gap:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:10px;">
+              <div>
+                <div style="display:flex; align-items:center; gap:6px;">
+                  <span>${icons[meal] || '🍽️'}</span>
+                  <h4 style="margin:0; font-size:1.05rem; font-weight:800; color:var(--primary-deep);">${meal}</h4>
+                  ${statusBadge}
+                </div>
+                <div style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">⏰ ${escapeFoodHtml(timings)}</div>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+                <button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:0.74rem;" onclick="openEditMealModal('${dayName}', '${meal}')">Quick Edit</button>
+                <button type="button" class="btn btn-primary" style="padding:4px 9px; font-size:0.74rem; font-weight:700;" onclick="openFoodItemModal(null, '${dayName}', '${meal}')">+ Item</button>
+              </div>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              ${itemsHtml}
+            </div>
+
+            ${hasDrafts ? `
+              <div style="padding-top:6px; border-top:1px dashed #cbd5e1; display:flex; justify-content:flex-end;">
+                <button type="button" class="btn btn-primary" style="padding:5px 12px; font-size:0.76rem; font-weight:700;" onclick="publishMealSlotDrafts('${dayName}', '${meal}')">
+                  Publish ${meal} Changes
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function openEditMealModal(dayName, mealType) {
+      const slotItems = getAdminItemsForSlot(dayName, mealType);
+      const mealRow = !currentAdminFoodDate
+        ? cachedAdminFoodMenus.find(
+            m => String(m.dayofweek || '').toLowerCase() === dayName.toLowerCase()
+              && String(m.mealtype || '').toLowerCase() === mealType.toLowerCase()
+          )
+        : null;
+
+      document.getElementById('editMealDay').value = dayName;
+      document.getElementById('editMealType').value = mealType;
+      document.getElementById('editMealModalTitle').innerText = currentAdminFoodDate
+        ? `Quick Edit ${dayName} (${currentAdminFoodDate}) • ${mealType}`
+        : `Quick Edit ${dayName} • ${mealType}`;
+
+      const itemsStr = slotItems.length > 0
+        ? slotItems.map(i => i.itemname || i.itemName).join(', ')
+        : (mealRow?.items || '');
+      document.getElementById('editMealItems').value = itemsStr;
+      document.getElementById('editMealSpecial').value = mealRow?.specialitem || mealRow?.specialItem || '';
+      document.getElementById('editMealTimings').value = mealRow?.timings || slotItems[0]?.timings || (
+        mealType === 'Breakfast' ? '7:30 AM - 9:30 AM' : (mealType === 'Lunch' ? '12:30 PM - 2:30 PM' : '7:30 PM - 9:30 PM')
+      );
+      document.getElementById('editMealStatus').value = mealRow?.status || slotItems[0]?.status || 'PUBLISHED';
+      document.getElementById('editMealIsVeg').checked = mealRow ? mealRow.isvegetarian !== false : true;
+
+      openModal('editMealModal');
+    }
+
+    async function submitEditMeal() {
+      const token = localStorage.getItem('token');
+      const dayOfWeek = document.getElementById('editMealDay').value;
+      const mealType = document.getElementById('editMealType').value;
+      const items = document.getElementById('editMealItems').value.trim();
+      const specialItem = document.getElementById('editMealSpecial').value.trim();
+      const timings = document.getElementById('editMealTimings').value.trim();
+      const status = document.getElementById('editMealStatus').value;
+      const isVegetarian = document.getElementById('editMealIsVeg').checked;
+      const submitBtn = document.getElementById('editMealSubmitBtn');
+
+      if (!items) {
+        alert('Menu items cannot be empty.');
+        return;
+      }
+
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.innerText = 'Saving...'; }
+
+      try {
+        const res = await fetch('/api/food/admin/menu', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            dayOfWeek,
+            mealType,
+            items,
+            specialItem: specialItem || null,
+            timings,
+            isVegetarian,
+            status,
+            applicableDate: currentAdminFoodDate || null
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showAdminToast(data.message || 'Meal updated successfully.', 'success');
+          closeModal('editMealModal');
+          await fetchFoodManagement(true);
+        } else {
+          alert(data.message || 'Failed to update meal menu.');
+        }
+      } catch (err) {
+        alert('Server error while saving meal: ' + err.message);
+      } finally {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = 'Save Meal'; }
+      }
+    }
+
+    function openFoodItemModal(itemId = null, dayOfWeek = null, mealType = 'Breakfast') {
+      const form = document.getElementById('foodItemForm');
+      if (form) form.reset();
+
+      const item = itemId ? cachedAdminFoodItems.find(i => Number(i.id) === Number(itemId)) : null;
+
+      document.getElementById('foodItemId').value = item ? item.id : '';
+      document.getElementById('foodItemModalTitle').innerText = item ? 'Edit Food Menu Item' : 'Add Food Menu Item';
+
+      const targetDay = item ? (item.dayofweek || item.dayOfWeek) : (dayOfWeek || currentAdminMenuDay || 'Monday');
+      const targetMeal = item ? (item.mealtype || item.mealType) : (mealType || 'Breakfast');
+      const targetDate = item ? (item.applicabledate || item.applicableDate || '') : (currentAdminFoodDate || '');
+
+      document.getElementById('foodItemDay').value = targetDay;
+      document.getElementById('foodItemMeal').value = targetMeal;
+      document.getElementById('foodItemDate').value = targetDate;
+      document.getElementById('foodItemName').value = item ? (item.itemname || item.itemName) : '';
+      document.getElementById('foodItemDescription').value = item ? (item.description || '') : '';
+
+      const existingSlotCount = getAdminItemsForSlot(targetDay, targetMeal).length;
+      document.getElementById('foodItemOrder').value = item ? (item.displayorder || item.displayOrder || 1) : (existingSlotCount + 1);
+      document.getElementById('foodItemImageUrl').value = item ? (item.imageurl || item.imageUrl || '') : '';
+      document.getElementById('foodItemIsVeg').checked = item ? (item.isvegetarian !== false && item.isVegetarian !== false) : true;
+      document.getElementById('foodItemIsSpecial').checked = item ? !!(item.isspecial || item.isSpecial) : false;
+
+      openModal('addEditFoodItemModal');
+    }
+
+    async function submitFoodItemModal(targetStatus = 'PUBLISHED') {
+      const token = localStorage.getItem('token');
+      const id = document.getElementById('foodItemId').value;
+      const itemName = document.getElementById('foodItemName').value.trim();
+      const description = document.getElementById('foodItemDescription').value.trim();
+      const dayOfWeek = document.getElementById('foodItemDay').value;
+      const mealType = document.getElementById('foodItemMeal').value;
+      const applicableDate = document.getElementById('foodItemDate').value;
+      const displayOrder = parseInt(document.getElementById('foodItemOrder').value, 10) || 1;
+      const imageUrl = document.getElementById('foodItemImageUrl').value.trim();
+      const imageFile = document.getElementById('foodItemImageFile')?.files?.[0] || null;
+      const isVegetarian = document.getElementById('foodItemIsVeg').checked;
+      const isSpecial = document.getElementById('foodItemIsSpecial').checked;
+
+      if (!itemName) {
+        alert('Please enter a food item name.');
+        return;
+      }
+
+      const draftBtn = document.getElementById('foodItemSaveDraftBtn');
+      const pubBtn = document.getElementById('foodItemSavePublishBtn');
+      if (draftBtn) draftBtn.disabled = true;
+      if (pubBtn) pubBtn.disabled = true;
+
+      try {
+        let res;
+        const url = id ? `/api/food/admin/items/${id}` : '/api/food/admin/items';
+        const method = id ? 'PUT' : 'POST';
+
+        if (imageFile) {
+          const formData = new FormData();
+          formData.append('itemName', itemName);
+          formData.append('description', description);
+          formData.append('dayOfWeek', dayOfWeek);
+          formData.append('mealType', mealType);
+          formData.append('applicableDate', applicableDate);
+          formData.append('displayOrder', String(displayOrder));
+          formData.append('isVegetarian', String(isVegetarian));
+          formData.append('isSpecial', String(isSpecial));
+          formData.append('status', targetStatus);
+          formData.append('image', imageFile);
+
+          res = await fetch(url, {
+            method,
+            headers: { 'Authorization': `Bearer ${token}` },
+            body: formData
+          });
+        } else {
+          res = await fetch(url, {
+            method,
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({
+              itemName,
+              description,
+              dayOfWeek,
+              mealType,
+              applicableDate: applicableDate || null,
+              displayOrder,
+              imageUrl: imageUrl || null,
+              isVegetarian,
+              isSpecial,
+              status: targetStatus
+            })
+          });
+        }
+
+        const data = await res.json();
+        if (data.success) {
+          showAdminToast(data.message || 'Food item saved.', targetStatus === 'DRAFT' ? 'info' : 'success');
+          closeModal('addEditFoodItemModal');
+          if (applicableDate) {
+            currentAdminFoodDate = applicableDate;
+            const dateInput = document.getElementById('adminFoodDateScope');
+            if (dateInput) dateInput.value = applicableDate;
+          }
+          currentAdminMenuDay = data.item?.dayofweek || dayOfWeek;
+          await fetchFoodManagement(true);
+        } else {
+          alert(data.message || 'Failed to save menu item.');
+        }
+      } catch (err) {
+        alert('Server error saving menu item: ' + err.message);
+      } finally {
+        if (draftBtn) draftBtn.disabled = false;
+        if (pubBtn) pubBtn.disabled = false;
+      }
+    }
+
+    async function deleteFoodMenuItem(itemId, itemName) {
+      if (!confirm(`Delete "${itemName}" from the menu? This action cannot be undone.`)) return;
+      const token = localStorage.getItem('token');
+      try {
+        const res = await fetch(`/api/food/admin/items/${itemId}`, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        if (data.success) {
+          showAdminToast(data.message || 'Menu item deleted.', 'success');
+          await fetchFoodManagement(true);
+        } else {
+          alert(data.message || 'Failed to delete item.');
+        }
+      } catch (err) {
+        alert('Server error deleting item: ' + err.message);
+      }
+    }
+
+    async function publishFoodMenuItem(itemId) {
+      const token = localStorage.getItem('token');
+      try {
+        const res = await fetch('/api/food/admin/publish', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ itemId })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showAdminToast(data.message || 'Item published.', 'success');
+          await fetchFoodManagement(true);
+        } else {
+          alert(data.message || 'Failed to publish item.');
+        }
+      } catch (err) {
+        alert('Error publishing item: ' + err.message);
+      }
+    }
+
+    async function publishMealSlotDrafts(dayOfWeek, mealType) {
+      const token = localStorage.getItem('token');
+      try {
+        const res = await fetch('/api/food/admin/publish', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            dayOfWeek,
+            mealType,
+            applicableDate: currentAdminFoodDate || null
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showAdminToast(data.message || `${dayOfWeek} ${mealType} published.`, 'success');
+          await fetchFoodManagement(true);
+        } else {
+          alert(data.message || 'Failed to publish meal.');
+        }
+      } catch (err) {
+        alert('Error publishing meal: ' + err.message);
+      }
+    }
+
+    async function publishSelectedDayDrafts() {
+      const token = localStorage.getItem('token');
+      const dayOfWeek = currentAdminMenuDay || 'Monday';
+      try {
+        const res = await fetch('/api/food/admin/publish', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            dayOfWeek,
+            applicableDate: currentAdminFoodDate || null
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showAdminToast(`${currentAdminFoodDate || dayOfWeek} menus published across website & student portals.`, 'success');
+          await fetchFoodManagement(true);
+        } else {
+          alert(data.message || 'Failed to publish day menu.');
+        }
+      } catch (err) {
+        alert('Error publishing day menu: ' + err.message);
+      }
+    }
+
+    async function publishFullWeekMenu() {
+      if (!confirm('Publish all weekly food schedules (including any pending weekly draft items) so students and website visitors immediately see the latest menu?')) return;
+      const token = localStorage.getItem('token');
+      const mealsPayload = cachedAdminFoodMenus.map(m => ({
+        dayOfWeek: m.dayofweek || m.dayOfWeek,
+        mealType: m.mealtype || m.mealType,
+        items: m.items,
+        specialItem: m.specialitem || m.specialItem,
+        timings: m.timings,
+        isVegetarian: m.isvegetarian !== false
+      })).filter(m => m.items && m.items.trim());
+
+      try {
+        const res = await fetch('/api/food/admin/publish-week', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ meals: mealsPayload })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showAdminToast(data.message || 'Entire weekly menu published.', 'success');
+          await fetchFoodManagement(true);
+        } else {
+          alert(data.message || 'Failed to publish weekly menu.');
+        }
+      } catch (err) {
+        alert('Server error publishing weekly menu: ' + err.message);
+      }
+    }
+
+    function filterDietaryRoster() {
+      const tbody = document.getElementById('dietaryRosterTableBody');
+      if (!tbody) return;
+      const search = (document.getElementById('rosterSearchInput')?.value || '').trim().toLowerCase();
+      const dietFilter = document.getElementById('rosterDietFilter')?.value || 'ALL';
+
+      const filtered = cachedDietaryRoster.filter(r => {
+        const name = String(r.studentname || '').toLowerCase();
+        const cid = String(r.studentcustomid || '').toLowerCase();
+        const room = String(r.roomnumber || '').toLowerCase();
+        const dt = String(r.dietarytype || 'NON_VEG').toUpperCase();
+        if (dietFilter !== 'ALL' && dt !== dietFilter) return false;
+        if (search && !name.includes(search) && !cid.includes(search) && !room.includes(search)) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">No matching residents found.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => {
+        const dt = String(r.dietarytype || 'NON_VEG').toUpperCase();
+        const dietBadge = dt === 'VEG'
+          ? '<span style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:3px 8px; border-radius:10px; font-size:0.75rem; font-weight:700;">🥗 Pure Veg</span>'
+          : dt === 'EGGITARIAN'
+            ? '<span style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; padding:3px 8px; border-radius:10px; font-size:0.75rem; font-weight:700;">🥚 Eggetarian</span>'
+            : '<span style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; padding:3px 8px; border-radius:10px; font-size:0.75rem; font-weight:700;">🍗 Non-Veg</span>';
+        const opted = r.ismessopted !== false;
+        const messBadge = opted
+          ? '<span class="status-badge active">Subscribed</span>'
+          : '<span class="status-badge inactive">Opted Out</span>';
+        const notes = [r.allergies ? `Allergies: ${r.allergies}` : '', r.specialinstructions || ''].filter(Boolean).join(' • ');
+
+        return `
+          <tr style="border-bottom:1px solid #f1f5f9;">
+            <td style="padding:10px 14px;">
+              <div style="font-weight:700; color:var(--primary-deep);">${escapeFoodHtml(r.studentname)}</div>
+              <div style="font-size:0.74rem; color:var(--text-muted);">${escapeFoodHtml(r.studentcustomid || '')}</div>
+            </td>
+            <td style="padding:10px 14px; font-size:0.84rem;">${r.roomnumber ? `Room ${escapeFoodHtml(r.roomnumber)}${r.bedlabel ? ' (' + escapeFoodHtml(r.bedlabel) + ')' : ''}` : 'Unassigned'}</td>
+            <td style="padding:10px 14px; font-size:0.84rem;">${escapeFoodHtml(r.phone || '—')}</td>
+            <td style="padding:10px 14px; text-align:center;">${dietBadge}</td>
+            <td style="padding:10px 14px; text-align:center;">${messBadge}</td>
+            <td style="padding:10px 14px; font-size:0.8rem; color:#475569;">${escapeFoodHtml(notes || 'None reported')}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function toggleMessFeeInput(includedInRent) {
+      const grp = document.getElementById('cfgMessFeeGroup');
+      if (grp) grp.style.opacity = includedInRent ? '0.6' : '1';
+    }
+
+    async function saveMessConfig() {
+      const token = localStorage.getItem('token');
+      const btn = document.getElementById('saveMessConfigBtn');
+      const payload = {
+        messEnabled: document.getElementById('cfgMessEnabled').checked,
+        messIncludedInRent: document.getElementById('cfgMessIncludedInRent').checked,
+        messMonthlyFee: Number(document.getElementById('cfgMessMonthlyFee').value) || 0,
+        breakfastTimings: document.getElementById('cfgBreakfastTimings').value.trim(),
+        lunchTimings: document.getElementById('cfgLunchTimings').value.trim(),
+        dinnerTimings: document.getElementById('cfgDinnerTimings').value.trim()
+      };
+      if (btn) { btn.disabled = true; btn.innerText = 'Saving...'; }
+      try {
+        const res = await fetch('/api/food/admin/config', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+          showAdminToast(data.message || 'Mess configuration saved.', 'success');
+          await fetchFoodManagement(true);
+        } else {
+          alert(data.message || 'Failed to save mess configuration.');
+        }
+      } catch (err) {
+        alert('Server error saving mess configuration: ' + err.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = 'Save Mess Configuration'; }
+      }
+    }
+
+    async function fetchFoodComplaints() {
+      const token = localStorage.getItem('token');
+      const tbody = document.getElementById('foodComplaintsTableBody');
+      if (tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);">Loading food complaints...</td></tr>';
+      try {
+        const res = await fetch('/api/food/admin/complaints', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        if (data.success) {
+          renderFoodComplaintsTable(data.complaints || []);
+        }
+      } catch (err) {
+        if (tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:24px; color:#ef4444;">Failed to load food complaints.</td></tr>';
+      }
+    }
+
+    function renderFoodComplaintsTable(list) {
+      const tbody = document.getElementById('foodComplaintsTableBody');
+      if (!tbody) return;
+      if (!list || list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:28px; color:var(--text-muted);">No food or dining complaints logged.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(c => `
+        <tr style="border-bottom:1px solid #f1f5f9;">
+          <td style="padding:10px 14px; font-family:monospace; font-weight:700;">${escapeFoodHtml(c.complaintnumber || `CMP-${c.id}`)}</td>
+          <td style="padding:10px 14px; font-size:0.8rem;">${formatISTDateTime(c.createdat || c.createdAt)}</td>
+          <td style="padding:10px 14px;">
+            <div style="font-weight:700; color:var(--primary-deep);">${escapeFoodHtml(c.studentname || 'Student')}</div>
+            <div style="font-size:0.74rem; color:var(--text-muted);">${c.roomnumber ? `Room ${escapeFoodHtml(c.roomnumber)}` : ''}</div>
+          </td>
+          <td style="padding:10px 14px;">
+            <div style="font-weight:600; font-size:0.84rem;">${escapeFoodHtml(c.title || c.category)}</div>
+            <div style="font-size:0.78rem; color:#475569;">${escapeFoodHtml(c.description || '')}</div>
+          </td>
+          <td style="padding:10px 14px; text-align:center;">${getComplaintStatusBadgeHtml(c.status)}</td>
+          <td style="padding:10px 14px; font-size:0.8rem;">${escapeFoodHtml(c.resolutionnotes || c.adminremarks || 'Pending')}</td>
+          <td style="padding:10px 14px; text-align:right;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="switchPanel('complaintsPanel')">Manage</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
 </script>
 
   <!-- ==========================================
@@ -9886,6 +10708,94 @@
         <div style="display:flex; justify-content:flex-end; gap:10px; border-top:1px solid #E5E7EB; padding-top:14px;">
           <button type="button" class="btn btn-outline" onclick="closeModal('editMealModal')">Cancel</button>
           <button type="submit" id="editMealSubmitBtn" class="btn btn-primary" style="padding:10px 18px; font-weight:700;">Save Meal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add / Edit Individual Food Menu Item -->
+  <div class="modal-overlay" id="addEditFoodItemModal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center;">
+    <div class="modal-card glass-card" style="width:100%; max-width:560px; background:white; border-radius:12px; padding:24px; max-height:90vh; overflow-y:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid #E5E7EB; padding-bottom:10px;">
+        <h3 style="margin:0; font-size:1.15rem; font-weight:800; color:var(--primary-deep);" id="foodItemModalTitle">Add Food Menu Item</h3>
+        <button onclick="closeModal('addEditFoodItemModal')" class="modal-close-btn">&times;</button>
+      </div>
+
+      <form id="foodItemForm" onsubmit="event.preventDefault(); submitFoodItemModal('PUBLISHED');">
+        <input type="hidden" id="foodItemId">
+
+        <div class="form-group" style="margin-bottom:14px;">
+          <label class="form-label" for="foodItemName">Food Item Name *</label>
+          <input type="text" id="foodItemName" class="form-input" placeholder="e.g. Ghee Masala Dosa, Chicken Dum Biryani" required>
+        </div>
+
+        <div class="form-group" style="margin-bottom:14px;">
+          <label class="form-label" for="foodItemDescription">Description (Optional)</label>
+          <textarea id="foodItemDescription" class="form-input" rows="2" placeholder="e.g. Served hot with coconut chutney, tomato chutney & ginger sambar"></textarea>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;">
+          <div class="form-group">
+            <label class="form-label" for="foodItemDay">Day of Week *</label>
+            <select id="foodItemDay" class="form-input" required>
+              <option value="Monday">Monday</option>
+              <option value="Tuesday">Tuesday</option>
+              <option value="Wednesday">Wednesday</option>
+              <option value="Thursday">Thursday</option>
+              <option value="Friday">Friday</option>
+              <option value="Saturday">Saturday</option>
+              <option value="Sunday">Sunday</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="foodItemMeal">Meal Type *</label>
+            <select id="foodItemMeal" class="form-input" required>
+              <option value="Breakfast">Breakfast</option>
+              <option value="Lunch">Lunch</option>
+              <option value="Dinner">Dinner</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1.2fr 0.8fr; gap:12px; margin-bottom:14px;">
+          <div class="form-group">
+            <label class="form-label" for="foodItemDate">Applicable Date (Optional — blank for Weekly Template)</label>
+            <input type="date" id="foodItemDate" class="form-input">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="foodItemOrder">Display Order</label>
+            <input type="number" id="foodItemOrder" class="form-input" min="1" step="1" value="1">
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;">
+          <div class="form-group">
+            <label class="form-label" for="foodItemImageUrl">Image URL (Optional)</label>
+            <input type="text" id="foodItemImageUrl" class="form-input" placeholder="https://... or upload below">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="foodItemImageFile">Or Upload Food Photo</label>
+            <input type="file" id="foodItemImageFile" class="form-input" accept="image/jpeg,image/png,image/jpg,image/webp" style="padding:6px;">
+          </div>
+        </div>
+
+        <div style="display:flex; gap:20px; flex-wrap:wrap; margin-bottom:18px;">
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600; font-size:0.86rem;">
+            <input type="checkbox" id="foodItemIsVeg" checked style="width:16px; height:16px; accent-color:var(--primary-brand);">
+            <span>Vegetarian Item</span>
+          </label>
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600; font-size:0.86rem;">
+            <input type="checkbox" id="foodItemIsSpecial" style="width:16px; height:16px; accent-color:var(--primary-brand);">
+            <span>Special Highlight Dish</span>
+          </label>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; border-top:1px solid #E5E7EB; padding-top:14px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline" onclick="closeModal('addEditFoodItemModal')">Cancel</button>
+          <div style="display:flex; gap:8px;">
+            <button type="button" id="foodItemSaveDraftBtn" class="btn btn-outline" onclick="submitFoodItemModal('DRAFT')" style="padding:10px 14px; font-weight:700;">Save as Draft</button>
+            <button type="submit" id="foodItemSavePublishBtn" class="btn btn-primary" style="padding:10px 18px; font-weight:700;">Save & Publish</button>
+          </div>
         </div>
       </form>
     </div>

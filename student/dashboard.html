@@ -1470,8 +1470,20 @@
       await fetchStudentDietaryPreferences();
     }
 
-    async function fetchLiveFoodMenu() {
+    function escapeStudentFoodHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    async function fetchLiveFoodMenu(silent = false) {
       const container = document.getElementById('foodMenuContent');
+      if (container && !silent) {
+        container.innerHTML = '<div style="grid-column: 1/-1; text-align:center; padding:30px; color:var(--text-muted);">Loading live food menu...</div>';
+      }
       try {
         const res = await fetch('/api/food/weekly');
         const data = await res.json();
@@ -1495,12 +1507,14 @@
 
           // Render selected day's meals
           selectFoodMenuDay(currentSelectedDay || data.today || 'Monday');
-        } else {
-          if (container) container.innerHTML = '<div style="grid-column: 1/-1; color:#ef4444; padding:20px; text-align:center;">Failed to load live menu: ' + (data.message || 'Server error') + '</div>';
+        } else if (!silent) {
+          if (container) container.innerHTML = '<div style="grid-column: 1/-1; color:#ef4444; padding:20px; text-align:center;">Failed to load live menu: ' + escapeStudentFoodHtml(data.message || 'Server error') + '</div>';
         }
       } catch (err) {
         console.error('Fetch food menu error:', err);
-        if (container) container.innerHTML = '<div style="grid-column: 1/-1; color:#ef4444; padding:20px; text-align:center;">Error connecting to food menu server.</div>';
+        if (container && !silent) {
+          container.innerHTML = '<div style="grid-column: 1/-1; color:#ef4444; padding:20px; text-align:center;">Error connecting to food menu server.</div>';
+        }
       }
     }
 
@@ -1519,7 +1533,7 @@
         itemsEl.innerText = m.items + (m.specialitem ? ` (Special: ${m.specialitem})` : '');
         timingsEl.innerText = m.timings || 'Standard Meal Hours';
       } else {
-        itemsEl.innerText = 'Meal preparation in dining hall.';
+        itemsEl.innerText = 'Menu not published yet for this meal.';
         timingsEl.innerText = 'Standard Meal Hours';
       }
     }
@@ -1548,17 +1562,49 @@
       const dinner = dayMeals['Dinner'];
 
       function renderMealCard(type, mealData, defaultTimings, defaultNote) {
-        const items = mealData ? mealData.items : 'Menu items being updated by management.';
         const timings = (mealData && mealData.timings) ? mealData.timings : defaultTimings;
         const special = (mealData && mealData.specialitem) ? mealData.specialitem : null;
         const isVeg = mealData ? mealData.isvegetarian : true;
+        const foodItems = (mealData && Array.isArray(mealData.foodItems)) ? mealData.foodItems : [];
+        const isDateOverride = !!(mealData && mealData.isDateOverride && mealData.applicabledate);
 
         const vegBadge = isVeg 
           ? '<span style="font-size:0.7rem; font-weight:700; color:#059669; background:#ecfdf5; border:1px solid #a7f3d0; padding:2px 6px; border-radius:4px;">🟢 Vegetarian</span>'
           : '<span style="font-size:0.7rem; font-weight:700; color:#dc2626; background:#fef2f2; border:1px solid #fecaca; padding:2px 6px; border-radius:4px;">🔴 Non-Veg Included</span>';
 
+        const overrideBadge = isDateOverride
+          ? `<div style="margin-bottom:8px;"><span style="font-size:0.7rem; font-weight:700; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; padding:2px 8px; border-radius:10px;">📅 Special Menu for ${escapeStudentFoodHtml(mealData.applicabledate)}</span></div>`
+          : '';
+
+        let bodyHtml = '';
+        if (foodItems.length > 0) {
+          bodyHtml = `<ul style="list-style:none; padding:0; margin:0 0 8px 0; display:flex; flex-direction:column; gap:8px;">` +
+            foodItems.map(it => {
+              const name = escapeStudentFoodHtml(it.itemName || it.itemname || '');
+              const desc = escapeStudentFoodHtml(it.description || '');
+              const imgUrl = it.imageUrl || it.imageurl;
+              return `
+                <li style="display:flex; gap:8px; align-items:flex-start;">
+                  ${imgUrl ? `<img src="${escapeStudentFoodHtml(imgUrl)}" alt="${name}" style="width:36px; height:36px; border-radius:6px; object-fit:cover; border:1px solid #e2e8f0; flex-shrink:0;">` : ''}
+                  <div>
+                    <div style="font-size:0.94rem; color:var(--dark-slate); font-weight:700; line-height:1.3;">
+                      ${it.isVegetarian === false ? '🔴' : '🟢'} ${name}
+                      ${it.isSpecial ? '<span style="font-size:0.68rem; background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; padding:1px 5px; border-radius:4px; margin-left:4px;">Special</span>' : ''}
+                    </div>
+                    ${desc ? `<div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">${desc}</div>` : ''}
+                  </div>
+                </li>
+              `;
+            }).join('') +
+          `</ul>`;
+        } else if (mealData && mealData.items) {
+          bodyHtml = `<h4 style="margin:0 0 8px 0; font-size:1.1rem; color:var(--dark-slate); font-weight:800; line-height:1.4;">${escapeStudentFoodHtml(mealData.items)}</h4>`;
+        } else {
+          bodyHtml = `<div style="font-size:0.88rem; color:var(--text-muted); padding:8px 0;">Menu has not been published yet for this meal.</div>`;
+        }
+
         const specialBadge = special 
-          ? `<div style="margin-top:8px; background:#fff7ed; border:1px solid #fed7aa; padding:6px 10px; border-radius:6px; font-size:0.8rem; color:#9a3412; font-weight:700;">✨ Special: ${special}</div>`
+          ? `<div style="margin-top:8px; background:#fff7ed; border:1px solid #fed7aa; padding:6px 10px; border-radius:6px; font-size:0.8rem; color:#9a3412; font-weight:700;">✨ Special: ${escapeStudentFoodHtml(special)}</div>`
           : '';
 
         return `
@@ -1568,11 +1614,12 @@
                 <span style="font-size:0.75rem; font-weight:800; color:var(--primary-brand); text-transform:uppercase; letter-spacing:0.5px;">${type}</span>
                 ${vegBadge}
               </div>
-              <h4 style="margin:0 0 8px 0; font-size:1.1rem; color:var(--dark-slate); font-weight:800; line-height:1.4;">${items}</h4>
+              ${overrideBadge}
+              ${bodyHtml}
               ${specialBadge}
             </div>
             <div style="margin-top:16px; border-top:1px dashed #cbd5e1; padding-top:10px; display:flex; justify-content:space-between; align-items:center; font-size:0.75rem; color:var(--text-muted);">
-              <span>⏰ ${timings}</span>
+              <span>⏰ ${escapeStudentFoodHtml(timings)}</span>
               <span style="color:#64748b;">${defaultNote}</span>
             </div>
           </div>
@@ -1580,9 +1627,9 @@
       }
 
       container.innerHTML = `
-        ${renderMealCard('Breakfast', breakfast, '7:30 AM - 9:30 AM', 'Served with hot tea & coffee')}
-        ${renderMealCard('Lunch', lunch, '12:30 PM - 2:30 PM', 'Unlimited rice, dal & fresh curd')}
-        ${renderMealCard('Dinner', dinner, '7:30 PM - 9:30 PM', 'Served hot with rasam & pickle')}
+        ${renderMealCard('Breakfast', breakfast, liveMessConfig.breakfastTimings || '7:30 AM - 9:30 AM', 'Served with hot tea & coffee')}
+        ${renderMealCard('Lunch', lunch, liveMessConfig.lunchTimings || '12:30 PM - 2:30 PM', 'Unlimited rice, dal & fresh curd')}
+        ${renderMealCard('Dinner', dinner, liveMessConfig.dinnerTimings || '7:30 PM - 9:30 PM', 'Served hot with rasam & pickle')}
       `;
 
       if (window.lucide) window.lucide.createIcons();
@@ -2574,11 +2621,15 @@ Thank you for staying with us!
     loadStudentProfile();
     fetchStudentFees();
 
-    // Auto-sync complaint updates when Complaints panel is open or tab becomes visible
+    // Auto-sync complaint and live food menu updates when panels are open or tab becomes visible
     setInterval(() => {
       const cp = document.getElementById('complaintsPanel');
       if (cp && cp.classList.contains('active')) {
         fetchMyComplaints(true);
+      }
+      const fp = document.getElementById('foodMenuPanel');
+      if (fp && fp.classList.contains('active')) {
+        fetchLiveFoodMenu(true);
       }
     }, 15000);
 
@@ -2587,6 +2638,10 @@ Thank you for staying with us!
         const cp = document.getElementById('complaintsPanel');
         if (cp && cp.classList.contains('active')) {
           fetchMyComplaints(true);
+        }
+        const fp = document.getElementById('foodMenuPanel');
+        if (fp && fp.classList.contains('active')) {
+          fetchLiveFoodMenu(true);
         }
       }
     });

@@ -678,6 +678,36 @@ async function initializeDatabase(db) {
     CREATE INDEX IF NOT EXISTS idx_food_menu_status ON food_menu(status);
     CREATE INDEX IF NOT EXISTS idx_food_pref_student ON student_food_preferences(studentId);
     CREATE INDEX IF NOT EXISTS idx_food_pref_diet ON student_food_preferences(dietaryType);
+
+    ALTER TABLE food_menu
+      ADD COLUMN IF NOT EXISTS applicableDate DATE,
+      ADD COLUMN IF NOT EXISTS imageUrl TEXT;
+
+    CREATE TABLE IF NOT EXISTS food_menu_items (
+      id SERIAL PRIMARY KEY,
+      dayOfWeek VARCHAR(20) NOT NULL,
+      mealType VARCHAR(50) NOT NULL,
+      itemName VARCHAR(255) NOT NULL,
+      description TEXT,
+      applicableDate DATE,
+      displayOrder INTEGER NOT NULL DEFAULT 1,
+      imageUrl TEXT,
+      isVegetarian BOOLEAN DEFAULT TRUE,
+      isSpecial BOOLEAN DEFAULT FALSE,
+      timings VARCHAR(100),
+      status VARCHAR(50) NOT NULL DEFAULT 'PUBLISHED',
+      createdBy VARCHAR(255) DEFAULT 'Hostel Administration',
+      updatedBy VARCHAR(255) DEFAULT 'Hostel Administration',
+      createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_food_items_day_meal ON food_menu_items(dayOfWeek, mealType);
+    CREATE INDEX IF NOT EXISTS idx_food_items_date ON food_menu_items(applicableDate);
+    CREATE INDEX IF NOT EXISTS idx_food_items_status ON food_menu_items(status);
+    CREATE INDEX IF NOT EXISTS idx_food_items_order ON food_menu_items(displayOrder ASC, id ASC);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_food_items_unique
+      ON food_menu_items (LOWER(dayOfWeek), LOWER(mealType), LOWER(itemName), COALESCE(applicableDate, DATE '1970-01-01'));
   `).catch((err) => { console.error('Food tables creation notice:', err.message); });
 
   // Seed default 7-day food menu if empty
@@ -728,6 +758,49 @@ async function initializeDatabase(db) {
       `, [item.dayOfWeek, item.mealType, item.items, item.specialItem, item.timings, item.isVegetarian]);
     }
     console.log('Seeded standard 7-day South Indian weekly food menu.');
+  }
+
+  // Backfill structured individual items from food_menu if food_menu_items is empty
+  try {
+    const { rows: itemCntRows } = await db.query('SELECT COUNT(*)::int as count FROM food_menu_items');
+    if (parseInt(itemCntRows[0]?.count || 0, 10) === 0) {
+      const { rows: existingMenuRows } = await db.query('SELECT * FROM food_menu ORDER BY id ASC');
+      for (const fm of existingMenuRows) {
+        const day = fm.dayofweek || fm.dayOfWeek;
+        const meal = fm.mealtype || fm.mealType;
+        const rawItems = String(fm.items || '');
+        const parts = rawItems
+          .split(/,|\s+&\s+/)
+          .map(s => s.trim())
+          .filter(Boolean);
+        let order = 1;
+        for (const name of parts) {
+          const specialTxt = (fm.specialitem || fm.specialItem || '').toLowerCase();
+          const isSpec = specialTxt ? name.toLowerCase().includes(specialTxt.split('/')[0].trim()) : false;
+          await db.query(`
+            INSERT INTO food_menu_items (
+              dayOfWeek, mealType, itemName, description, applicableDate,
+              displayOrder, imageUrl, isVegetarian, isSpecial, timings, status, updatedBy
+            ) VALUES ($1, $2, $3, NULL, NULL, $4, $5, $6, $7, $8, $9, $10)
+            ON CONFLICT DO NOTHING
+          `, [
+            day,
+            meal,
+            name,
+            order++,
+            fm.imageurl || fm.imageUrl || null,
+            fm.isvegetarian !== false,
+            isSpec,
+            fm.timings || null,
+            fm.status || 'PUBLISHED',
+            fm.updatedby || fm.updatedBy || 'Hostel Administration'
+          ]);
+        }
+      }
+      console.log('Backfilled food_menu_items from weekly food_menu.');
+    }
+  } catch (err) {
+    console.error('Food items backfill notice:', err.message);
   }
 
   // Seed default mess configuration settings

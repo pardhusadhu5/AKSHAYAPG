@@ -227,29 +227,40 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ==========================================
-  // WEEKLY FOOD MENU TAB SWITCHER
+  // WEEKLY FOOD MENU TAB SWITCHER & LIVE SYNC
   // ==========================================
   const foodTabBtns = document.querySelectorAll('.food-tab-btn');
   const foodMenuContents = document.querySelectorAll('.food-menu-content');
+  const PUBLIC_API_BASE = (window.location.protocol === 'file:') ? 'http://localhost:8080' : '';
+
+  function escapePublicFoodHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function setActivePublicFoodDay(dayLower) {
+    const targetBtn = document.querySelector(`.food-tab-btn[data-day="${dayLower}"]`);
+    if (targetBtn) {
+      foodTabBtns.forEach(b => b.classList.remove('active'));
+      targetBtn.classList.add('active');
+    }
+    foodMenuContents.forEach(menu => {
+      menu.classList.remove('active');
+      if (menu.getAttribute('id') === dayLower) {
+        menu.classList.add('active');
+      }
+    });
+  }
 
   // Automatically determine current calendar day in Asia/Kolkata (India) timezone
   function selectCurrentDayMenu() {
     const days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
     const nowInIndia = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
-    const currentDayName = days[nowInIndia.getDay()];
-
-    const targetBtn = document.querySelector(`.food-tab-btn[data-day="${currentDayName}"]`);
-    if (targetBtn) {
-      foodTabBtns.forEach(b => b.classList.remove('active'));
-      targetBtn.classList.add('active');
-
-      foodMenuContents.forEach(menu => {
-        menu.classList.remove('active');
-        if (menu.getAttribute('id') === currentDayName) {
-          menu.classList.add('active');
-        }
-      });
-    }
+    setActivePublicFoodDay(days[nowInIndia.getDay()]);
   }
 
   selectCurrentDayMenu();
@@ -257,19 +268,125 @@ document.addEventListener('DOMContentLoaded', () => {
   foodTabBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       const selectedDay = btn.getAttribute('data-day');
-      
-      // Toggle button active classes
-      foodTabBtns.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
+      setActivePublicFoodDay(selectedDay);
+    });
+  });
 
-      // Toggle menu container visible classes
-      foodMenuContents.forEach(menu => {
-        menu.classList.remove('active');
-        if (menu.getAttribute('id') === selectedDay) {
-          menu.classList.add('active');
+  function renderPublicFoodDay(dayName, daySchedule) {
+    const dayEl = document.getElementById(dayName.toLowerCase());
+    if (!dayEl) return;
+
+    const mealConfigs = [
+      { key: 'Breakfast', icon: '🌅', title: 'Breakfast' },
+      { key: 'Lunch', icon: '☀️', title: 'Lunch' },
+      { key: 'Snacks', icon: '🌇', title: 'Evening Snacks' },
+      { key: 'Dinner', icon: '🌙', title: 'Dinner' }
+    ];
+
+    const availableMeals = mealConfigs.filter(mc => {
+      const m = daySchedule ? daySchedule[mc.key] : null;
+      return m && ((Array.isArray(m.foodItems) && m.foodItems.length > 0) || (m.items && String(m.items).trim()));
+    });
+
+    if (availableMeals.length === 0) {
+      dayEl.innerHTML = `
+        <div class="food-card glass-card" style="grid-column: 1 / -1; text-align:center;">
+          <span class="food-icon">🍽️</span>
+          <h4>${escapePublicFoodHtml(dayName)}</h4>
+          <h3>Menu Updating</h3>
+          <p style="margin:0; opacity:0.85;">No published menu items are currently scheduled for ${escapePublicFoodHtml(dayName)}.</p>
+        </div>
+      `;
+      return;
+    }
+
+    dayEl.innerHTML = availableMeals.map(mc => {
+      const meal = daySchedule[mc.key];
+      const foodItems = Array.isArray(meal.foodItems) ? meal.foodItems : [];
+      const subtitle = meal.specialitem
+        ? `✨ ${meal.specialitem}`
+        : (meal.timings || mc.title);
+
+      const listHtml = foodItems.length > 0
+        ? foodItems.map(it => {
+            const nm = escapePublicFoodHtml(it.itemName || it.itemname || '');
+            const desc = escapePublicFoodHtml(it.description || '');
+            const imgUrl = it.imageUrl || it.imageurl;
+            return `
+              <li>
+                ${imgUrl ? `<img src="${escapePublicFoodHtml(imgUrl)}" alt="${nm}" style="width:28px; height:28px; border-radius:4px; object-fit:cover; vertical-align:middle; margin-right:6px;">` : ''}
+                <span>${nm}</span>
+                ${desc ? `<small style="display:block; opacity:0.78; font-size:0.78rem; margin-top:2px;">${desc}</small>` : ''}
+              </li>
+            `;
+          }).join('')
+        : String(meal.items || '')
+            .split(/,|\s+&\s+/)
+            .map(s => s.trim())
+            .filter(Boolean)
+            .map(itemStr => `<li>${escapePublicFoodHtml(itemStr)}</li>`)
+            .join('');
+
+      const dateNote = meal.isDateOverride && meal.applicabledate
+        ? `<div style="font-size:0.75rem; font-weight:700; color:var(--primary-brand); margin-bottom:6px;">📅 Special Menu • ${escapePublicFoodHtml(meal.applicabledate)}</div>`
+        : '';
+
+      return `
+        <div class="food-card glass-card">
+          <span class="food-icon">${mc.icon}</span>
+          <h4>${escapePublicFoodHtml(mc.title)}</h4>
+          ${dateNote}
+          <h3>${escapePublicFoodHtml(subtitle)}</h3>
+          ${meal.timings ? `<div style="font-size:0.76rem; opacity:0.78; margin-bottom:10px;">⏰ ${escapePublicFoodHtml(meal.timings)}</div>` : ''}
+          <ul class="food-items-list">
+            ${listHtml}
+          </ul>
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function fetchPublicWeeklyFoodMenu(silent = false) {
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    if (!silent) {
+      days.forEach(d => {
+        const el = document.getElementById(d.toLowerCase());
+        if (el) {
+          el.innerHTML = `<div class="food-card glass-card" style="grid-column: 1 / -1; text-align:center;"><p style="margin:0;">Loading published menu...</p></div>`;
         }
       });
-    });
+    }
+
+    try {
+      const res = await fetch(`${PUBLIC_API_BASE}/api/food/weekly`);
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.weeklySchedule) {
+        throw new Error((data && data.message) || 'Failed to load weekly menu.');
+      }
+      days.forEach(d => renderPublicFoodDay(d, data.weeklySchedule[d] || {}));
+    } catch (err) {
+      console.error('Public weekly food menu load error:', err);
+      if (!silent) {
+        days.forEach(d => {
+          const el = document.getElementById(d.toLowerCase());
+          if (el) {
+            el.innerHTML = `
+              <div class="food-card glass-card" style="grid-column: 1 / -1; text-align:center;">
+                <p style="margin:0 0 10px 0; color:#ef4444;">Unable to load latest menu from server.</p>
+                <button type="button" class="btn btn-outline" onclick="window.reloadPublicFoodMenu && window.reloadPublicFoodMenu()" style="padding:6px 14px; font-size:0.85rem;">Retry</button>
+              </div>
+            `;
+          }
+        });
+      }
+    }
+  }
+
+  window.reloadPublicFoodMenu = () => fetchPublicWeeklyFoodMenu(false);
+  fetchPublicWeeklyFoodMenu(false);
+  setInterval(() => fetchPublicWeeklyFoodMenu(true), 30000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) fetchPublicWeeklyFoodMenu(true);
   });
 
   // ==========================================
