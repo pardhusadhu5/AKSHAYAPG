@@ -3339,6 +3339,8 @@
         fetchPaymentsLedger();
       } else if (panelId === 'remindersPanel') {
         fetchRemindersList();
+      } else if (panelId === 'complaintsPanel') {
+        fetchComplaintsManagement();
       }
     }
 
@@ -3540,10 +3542,20 @@
 
     // Modal controls
     function openModal(id) {
-      document.getElementById(id).classList.add('open');
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('open');
+      if (el.style.display === 'none') {
+        el.style.display = 'flex';
+      }
     }
     function closeModal(id) {
-      document.getElementById(id).classList.remove('open');
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('open');
+      if (el.style.display === 'flex') {
+        el.style.display = 'none';
+      }
     }
 
     // Filter dropdown loaders
@@ -7098,17 +7110,36 @@
           } catch (err) {}
         });
 
+        adminEventSource.addEventListener('new_complaint', (e) => {
+          try {
+            const data = JSON.parse(e.data);
+            showAdminToast(`New Complaint #${data.complaintNumber || ''} from ${data.studentName || 'Resident'} (${data.category || 'Issue'})`, 'warning');
+            if (typeof fetchComplaintsManagement === 'function') fetchComplaintsManagement(true);
+            if (typeof fetchAdminNotifications === 'function') fetchAdminNotifications();
+          } catch (err) {
+            console.error('Error handling new_complaint event:', err);
+          }
+        });
+
+        adminEventSource.addEventListener('complaint_updated', () => {
+          try {
+            if (typeof fetchComplaintsManagement === 'function') fetchComplaintsManagement(true);
+          } catch (err) {}
+        });
+
         adminEventSource.onerror = () => {
           // EventSource auto-reconnects natively; fallback polling ensures no missed data
         };
       }
 
-      // Automatic fallback polling every 15 seconds when viewing Applications panel
+      // Automatic fallback polling every 15 seconds when viewing Applications or Complaints panel
       if (applicationsPollTimer) clearInterval(applicationsPollTimer);
       applicationsPollTimer = setInterval(() => {
         const activePanel = document.querySelector('.panel-view.active');
         if (activePanel && activePanel.id === 'applicationsPanel') {
           fetchApplications(true);
+        } else if (activePanel && activePanel.id === 'complaintsPanel' && typeof fetchComplaintsManagement === 'function') {
+          fetchComplaintsManagement(true);
         }
       }, 15000);
 
@@ -7118,6 +7149,8 @@
           const activePanel = document.querySelector('.panel-view.active');
           if (activePanel && activePanel.id === 'applicationsPanel') {
             fetchApplications(true);
+          } else if (activePanel && activePanel.id === 'complaintsPanel' && typeof fetchComplaintsManagement === 'function') {
+            fetchComplaintsManagement(true);
           }
         }
       });
@@ -7126,6 +7159,8 @@
     // Initial Trigger on start
     fetchStatsAndRecent();
     initAdminRealtime();
+    if (typeof fetchAdminNotifications === 'function') fetchAdminNotifications();
+    if (typeof fetchComplaintStatsOnly === 'function') fetchComplaintStatsOnly();
 
     // ==========================================
     // APPLICATION REVIEW & DOCUMENT VERIFICATION LOGIC
@@ -9122,6 +9157,476 @@
         }
       } catch (err) {
         showToast('Error checking out visitor: ' + err.message, 'error');
+      }
+    }
+
+    // ==========================================
+    // PHASE 6: COMPLAINTS & MAINTENANCE MANAGEMENT
+    // ==========================================
+    let cachedAdminComplaints = [];
+    let activeViewingComplaintId = null;
+    let complaintsSearchTimer = null;
+
+    function escapeComplaintHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function applyComplaintStatsToUI(stats) {
+      if (!stats) return;
+      const setTxt = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.innerText = val;
+      };
+      setTxt('cpMetricTotal', stats.total || 0);
+      setTxt('cpMetricOpen', stats.open || 0);
+      setTxt('cpMetricAssigned', stats.assigned || 0);
+      setTxt('cpMetricInProgress', stats.inProgress || 0);
+      setTxt('cpMetricResolved', stats.resolved || 0);
+      setTxt('cpMetricRepairCost', `₹${Number(stats.totalRepairCost || 0).toLocaleString('en-IN')}`);
+      setTxt(
+        'cpMetricCostBreakdown',
+        `Hostel: ₹${Number(stats.hostelRepairCost || 0).toLocaleString('en-IN')} | Student: ₹${Number(stats.studentRepairCost || 0).toLocaleString('en-IN')}`
+      );
+
+      const badge = document.getElementById('openComplaintsBadge');
+      if (badge) {
+        const openCount = Number(stats.open || 0);
+        badge.innerText = openCount > 99 ? '99+' : openCount;
+        badge.style.display = openCount > 0 ? 'inline-block' : 'none';
+      }
+    }
+
+    async function fetchComplaintStatsOnly() {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+      try {
+        const res = await fetch('/api/complaints/admin/stats', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        if (data.success && data.stats) {
+          applyComplaintStatsToUI(data.stats);
+        }
+      } catch (err) {
+        console.error('fetchComplaintStatsOnly error:', err);
+      }
+    }
+
+    function debounceFetchComplaints() {
+      clearTimeout(complaintsSearchTimer);
+      complaintsSearchTimer = setTimeout(() => {
+        fetchComplaintsManagement();
+      }, 300);
+    }
+
+    function filterComplaintsByStatus(status) {
+      const sel = document.getElementById('cpStatusFilter');
+      if (sel) {
+        sel.value = sel.value === status ? 'ALL' : status;
+      }
+      fetchComplaintsManagement();
+    }
+
+    function getComplaintStatusBadgeHtml(status) {
+      const s = String(status || 'Open').toLowerCase();
+      if (s === 'resolved') {
+        return '<span class="status-badge active" style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;">Resolved</span>';
+      }
+      if (s === 'rejected') {
+        return '<span class="status-badge" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca;">Rejected</span>';
+      }
+      if (s === 'in progress' || s === 'in_progress') {
+        return '<span class="status-badge" style="background:#f5f3ff; color:#6d28d9; border:1px solid #ddd6fe;">In Progress</span>';
+      }
+      if (s === 'assigned') {
+        return '<span class="status-badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;">Assigned</span>';
+      }
+      return '<span class="status-badge inactive" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a;">Open</span>';
+    }
+
+    function getComplaintPriorityBadgeHtml(priority) {
+      const p = String(priority || 'Medium');
+      if (p === 'Emergency') return '<span style="color:#ef4444; font-weight:700; font-size:0.75rem;">🔴 Emergency</span>';
+      if (p === 'High') return '<span style="color:#f97316; font-weight:700; font-size:0.75rem;">🟠 High</span>';
+      if (p === 'Low') return '<span style="color:#10b981; font-weight:600; font-size:0.75rem;">🟢 Low</span>';
+      return '<span style="color:#f59e0b; font-weight:600; font-size:0.75rem;">🟡 Medium</span>';
+    }
+
+    async function fetchComplaintsManagement(silent = false) {
+      const token = localStorage.getItem('token');
+      const tbody = document.getElementById('complaintsTableBody');
+      if (!token) return;
+
+      if (tbody && !silent) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:30px; color:var(--text-muted);">Loading complaints ledger...</td></tr>';
+      }
+
+      const search = document.getElementById('cpSearchInput')?.value?.trim() || '';
+      const status = document.getElementById('cpStatusFilter')?.value || 'ALL';
+      const category = document.getElementById('cpCategoryFilter')?.value || 'ALL';
+      const priority = document.getElementById('cpPriorityFilter')?.value || 'ALL';
+
+      const params = new URLSearchParams();
+      if (status && status !== 'ALL') params.set('status', status);
+      if (category && category !== 'ALL') params.set('category', category);
+      if (priority && priority !== 'ALL') params.set('priority', priority);
+      if (search) params.set('search', search);
+
+      try {
+        const [statsRes, listRes] = await Promise.all([
+          fetch('/api/complaints/admin/stats', { headers: { 'Authorization': `Bearer ${token}` } }),
+          fetch(`/api/complaints/admin/all?${params.toString()}`, { headers: { 'Authorization': `Bearer ${token}` } })
+        ]);
+
+        const [statsData, listData] = await Promise.all([statsRes.json(), listRes.json()]);
+
+        if (statsData && statsData.success && statsData.stats) {
+          applyComplaintStatsToUI(statsData.stats);
+        }
+
+        if (!tbody) return;
+
+        if (!listData || !listData.success) {
+          tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:30px; color:#ef4444;">${escapeComplaintHtml(listData?.message || 'Failed to load complaints.')}</td></tr>`;
+          return;
+        }
+
+        cachedAdminComplaints = listData.complaints || [];
+
+        if (cachedAdminComplaints.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:34px; color:var(--text-muted);">No complaints matching the current filters.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = cachedAdminComplaints.map(c => {
+          const ticketNo = escapeComplaintHtml(c.complaintnumber || c.complaintNumber || `CMP-${c.id}`);
+          const studentName = escapeComplaintHtml(c.studentname || c.studentName || 'Unknown Student');
+          const studentCid = escapeComplaintHtml(c.studentcustomid || c.studentCustomId || c.phone || '');
+          const roomNo = c.roomnumber || c.roomNumber;
+          const bedLbl = c.bedlabel || c.bedLabel || (c.bednumber || c.bedNumber ? `Bed ${c.bednumber || c.bedNumber}` : '');
+          const roomStr = roomNo ? `Room ${escapeComplaintHtml(roomNo)}${bedLbl ? ' • ' + escapeComplaintHtml(bedLbl) : ''}` : 'Unassigned';
+          const createdStr = formatISTDateTime(c.createdat || c.createdAt);
+          const categoryStr = escapeComplaintHtml(c.category || 'General');
+          const titleStr = escapeComplaintHtml(c.title || c.category || 'Maintenance Issue');
+          const descStr = escapeComplaintHtml(c.description || '');
+          const imgUrl = c.imageurl || c.imageUrl;
+          const assignedTo = c.assignedto || c.assignedTo;
+          const assignedPhone = c.assignedphone || c.assignedPhone;
+          const repairCost = parseFloat(c.repaircost ?? c.repairCost ?? 0) || 0;
+          const costPaidBy = escapeComplaintHtml(c.costpaidby || c.costPaidBy || 'Hostel');
+
+          return `
+            <tr style="border-bottom:1px solid #f1f5f9;">
+              <td style="padding:12px 14px; font-family:monospace; font-weight:800; color:var(--primary-deep); cursor:pointer;" onclick="openViewComplaintModal(${c.id})">
+                ${ticketNo}
+              </td>
+              <td style="padding:12px 14px;">
+                <div style="font-size:0.8rem; color:var(--dark-slate); font-weight:600;">${createdStr}</div>
+                <div style="margin-top:3px;">${getComplaintPriorityBadgeHtml(c.priority)}</div>
+              </td>
+              <td style="padding:12px 14px;">
+                <div style="font-weight:700; color:var(--primary-deep); font-size:0.88rem;">${studentName}</div>
+                <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">${studentCid} &bull; ${roomStr}</div>
+              </td>
+              <td style="padding:12px 14px;">
+                <div style="font-size:0.72rem; font-weight:700; color:#2563eb; text-transform:uppercase; margin-bottom:2px;">${categoryStr}</div>
+                <div style="font-weight:600; font-size:0.85rem; color:#1e293b;">${titleStr}</div>
+                <div style="font-size:0.78rem; color:#475569; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${descStr}">${descStr}</div>
+                ${imgUrl ? `<div style="margin-top:4px;"><a href="${escapeComplaintHtml(imgUrl)}" target="_blank" style="font-size:0.74rem; color:#2563eb; text-decoration:none; font-weight:600;">📎 View Attachment</a></div>` : ''}
+              </td>
+              <td style="padding:12px 14px; text-align:center;">
+                ${getComplaintStatusBadgeHtml(c.status)}
+              </td>
+              <td style="padding:12px 14px;">
+                ${assignedTo
+                  ? `<div style="font-weight:600; font-size:0.84rem; color:#0f172a;">${escapeComplaintHtml(assignedTo)}</div>
+                     <div style="font-size:0.74rem; color:var(--text-muted);">${escapeComplaintHtml(assignedPhone || '')}</div>`
+                  : '<span style="font-size:0.8rem; color:#94a3b8; font-style:italic;">Unassigned</span>'
+                }
+              </td>
+              <td style="padding:12px 14px; text-align:right;">
+                <div style="font-weight:700; color:${repairCost > 0 ? '#059669' : '#64748b'};">₹${repairCost.toLocaleString('en-IN')}</div>
+                <div style="font-size:0.72rem; color:var(--text-muted);">${costPaidBy}</div>
+              </td>
+              <td style="padding:12px 14px; text-align:right;">
+                <div style="display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem;" onclick="openViewComplaintModal(${c.id})">View</button>
+                  <button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem; color:#2563eb; border-color:#bfdbfe;" onclick="openAssignStaffModal(${c.id})">Assign</button>
+                  <button type="button" class="btn btn-primary" style="padding:4px 8px; font-size:0.75rem;" onclick="openUpdateStatusModal(${c.id})">Update</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      } catch (err) {
+        console.error('fetchComplaintsManagement error:', err);
+        if (tbody) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:30px; color:#ef4444;">Failed to load complaints from server.</td></tr>';
+        }
+      }
+    }
+
+    async function findAdminComplaintById(id) {
+      let c = cachedAdminComplaints.find(x => Number(x.id) === Number(id));
+      if (c) return c;
+      const token = localStorage.getItem('token');
+      try {
+        const res = await fetch(`/api/complaints/${id}`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        if (data.success && data.complaint) return data.complaint;
+      } catch (err) {
+        console.error('findAdminComplaintById error:', err);
+      }
+      return null;
+    }
+
+    async function openViewComplaintModal(id) {
+      const c = await findAdminComplaintById(id);
+      if (!c) {
+        showAdminToast('Complaint record could not be loaded.', 'error');
+        return;
+      }
+
+      activeViewingComplaintId = c.id;
+      const setTxt = (elId, val) => {
+        const el = document.getElementById(elId);
+        if (el) el.innerText = val;
+      };
+
+      setTxt('viewModalTicketNum', c.complaintnumber || c.complaintNumber || `CMP-${c.id}`);
+
+      const badge = document.getElementById('viewModalStatusBadge');
+      if (badge) {
+        badge.innerText = c.status || 'Open';
+        const s = String(c.status || 'open').toLowerCase();
+        if (s === 'resolved') {
+          badge.className = 'status-badge active';
+          badge.style.cssText = 'background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;';
+        } else if (s === 'rejected') {
+          badge.className = 'status-badge';
+          badge.style.cssText = 'background:#fef2f2; color:#b91c1c; border:1px solid #fecaca;';
+        } else if (s === 'in progress' || s === 'in_progress') {
+          badge.className = 'status-badge';
+          badge.style.cssText = 'background:#f5f3ff; color:#6d28d9; border:1px solid #ddd6fe;';
+        } else if (s === 'assigned') {
+          badge.className = 'status-badge';
+          badge.style.cssText = 'background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;';
+        } else {
+          badge.className = 'status-badge inactive';
+          badge.style.cssText = 'background:#fef3c7; color:#b45309; border:1px solid #fde68a;';
+        }
+      }
+
+      setTxt('viewModalStudentName', `${c.studentname || c.studentName || 'Student'}${c.studentcustomid || c.studentCustomId ? ' (' + (c.studentcustomid || c.studentCustomId) + ')' : ''}`);
+      setTxt('viewModalStudentPhone', c.phone || '--');
+      const rNo = c.roomnumber || c.roomNumber;
+      const floorStr = c.floor ? ` (${c.floor})` : '';
+      setTxt('viewModalRoomInfo', rNo ? `Room ${rNo}${floorStr}` : 'Not assigned');
+      setTxt('viewModalBedInfo', c.bedlabel || c.bedLabel || (c.bednumber || c.bedNumber ? `Bed ${c.bednumber || c.bedNumber}` : 'Not assigned'));
+
+      setTxt('viewModalCategory', c.category || 'General');
+      setTxt('viewModalPriority', c.priority || 'Medium');
+      setTxt('viewModalTitle', c.title || c.category || '--');
+      setTxt('viewModalTimestamps', `Raised: ${formatISTDateTime(c.createdat || c.createdAt)}`);
+      setTxt('viewModalDescription', c.description || '--');
+
+      const imgSec = document.getElementById('viewModalImageSection');
+      const imgUrl = c.imageurl || c.imageUrl;
+      if (imgSec) {
+        if (imgUrl) {
+          const imgEl = document.getElementById('viewModalImage');
+          const linkEl = document.getElementById('viewModalImageLink');
+          if (imgEl) imgEl.src = imgUrl;
+          if (linkEl) linkEl.href = imgUrl;
+          imgSec.style.display = 'block';
+        } else {
+          imgSec.style.display = 'none';
+        }
+      }
+
+      setTxt('viewModalAssignedTo', c.assignedto || c.assignedTo || 'None');
+      setTxt('viewModalStaffPhone', c.assignedphone || c.assignedPhone || '--');
+      setTxt('viewModalAssignedAt', formatISTDateTime(c.assignedat || c.assignedAt));
+      setTxt('viewModalResolvedAt', formatISTDateTime(c.resolvedat || c.resolvedAt));
+      const rCost = parseFloat(c.repaircost ?? c.repairCost ?? 0) || 0;
+      setTxt('viewModalRepairCost', `₹${rCost.toLocaleString('en-IN')}`);
+      setTxt('viewModalCostPaidBy', c.costpaidby || c.costPaidBy || 'Hostel');
+      setTxt('viewModalInvoiceRef', c.invoiceref || c.invoiceRef || '--');
+      setTxt('viewModalResolutionNotes', c.resolutionnotes || c.resolutionNotes || 'Pending');
+      setTxt('viewModalAdminRemarks', c.adminremarks || c.adminRemarks || 'None');
+
+      openModal('adminViewComplaintModal');
+    }
+
+    async function openAssignStaffModal(id) {
+      const c = await findAdminComplaintById(id);
+      if (!c) {
+        showAdminToast('Complaint record not found.', 'error');
+        return;
+      }
+
+      const form = document.getElementById('adminAssignComplaintForm');
+      if (form) form.reset();
+
+      document.getElementById('assignModalComplaintId').value = c.id;
+      document.getElementById('assignModalTicketNum').innerText = c.complaintnumber || c.complaintNumber || `CMP-${c.id}`;
+      const rNo = c.roomnumber || c.roomNumber;
+      document.getElementById('assignModalStudentRoom').innerText = `${c.studentname || c.studentName || 'Student'}${rNo ? ' • Room ' + rNo : ''}`;
+      document.getElementById('assignModalCategory').innerText = c.category || 'General';
+
+      const curStaff = c.assignedto || c.assignedTo || '';
+      const curPhone = c.assignedphone || c.assignedPhone || '';
+      document.getElementById('assignModalStaffName').value = curStaff;
+      document.getElementById('assignModalStaffPhone').value = curPhone;
+      document.getElementById('assignModalRemarks').value = c.adminremarks || c.adminRemarks || '';
+
+      const sel = document.getElementById('assignModalStaffSelect');
+      if (sel) {
+        const matched = Array.from(sel.options).find(opt => opt.value === curStaff);
+        sel.value = matched ? curStaff : (curStaff ? 'custom' : '');
+      }
+
+      openModal('adminAssignComplaintModal');
+    }
+
+    function handleStaffPresetChange(val) {
+      const sel = document.getElementById('assignModalStaffSelect');
+      const nameInput = document.getElementById('assignModalStaffName');
+      const phoneInput = document.getElementById('assignModalStaffPhone');
+      if (!sel || !nameInput || !phoneInput) return;
+
+      if (val === 'custom') {
+        nameInput.value = '';
+        phoneInput.value = '';
+        nameInput.focus();
+      } else {
+        const selectedOption = sel.options[sel.selectedIndex];
+        nameInput.value = val;
+        phoneInput.value = selectedOption?.getAttribute('data-phone') || '';
+      }
+    }
+
+    async function submitAssignComplaint() {
+      const id = document.getElementById('assignModalComplaintId').value;
+      const assignedTo = document.getElementById('assignModalStaffName').value.trim();
+      const assignedPhone = document.getElementById('assignModalStaffPhone').value.trim();
+      const adminRemarks = document.getElementById('assignModalRemarks').value.trim();
+      const submitBtn = document.getElementById('assignModalSubmitBtn');
+      const token = localStorage.getItem('token');
+
+      if (!assignedTo) {
+        alert('Please enter technician / staff name.');
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerText = 'Assigning...';
+      }
+
+      try {
+        const res = await fetch(`/api/complaints/${id}/assign`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ assignedTo, assignedPhone, adminRemarks })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showAdminToast(data.message || 'Technician assigned successfully.', 'success');
+          closeModal('adminAssignComplaintModal');
+          await fetchComplaintsManagement(true);
+        } else {
+          alert(data.message || 'Failed to assign staff.');
+        }
+      } catch (err) {
+        alert('Server error while assigning staff: ' + err.message);
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerText = 'Assign Technician';
+        }
+      }
+    }
+
+    async function openUpdateStatusModal(id) {
+      const c = await findAdminComplaintById(id);
+      if (!c) {
+        showAdminToast('Complaint record not found.', 'error');
+        return;
+      }
+
+      document.getElementById('updateModalComplaintId').value = c.id;
+      document.getElementById('updateModalTicketNum').innerText = c.complaintnumber || c.complaintNumber || `CMP-${c.id}`;
+      document.getElementById('updateModalIssueTitle').innerText = c.title || c.category || '--';
+      document.getElementById('updateModalStatusSelect').value = c.status || 'Open';
+      document.getElementById('updateModalRepairCost').value = parseFloat(c.repaircost ?? c.repairCost ?? 0) || 0;
+      document.getElementById('updateModalCostPaidBy').value = c.costpaidby || c.costPaidBy || 'Hostel';
+      document.getElementById('updateModalInvoiceRef').value = c.invoiceref || c.invoiceRef || '';
+      document.getElementById('updateModalResolutionNotes').value = c.resolutionnotes || c.resolutionNotes || '';
+      document.getElementById('updateModalAdminRemarks').value = c.adminremarks || c.adminRemarks || '';
+
+      openModal('adminUpdateComplaintStatusModal');
+    }
+
+    async function submitUpdateComplaintStatus() {
+      const id = document.getElementById('updateModalComplaintId').value;
+      const status = document.getElementById('updateModalStatusSelect').value;
+      const repairCost = document.getElementById('updateModalRepairCost').value;
+      const costPaidBy = document.getElementById('updateModalCostPaidBy').value;
+      const invoiceRef = document.getElementById('updateModalInvoiceRef').value.trim();
+      const resolutionNotes = document.getElementById('updateModalResolutionNotes').value.trim();
+      const adminRemarks = document.getElementById('updateModalAdminRemarks').value.trim();
+      const submitBtn = document.getElementById('updateModalSubmitBtn');
+      const token = localStorage.getItem('token');
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerText = 'Saving...';
+      }
+
+      try {
+        const res = await fetch(`/api/complaints/${id}/status`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            status,
+            repairCost: repairCost === '' ? 0 : Number(repairCost),
+            costPaidBy,
+            invoiceRef: invoiceRef || null,
+            resolutionNotes: resolutionNotes || null,
+            adminRemarks: adminRemarks || null
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showAdminToast(data.message || 'Complaint status updated.', 'success');
+          closeModal('adminUpdateComplaintStatusModal');
+          await fetchComplaintsManagement(true);
+        } else {
+          alert(data.message || 'Failed to update complaint status.');
+        }
+      } catch (err) {
+        alert('Server error while updating complaint: ' + err.message);
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerText = 'Save Status & Cost';
+        }
       }
     }
 

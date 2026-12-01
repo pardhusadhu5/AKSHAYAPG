@@ -1884,11 +1884,13 @@ Thank you for staying with us!
       });
     }
 
-    async function fetchMyComplaints() {
+    async function fetchMyComplaints(silent = false) {
       const token = localStorage.getItem('token');
       const tableBody = document.querySelector('#studentComplaintsTable tbody');
       if (!tableBody) return;
-      tableBody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:18px;">Loading complaints...</td></tr>';
+      if (!silent) {
+        tableBody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:18px;">Loading complaints...</td></tr>';
+      }
       
       try {
         const res = await fetch('/api/complaints/my', {
@@ -1925,17 +1927,22 @@ Thank you for staying with us!
               ? '<span style="color:#10b981; font-weight:600;">🟢 Low</span>'
               : '<span style="color:#f59e0b; font-weight:600;">🟡 Medium</span>';
 
-            const photoThumbnail = c.imageurl 
-              ? `<div style="margin-top:4px;"><a href="${c.imageurl}" target="_blank" style="font-size:0.75rem; color:#2563eb; text-decoration:none; display:inline-flex; align-items:center; gap:4px;"><i data-lucide="image" style="width:12px; height:12px;"></i> View Photo</a></div>` 
+            const imgUrl = c.imageurl || c.imageUrl;
+            const photoThumbnail = imgUrl 
+              ? `<div style="margin-top:4px;"><a href="${imgUrl}" target="_blank" style="font-size:0.75rem; color:#2563eb; text-decoration:none; display:inline-flex; align-items:center; gap:4px;"><i data-lucide="image" style="width:12px; height:12px;"></i> View Photo</a></div>` 
               : '';
 
-            const dateStr = c.createdat ? new Date(c.createdat).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '--';
+            const rawDate = c.createdat || c.createdAt;
+            const dateStr = rawDate ? new Date(rawDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '--';
 
-            const remarkSnippet = c.resolutionnotes || c.adminremarks || (c.assignedto ? `Assigned: ${c.assignedto}` : '<span style="color:var(--text-muted);">Awaiting response</span>');
+            const resNotes = c.resolutionnotes || c.resolutionNotes;
+            const admRemarks = c.adminremarks || c.adminRemarks;
+            const assTo = c.assignedto || c.assignedTo;
+            const remarkSnippet = resNotes || admRemarks || (assTo ? `Assigned: ${assTo}` : '<span style="color:var(--text-muted);">Awaiting response</span>');
 
             const row = document.createElement('tr');
             row.innerHTML = `
-              <td><strong>${c.complaintnumber || 'CMP-' + c.id}</strong></td>
+              <td><strong>${c.complaintnumber || c.complaintNumber || 'CMP-' + c.id}</strong></td>
               <td>
                 <div style="font-weight:700; color:var(--dark-slate);">${c.category}</div>
                 <div style="font-size:0.75rem; margin-top:2px;">${priorityBadge}</div>
@@ -1955,9 +1962,14 @@ Thank you for staying with us!
             tableBody.appendChild(row);
           });
           if (window.lucide) window.lucide.createIcons();
+        } else if (!silent) {
+          tableBody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px; color:#ef4444;">${data.message || 'Unable to load complaints.'}</td></tr>`;
         }
       } catch (err) {
         console.error('Fetch complaints error:', err);
+        if (!silent) {
+          tableBody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px; color:#ef4444;">Failed to load complaints from server.</td></tr>';
+        }
       }
     }
 
@@ -2561,6 +2573,23 @@ Thank you for staying with us!
     // Trigger initial load
     loadStudentProfile();
     fetchStudentFees();
+
+    // Auto-sync complaint updates when Complaints panel is open or tab becomes visible
+    setInterval(() => {
+      const cp = document.getElementById('complaintsPanel');
+      if (cp && cp.classList.contains('active')) {
+        fetchMyComplaints(true);
+      }
+    }, 15000);
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        const cp = document.getElementById('complaintsPanel');
+        if (cp && cp.classList.contains('active')) {
+          fetchMyComplaints(true);
+        }
+      }
+    });
   </script>
 </body>
 </html>

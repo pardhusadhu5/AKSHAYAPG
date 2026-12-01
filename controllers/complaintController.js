@@ -1,6 +1,11 @@
 const { getDb } = require('../config/db');
 const { syncReqFilesToCloudinary } = require('../services/uploadService');
 const { createNotification } = require('../services/notificationService');
+const { broadcastAdminEvent } = require('../services/realtimeService');
+
+function isValidNumericId(id) {
+  return /^\d+$/.test(String(id || '').trim());
+}
 
 /**
  * Generate formatted complaint number: CMP-YYYY-XXXXX
@@ -50,9 +55,9 @@ async function submitComplaint(req, res) {
   try {
     const db = await getDb();
 
-    // 1. Authenticate student
+    // 1. Authenticate student from session (never trust frontend-supplied studentId)
     const { rows: studentRows } = await db.query(
-      `SELECT id, studentName, studentCustomId, roomId, bedId 
+      `SELECT id, userId, studentName, studentCustomId, roomId, bedId 
        FROM students 
        WHERE userId = $1`,
       [req.user.id]
@@ -66,6 +71,10 @@ async function submitComplaint(req, res) {
     }
 
     const student = studentRows[0];
+    const studentName = student.studentname || student.studentName || req.user.name || 'Resident';
+    const studentRoomId = student.roomid || student.roomId || null;
+    const studentBedId = student.bedid || student.bedId || null;
+    const studentUserId = student.userid || student.userId || req.user.id;
     const { category, title, description, priority } = req.body;
 
     if (!category || !category.trim()) {
@@ -103,8 +112,8 @@ async function submitComplaint(req, res) {
       [
         complaintNumber,
         student.id,
-        student.roomId || null,
-        student.bedId || null,
+        studentRoomId,
+        studentBedId,
         category.trim(),
         complaintTitle,
         description.trim(),
@@ -120,19 +129,34 @@ async function submitComplaint(req, res) {
       type: 'COMPLAINT',
       category: 'COMPLAINT',
       title: 'New Complaint Ticket Raised',
-      message: `New complaint ${complaintNumber} raised by ${student.studentName} (${category}).`,
-      metadata: { complaintId: createdComplaint.id, complaintNumber, category }
+      message: `New complaint ${complaintNumber} raised by ${studentName} (${category.trim()}).`,
+      metadata: { complaintId: createdComplaint.id, complaintNumber, category: category.trim() }
     }).catch(() => {});
 
     await createNotification({
       studentId: student.id,
-      userId: student.userId || req.user.id,
+      userId: studentUserId,
       type: 'COMPLAINT_UPDATE',
       category: 'COMPLAINT',
       title: `Complaint Ticket #${complaintNumber} Received`,
-      message: `Your complaint regarding ${category} has been logged and assigned to administration for review.`,
-      metadata: { complaintId: createdComplaint.id, complaintNumber, category }
+      message: `Your complaint regarding ${category.trim()} has been logged and assigned to administration for review.`,
+      metadata: { complaintId: createdComplaint.id, complaintNumber, category: category.trim() }
     }).catch(() => {});
+
+    // 5. Real-time synchronization to open Admin Console sessions
+    try {
+      broadcastAdminEvent('new_complaint', {
+        id: createdComplaint.id,
+        complaintNumber,
+        studentId: student.id,
+        studentName,
+        category: category.trim(),
+        priority: validPriority,
+        status: 'Open'
+      });
+    } catch (sseErr) {
+      console.warn('SSE broadcast error on new complaint:', sseErr.message);
+    }
 
     return res.status(201).json({
       success: true,
@@ -172,8 +196,9 @@ async function getMyComplaints(req, res) {
               r.roomNumber, r.floor, r.block,
               b.bedLabel, b.bedNumber
        FROM complaints c
-       LEFT JOIN rooms r ON c.roomId = r.id
-       LEFT JOIN beds b ON c.bedId = b.id
+       LEFT JOIN students s ON c.studentId = s.id
+       LEFT JOIN rooms r ON COALESCE(c.roomId, s.roomId) = r.id
+       LEFT JOIN beds b ON COALESCE(c.bedId, s.bedId) = b.id
        WHERE c.studentId = $1
        ORDER BY c.createdAt DESC, c.id DESC`,
       [studentId]
@@ -207,44 +232,44 @@ async function getAllComplaints(req, res) {
              r.roomNumber, r.floor, r.block,
              b.bedLabel, b.bedNumber
       FROM complaints c
-      JOIN students s ON c.studentId = s.id
+      LEFT JOIN students s ON c.studentId = s.id
       LEFT JOIN users u ON s.userId = u.id
-      LEFT JOIN rooms r ON c.roomId = r.id
-      LEFT JOIN beds b ON c.bedId = b.id
+      LEFT JOIN rooms r ON COALESCE(c.roomId, s.roomId) = r.id
+      LEFT JOIN beds b ON COALESCE(c.bedId, s.bedId) = b.id
       WHERE 1=1
     `;
     const params = [];
 
     // Filter by status (Open, Assigned, In Progress, Resolved, Rejected)
-    if (status && status !== 'ALL') {
-      params.push(status);
+    if (status && String(status).trim() && String(status).trim().toUpperCase() !== 'ALL') {
+      params.push(String(status).trim());
       query += ` AND LOWER(c.status) = LOWER($${params.length})`;
     }
 
     // Filter by category
-    if (category && category !== 'ALL') {
-      params.push(category);
+    if (category && String(category).trim() && String(category).trim().toUpperCase() !== 'ALL') {
+      params.push(String(category).trim());
       query += ` AND LOWER(c.category) = LOWER($${params.length})`;
     }
 
     // Filter by priority
-    if (priority && priority !== 'ALL') {
-      params.push(priority);
+    if (priority && String(priority).trim() && String(priority).trim().toUpperCase() !== 'ALL') {
+      params.push(String(priority).trim());
       query += ` AND LOWER(c.priority) = LOWER($${params.length})`;
     }
 
     // Search filter across complaintNumber, studentName, studentCustomId, phone, roomNumber, title, description
-    if (search && search.trim()) {
-      params.push(`%${search.trim().toLowerCase()}%`);
+    if (search && String(search).trim()) {
+      params.push(`%${String(search).trim().toLowerCase()}%`);
       const p = `$${params.length}`;
       query += ` AND (
-        LOWER(c.complaintNumber) LIKE ${p} OR
-        LOWER(s.studentName) LIKE ${p} OR
+        LOWER(COALESCE(c.complaintNumber, '')) LIKE ${p} OR
+        LOWER(COALESCE(s.studentName, '')) LIKE ${p} OR
         LOWER(COALESCE(s.studentCustomId, '')) LIKE ${p} OR
-        LOWER(s.phone) LIKE ${p} OR
+        LOWER(COALESCE(s.phone, '')) LIKE ${p} OR
         LOWER(COALESCE(r.roomNumber, '')) LIKE ${p} OR
         LOWER(COALESCE(c.title, '')) LIKE ${p} OR
-        LOWER(c.description) LIKE ${p} OR
+        LOWER(COALESCE(c.description, '')) LIKE ${p} OR
         LOWER(COALESCE(c.assignedTo, '')) LIKE ${p}
       )`;
     }
@@ -331,6 +356,9 @@ async function getComplaintStats(req, res) {
 async function getComplaintDetails(req, res) {
   try {
     const { id } = req.params;
+    if (!isValidNumericId(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid complaint ID.' });
+    }
     const db = await getDb();
 
     const { rows } = await db.query(
@@ -339,10 +367,10 @@ async function getComplaintDetails(req, res) {
               r.roomNumber, r.floor, r.block,
               b.bedLabel, b.bedNumber
        FROM complaints c
-       JOIN students s ON c.studentId = s.id
+       LEFT JOIN students s ON c.studentId = s.id
        LEFT JOIN users u ON s.userId = u.id
-       LEFT JOIN rooms r ON c.roomId = r.id
-       LEFT JOIN beds b ON c.bedId = b.id
+       LEFT JOIN rooms r ON COALESCE(c.roomId, s.roomId) = r.id
+       LEFT JOIN beds b ON COALESCE(c.bedId, s.bedId) = b.id
        WHERE c.id = $1`,
       [id]
     );
@@ -359,7 +387,7 @@ async function getComplaintDetails(req, res) {
         `SELECT id FROM students WHERE userId = $1`,
         [req.user.id]
       );
-      if (studentRows.length === 0 || studentRows[0].id !== complaint.studentid) {
+      if (studentRows.length === 0 || Number(studentRows[0].id) !== Number(complaint.studentid || complaint.studentId)) {
         return res.status(403).json({ success: false, message: 'Access denied.' });
       }
     }
@@ -384,6 +412,9 @@ async function getComplaintDetails(req, res) {
 async function assignComplaint(req, res) {
   try {
     const { id } = req.params;
+    if (!isValidNumericId(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid complaint ID.' });
+    }
     const { assignedTo, assignedPhone, adminRemarks, status } = req.body;
 
     if (!assignedTo || !assignedTo.trim()) {
@@ -420,27 +451,38 @@ async function assignComplaint(req, res) {
       ]
     );
 
+    const updatedComplaint = updatedRows[0];
+    const ticketNum = current.complaintnumber || current.complaintNumber;
+
     // Dispatch in-app & email notification to student
     createNotification({
-      studentId: current.studentid,
+      studentId: current.studentid || current.studentId,
       type: 'COMPLAINT_UPDATE',
       category: 'COMPLAINT',
-      title: `Maintenance Ticket #${current.complaintnumber} Assigned`,
-      message: `Your complaint ticket #${current.complaintnumber} has been assigned to ${assignedTo.trim()}. Status: ${newStatus}.`,
+      title: `Maintenance Ticket #${ticketNum} Assigned`,
+      message: `Your complaint ticket #${ticketNum} has been assigned to ${assignedTo.trim()}. Status: ${newStatus}.`,
       sendEmail: true,
       emailOptions: {
-        ticketNumber: current.complaintnumber,
+        ticketNumber: ticketNum,
         category: current.category,
         status: newStatus,
         assignedTo: assignedTo.trim(),
-        adminRemarks: adminRemarks || current.adminremarks
+        adminRemarks: adminRemarks || current.adminremarks || current.adminRemarks
       }
     }).catch(e => console.error('Notification error on assign complaint:', e.message));
+
+    try {
+      broadcastAdminEvent('complaint_updated', {
+        id: updatedComplaint.id,
+        complaintNumber: ticketNum,
+        status: newStatus
+      });
+    } catch (_) {}
 
     return res.status(200).json({
       success: true,
       message: `Complaint assigned to ${assignedTo.trim()}.`,
-      complaint: updatedRows[0]
+      complaint: updatedComplaint
     });
   } catch (err) {
     console.error('Error assigning complaint:', err);
@@ -458,6 +500,9 @@ async function assignComplaint(req, res) {
 async function updateComplaintStatus(req, res) {
   try {
     const { id } = req.params;
+    if (!isValidNumericId(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid complaint ID.' });
+    }
     const { 
       status, 
       adminRemarks, 
@@ -468,7 +513,7 @@ async function updateComplaintStatus(req, res) {
     } = req.body;
 
     const validStatuses = ['Open', 'Assigned', 'In Progress', 'Resolved', 'Rejected'];
-    if (!status || !validStatuses.map(s => s.toLowerCase()).includes(status.toLowerCase())) {
+    if (!status || !validStatuses.map(s => s.toLowerCase()).includes(String(status).toLowerCase())) {
       return res.status(400).json({
         success: false,
         message: `Invalid status. Must be one of: ${validStatuses.join(', ')}`
@@ -476,7 +521,7 @@ async function updateComplaintStatus(req, res) {
     }
 
     // Normalize status string matching case
-    const matchedStatus = validStatuses.find(s => s.toLowerCase() === status.toLowerCase());
+    const matchedStatus = validStatuses.find(s => s.toLowerCase() === String(status).toLowerCase());
 
     const db = await getDb();
 
@@ -487,10 +532,16 @@ async function updateComplaintStatus(req, res) {
 
     const current = existingRows[0];
     const isResolving = matchedStatus === 'Resolved';
-    const resolvedAt = isResolving ? (current.resolvedAt || new Date()) : null;
+    const existingResolvedAt = current.resolvedat || current.resolvedAt;
+    const resolvedAt = isResolving ? (existingResolvedAt || new Date()) : null;
 
-    const parsedRepairCost = repairCost !== undefined && repairCost !== null ? Math.max(0, parseFloat(repairCost) || 0) : current.repaircost;
-    const validPaidBy = ['Hostel', 'Student', 'Shared'].includes(costPaidBy) ? costPaidBy : (current.costpaidby || 'Hostel');
+    const existingRepairCost = current.repaircost !== undefined ? current.repaircost : (current.repairCost || 0);
+    const parsedRepairCost = repairCost !== undefined && repairCost !== null && repairCost !== ''
+      ? Math.max(0, parseFloat(repairCost) || 0)
+      : existingRepairCost;
+    const validPaidBy = ['Hostel', 'Student', 'Shared'].includes(costPaidBy)
+      ? costPaidBy
+      : (current.costpaidby || current.costPaidBy || 'Hostel');
 
     const { rows: updatedRows } = await db.query(
       `UPDATE complaints 
@@ -506,20 +557,50 @@ async function updateComplaintStatus(req, res) {
        RETURNING *`,
       [
         matchedStatus,
-        adminRemarks !== undefined ? adminRemarks : current.adminremarks,
-        resolutionNotes !== undefined ? resolutionNotes : current.resolutionnotes,
+        adminRemarks !== undefined ? adminRemarks : (current.adminremarks ?? current.adminRemarks ?? null),
+        resolutionNotes !== undefined ? resolutionNotes : (current.resolutionnotes ?? current.resolutionNotes ?? null),
         parsedRepairCost,
         validPaidBy,
-        invoiceRef !== undefined ? invoiceRef : current.invoiceref,
+        invoiceRef !== undefined ? invoiceRef : (current.invoiceref ?? current.invoiceRef ?? null),
         resolvedAt,
         id
       ]
     );
 
+    const updatedComplaint = updatedRows[0];
+    const ticketNum = updatedComplaint.complaintnumber || updatedComplaint.complaintNumber;
+
+    // Notify student of status update (In Progress, Resolved, Rejected, etc.)
+    createNotification({
+      studentId: current.studentid || current.studentId,
+      type: 'COMPLAINT_UPDATE',
+      category: 'COMPLAINT',
+      title: `Maintenance Ticket #${ticketNum} ${matchedStatus}`,
+      message: `Your complaint #${ticketNum} is now marked as '${matchedStatus}'.${resolutionNotes ? ' Notes: ' + resolutionNotes : (adminRemarks ? ' Remarks: ' + adminRemarks : '')}`,
+      metadata: { complaintId: updatedComplaint.id, complaintNumber: ticketNum, status: matchedStatus },
+      sendEmail: true,
+      emailOptions: {
+        ticketNumber: ticketNum,
+        category: current.category,
+        status: matchedStatus,
+        assignedTo: current.assignedto || current.assignedTo,
+        adminRemarks: adminRemarks !== undefined ? adminRemarks : (current.adminremarks || current.adminRemarks),
+        resolutionNotes: resolutionNotes !== undefined ? resolutionNotes : (current.resolutionnotes || current.resolutionNotes)
+      }
+    }).catch(e => console.error('Notification error on update complaint status:', e.message));
+
+    try {
+      broadcastAdminEvent('complaint_updated', {
+        id: updatedComplaint.id,
+        complaintNumber: ticketNum,
+        status: matchedStatus
+      });
+    } catch (_) {}
+
     return res.status(200).json({
       success: true,
-      message: `Complaint ${updatedRows[0].complaintnumber} updated to status '${matchedStatus}'.`,
-      complaint: updatedRows[0]
+      message: `Complaint ${ticketNum} updated to status '${matchedStatus}'.`,
+      complaint: updatedComplaint
     });
   } catch (err) {
     console.error('Error updating complaint status:', err);
