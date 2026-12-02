@@ -425,7 +425,7 @@ async function initializeDatabase(db) {
       notes TEXT,
       receiptUrl TEXT NOT NULL,
       status VARCHAR(50) NOT NULL DEFAULT 'UNDER_REVIEW',
-      statusLabel VARCHAR(120) NOT NULL DEFAULT 'Payment Completed – Under Admin Review',
+      statusLabel VARCHAR(120) NOT NULL DEFAULT 'Receipt Submitted – Under Admin Review',
       adminRemarks TEXT,
       reviewedBy VARCHAR(255),
       reviewedById INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -459,6 +459,94 @@ async function initializeDatabase(db) {
 
   await db.query(`ALTER TABLE receipts ALTER COLUMN transactionId DROP NOT NULL`).catch(() => {});
   await db.query(`ALTER TABLE receipts ADD COLUMN IF NOT EXISTS submissionId INTEGER REFERENCES qr_payment_submissions(id) ON DELETE SET NULL`).catch(() => {});
+
+  // 7e. Payment QR Version History Table (Module 1 Audit & Active/Inactive Management)
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS payment_qr_configs (
+      id SERIAL PRIMARY KEY,
+      versionNumber INTEGER NOT NULL DEFAULT 1,
+      qrImageUrl TEXT NOT NULL,
+      upiId VARCHAR(255),
+      merchantName VARCHAR(255),
+      instructions TEXT,
+      isActive BOOLEAN NOT NULL DEFAULT TRUE,
+      activatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      deactivatedAt TIMESTAMP,
+      createdBy INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      createdByName VARCHAR(255),
+      createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  // Extend qr_payment_submissions for OCR extraction, UTR normalization, file hashing & verification metadata
+  await db.query(`
+    ALTER TABLE qr_payment_submissions
+      ADD COLUMN IF NOT EXISTS qrConfigId INTEGER REFERENCES payment_qr_configs(id) ON DELETE SET NULL,
+      ADD COLUMN IF NOT EXISTS expectedAmount NUMERIC,
+      ADD COLUMN IF NOT EXISTS amountStatus VARCHAR(40) DEFAULT 'EXACT',
+      ADD COLUMN IF NOT EXISTS ocrExtractedUtr VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS ocrCandidates TEXT,
+      ADD COLUMN IF NOT EXISTS utrConfirmedByStudent BOOLEAN NOT NULL DEFAULT FALSE,
+      ADD COLUMN IF NOT EXISTS normalizedUtr VARCHAR(120),
+      ADD COLUMN IF NOT EXISTS receiptFileHash VARCHAR(64),
+      ADD COLUMN IF NOT EXISTS bankVerified BOOLEAN NOT NULL DEFAULT FALSE,
+      ADD COLUMN IF NOT EXISTS fraudFlags TEXT
+  `).catch(() => {});
+
+  await db.query(`
+    UPDATE qr_payment_submissions
+    SET normalizedUtr = UPPER(REGEXP_REPLACE(TRIM(referenceNumber), '\\s+', '', 'g'))
+    WHERE normalizedUtr IS NULL AND referenceNumber IS NOT NULL AND TRIM(referenceNumber) <> ''
+  `).catch(() => {});
+
+  await db.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_qr_unique_active_utr
+    ON qr_payment_submissions (normalizedUtr)
+    WHERE normalizedUtr IS NOT NULL AND normalizedUtr <> '' AND status IN ('UNDER_REVIEW', 'VERIFICATION_REQUIRED', 'APPROVED');
+  `).catch(() => {});
+
+  await db.query(`
+    CREATE INDEX IF NOT EXISTS idx_qr_sub_filehash ON qr_payment_submissions(receiptFileHash);
+  `).catch(() => {});
+
+  // Extend receipts table for official metadata & one-receipt-per-submission guarantee
+  await db.query(`
+    ALTER TABLE receipts
+      ADD COLUMN IF NOT EXISTS receiptUrl TEXT,
+      ADD COLUMN IF NOT EXISTS utrNumber VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS paymentMethod VARCHAR(100),
+      ADD COLUMN IF NOT EXISTS approvedBy VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS approvedById INTEGER REFERENCES users(id) ON DELETE SET NULL
+  `).catch(() => {});
+
+  await db.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_receipts_unique_submission
+    ON receipts (submissionId)
+    WHERE submissionId IS NOT NULL;
+  `).catch(() => {});
+
+  // 7f. Admin Verification Audit Trail Table
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS payment_verification_logs (
+      id SERIAL PRIMARY KEY,
+      submissionId INTEGER NOT NULL REFERENCES qr_payment_submissions(id) ON DELETE CASCADE,
+      feeId INTEGER REFERENCES payments(id) ON DELETE SET NULL,
+      studentId INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      previousStatus VARCHAR(50),
+      newStatus VARCHAR(50) NOT NULL,
+      action VARCHAR(50) NOT NULL,
+      adminId INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      adminName VARCHAR(255),
+      bankVerified BOOLEAN NOT NULL DEFAULT FALSE,
+      remarks TEXT,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await db.query(`
+    CREATE INDEX IF NOT EXISTS idx_pay_ver_logs_sub ON payment_verification_logs(submissionId);
+  `).catch(() => {});
 
   // 8. Reminders Table
   await db.query(`

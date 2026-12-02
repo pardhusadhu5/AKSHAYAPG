@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="../style.css">
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   
   <!-- Client-Side Route Guard (Student verification) -->
   <script>
@@ -624,17 +625,41 @@
             </div>
           </div>
 
-          <!-- Upload Payment Screenshot / Receipt Form -->
+          <!-- Upload Payment Screenshot / Receipt Form + Automatic OCR UTR Detection -->
           <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:18px;">
-            <h4 style="margin:0 0 12px 0; color:var(--primary-deep); font-size:0.98rem;">Submit Payment Screenshot / Receipt</h4>
+            <h4 style="margin:0 0 10px 0; color:var(--primary-deep); font-size:0.98rem;">Submit Payment Screenshot / Receipt</h4>
+
+            <!-- Student & Invoice Summary Context Strip (Module 2) -->
+            <div id="studentQrContextStrip" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:8px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; margin-bottom:14px; font-size:0.78rem;">
+              <div><span style="color:var(--text-muted);">Student:</span><br><strong id="qrCtxStudentName">—</strong></div>
+              <div><span style="color:var(--text-muted);">Student ID:</span><br><strong id="qrCtxStudentId" style="font-family:monospace;">—</strong></div>
+              <div><span style="color:var(--text-muted);">Invoice / Month:</span><br><strong id="qrCtxInvoiceMonth">—</strong></div>
+              <div><span style="color:var(--text-muted);">Outstanding &amp; Status:</span><br><strong id="qrCtxOutstanding" style="color:#059669;">₹0</strong> <span id="qrCtxStatusBadge" style="font-size:0.7rem;"></span></div>
+            </div>
+
             <div id="studentQrSubmitFeedback" style="display:none; padding:12px 14px; border-radius:8px; margin-bottom:14px; font-size:0.84rem; font-weight:600;"></div>
 
             <form id="studentQrSubmitForm" onsubmit="submitStudentQrReceipt(event)">
               <div style="margin-bottom:12px;">
-                <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--dark-slate); margin-bottom:5px;" for="qrSubmitFeeSelect">Paying For Fee / Month *</label>
+                <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--dark-slate); margin-bottom:5px;" for="qrSubmitFeeSelect">Paying For Fee / Invoice *</label>
                 <select id="qrSubmitFeeSelect" onchange="handleQrFeeSelectChange()" style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
                   <option value="">Current Month Fee</option>
                 </select>
+              </div>
+
+              <div style="margin-bottom:12px;">
+                <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--dark-slate); margin-bottom:5px;" for="qrSubmitFileInput">1. Select Payment Screenshot / Receipt (Auto-scans UTR) *</label>
+                <input type="file" id="qrSubmitFileInput" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" required onchange="handleQrReceiptFileSelected(this)" style="width:100%; padding:7px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.82rem;">
+                <div id="qrOcrProgressBox" style="display:none; margin-top:7px; padding:8px 10px; border-radius:6px; background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; font-size:0.78rem; font-weight:600;"></div>
+              </div>
+
+              <div style="margin-bottom:12px;">
+                <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--dark-slate); margin-bottom:5px;" for="qrSubmitRefInput">
+                  2. UPI Transaction ID / UTR * <span id="qrOcrDetectedBadge" style="display:none; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; font-size:0.7rem; padding:2px 7px; border-radius:999px; margin-left:6px; font-weight:700;">Automatically detected from screenshot</span>
+                </label>
+                <input type="text" id="qrSubmitRefInput" required placeholder="Auto-filled via OCR or enter Transaction ID / UTR manually" style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.88rem; font-family:monospace; font-weight:600;">
+                <div id="qrOcrCandidatesBox" style="display:none; margin-top:6px; font-size:0.76rem; color:var(--dark-slate);"></div>
+                <div id="qrOcrManualHint" style="font-size:0.74rem; color:var(--text-muted); margin-top:4px;">Always verify or edit the detected UTR before submitting. OCR assists entry and does not verify payment.</div>
               </div>
 
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
@@ -648,26 +673,20 @@
                 </div>
               </div>
 
-              <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
-                <div>
-                  <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--dark-slate); margin-bottom:5px;" for="qrSubmitRefInput">UPI Ref / UTR Number (Optional)</label>
-                  <input type="text" id="qrSubmitRefInput" placeholder="e.g. 412345678901" style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
-                </div>
-                <div>
-                  <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--dark-slate); margin-bottom:5px;" for="qrSubmitFileInput">Payment Receipt / Screenshot *</label>
-                  <input type="file" id="qrSubmitFileInput" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" required style="width:100%; padding:6px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.82rem;">
-                </div>
+              <div style="margin-bottom:12px;">
+                <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--dark-slate); margin-bottom:5px;" for="qrSubmitNotesInput">Notes (Optional)</label>
+                <input type="text" id="qrSubmitNotesInput" placeholder="e.g. Paid via PhonePe / Google Pay for monthly rent" style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
               </div>
 
-              <div style="margin-bottom:14px;">
-                <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--dark-slate); margin-bottom:5px;" for="qrSubmitNotesInput">Notes (Optional)</label>
-                <input type="text" id="qrSubmitNotesInput" placeholder="e.g. Paid via PhonePe for monthly rent" style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
-              </div>
+              <label style="display:flex; align-items:flex-start; gap:8px; background:#fefce8; border:1px solid #fde047; padding:9px 11px; border-radius:8px; margin-bottom:14px; font-size:0.8rem; color:#713f12; cursor:pointer;">
+                <input type="checkbox" id="qrConfirmUtrCheckbox" required style="margin-top:3px; width:15px; height:15px;">
+                <span>I confirm the <strong>UPI Transaction ID / UTR</strong> and <strong>Amount</strong> entered above accurately match my payment receipt.</span>
+              </label>
 
               <button type="submit" id="qrSubmitBtn" class="btn btn-primary" style="width:100%; padding:11px; font-weight:700; display:flex; justify-content:center; align-items:center; gap:8px;">
                 <i data-lucide="upload-cloud" style="width:18px; height:18px;"></i> Submit Payment Receipt for Admin Verification
               </button>
-              <div style="font-size:0.75rem; color:var(--text-muted); margin-top:8px;">Accepted formats: JPG, PNG, PDF (max 5MB). Official receipt PDF becomes downloadable after admin verification.</div>
+              <div style="font-size:0.75rem; color:var(--text-muted); margin-top:8px;">Accepted formats: JPG, PNG, PDF (max 5MB). Payment is marked verified &amp; official PDF receipt is generated ONLY after admin verification.</div>
             </form>
           </div>
         </div>
@@ -2429,7 +2448,7 @@ Thank you for staying with us!
               payNowBtn.disabled = true;
               payNowBtn.style.opacity = '0.85';
               payNowBtn.style.cursor = 'not-allowed';
-              payNowBtn.innerHTML = '<i data-lucide="clock" style="width:18px; height:18px;"></i> Payment Completed – Under Admin Review';
+              payNowBtn.innerHTML = '<i data-lucide="clock" style="width:18px; height:18px;"></i> Receipt Submitted – Under Admin Review';
             } else {
               payNowBtn.disabled = false;
               payNowBtn.style.opacity = '1';
@@ -2476,8 +2495,8 @@ Thank you for staying with us!
                     <span style="font-size:0.8rem; color:#b91c1c; font-weight:700;">₹${Number(bal).toLocaleString('en-IN')} &bull; ${due.status.toUpperCase()} &bull; Due: ${dStr}</span>
                   </div>
                   <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                    ${due.latestQrSubmission && due.latestQrSubmission.status === 'UNDER_REVIEW'
-                      ? '<span class="status-badge partially" style="background:#fef3c7; color:#92400e; border-color:#fcd34d;">Payment Completed – Under Admin Review</span>'
+                    ${due.latestQrSubmission && (due.latestQrSubmission.status === 'UNDER_REVIEW' || due.latestQrSubmission.status === 'VERIFICATION_REQUIRED')
+                      ? `<span class="status-badge partially" style="background:#fef3c7; color:#92400e; border-color:#fcd34d;">${escapeStudentQrHtml(due.latestQrSubmission.statusLabel || 'Receipt Submitted – Under Admin Review')}</span>`
                       : `<button type="button" class="btn btn-primary" style="background:#004D47; border-color:#004D47; padding:6px 12px; font-size:0.8rem;" onclick='scrollToQrUploadForFee(${JSON.stringify(due)})'>Upload QR Receipt</button>
                          <button type="button" class="btn btn-outline" style="color:#ef4444; border-color:#fecaca; padding:6px 12px; font-size:0.8rem;" onclick='openPaymentConfirmModal(${JSON.stringify(due)})'>Pay Online</button>`
                     }
@@ -2751,6 +2770,182 @@ Thank you for staying with us!
 
     let studentQrFeeOptionsMap = {};
     let currentActiveQrData = null;
+    let lastOcrExtractedUtr = null;
+    let lastOcrCandidates = [];
+
+    function parseUtrFromOcrText(rawText) {
+      if (!rawText || typeof rawText !== 'string') return { primary: null, candidates: [], hasAmbiguity: false };
+      const text = rawText.replace(/\r/g, '');
+      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+      const candidatesMap = new Map();
+
+      const addCandidate = (value, score, source) => {
+        const clean = String(value || '').trim().replace(/[^A-Za-z0-9]/g, '');
+        if (clean.length < 8 || clean.length > 35) return;
+        if (!/\d/.test(clean)) return;
+        if (/^(19|20)\d{6}$/.test(clean) || /^\d{2}(0[1-9]|1[0-2])(19|20)\d{2}$/.test(clean)) return;
+        if (/^[6-9]\d{9}$/.test(clean) || /^91[6-9]\d{9}$/.test(clean)) return;
+        const key = clean.toUpperCase();
+        const existing = candidatesMap.get(key);
+        if (!existing || score > existing.score) {
+          candidatesMap.set(key, { value: key, score, source });
+        }
+      };
+
+      const labelPattern = /(?:UPI\s*(?:Transaction|Txn)\s*ID|UPI\s*Ref(?:erence)?\s*(?:No|Number|ID)?|Transaction\s*(?:ID|Reference)|Txn\s*(?:ID|Ref)|Reference\s*(?:No|Number|ID)|UTR\s*(?:No|Number)?)\s*[:\-#=]?\s*([A-Za-z0-9][A-Za-z0-9\-]{6,34})/gi;
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        labelPattern.lastIndex = 0;
+        let m;
+        while ((m = labelPattern.exec(line)) !== null) {
+          const tok = (m[1] || '').trim();
+          const fixedOi = tok.replace(/[Oo]/g, '0').replace(/[Il]/g, '1');
+          if (fixedOi !== tok && /^\d{12}$/.test(fixedOi)) {
+            addCandidate(tok, 85, 'label_raw');
+            addCandidate(fixedOi, 95, 'label_ocr_fix');
+          } else {
+            addCandidate(tok, 100, 'label_match');
+          }
+        }
+        if (/(?:upi\s*transaction\s*id|upi\s*ref|utr|transaction\s*id|reference\s*number)/i.test(line) && i + 1 < lines.length) {
+          const nextTok = lines[i + 1].trim();
+          if (/^[A-Za-z0-9\-]{8,35}$/.test(nextTok) && !/account|a\/c|mobile|phone|rs|inr/i.test(nextTok)) {
+            const fixedOi = nextTok.replace(/[Oo]/g, '0').replace(/[Il]/g, '1');
+            if (fixedOi !== nextTok && /^\d{12}$/.test(fixedOi)) {
+              addCandidate(nextTok, 80, 'next_raw');
+              addCandidate(fixedOi, 90, 'next_fix');
+            } else {
+              addCandidate(nextTok, 92, 'next_label');
+            }
+          }
+        }
+      }
+
+      for (const line of lines) {
+        const isPhoneOrAcctLine = /(?:mobile|phone|call|\+91|a\/c|account\s*no|ifsc|₹|rs\.?|inr\s*\d)/i.test(line);
+        const cleanedLine = line.replace(/(?:₹|rs\.?|inr)\s*[\d,]+(?:\.\d{1,2})?/gi, ' ');
+        const twelveMatches = cleanedLine.match(/\b\d{12}\b/g) || [];
+        for (const num of twelveMatches) {
+          if (isPhoneOrAcctLine && /^91[6-9]\d{9}$/.test(num)) continue;
+          addCandidate(num, isPhoneOrAcctLine ? 55 : 75, 'regex_12');
+        }
+      }
+
+      const candidates = Array.from(candidatesMap.values()).sort((a, b) => b.score - a.score).map(c => c.value);
+      return { primary: candidates[0] || null, candidates, hasAmbiguity: candidates.length > 1 };
+    }
+
+    function applyOcrCandidate(utrValue) {
+      const refInput = document.getElementById('qrSubmitRefInput');
+      if (refInput) {
+        refInput.value = utrValue;
+        refInput.focus();
+      }
+    }
+
+    async function handleQrReceiptFileSelected(fileInput) {
+      const file = fileInput && fileInput.files && fileInput.files[0];
+      const progressBox = document.getElementById('qrOcrProgressBox');
+      const detectedBadge = document.getElementById('qrOcrDetectedBadge');
+      const candBox = document.getElementById('qrOcrCandidatesBox');
+      const refInput = document.getElementById('qrSubmitRefInput');
+      const hintEl = document.getElementById('qrOcrManualHint');
+
+      lastOcrExtractedUtr = null;
+      lastOcrCandidates = [];
+      if (detectedBadge) detectedBadge.style.display = 'none';
+      if (candBox) { candBox.style.display = 'none'; candBox.innerHTML = ''; }
+
+      if (!file) {
+        if (progressBox) progressBox.style.display = 'none';
+        return;
+      }
+
+      if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+        if (progressBox) {
+          progressBox.style.display = 'block';
+          progressBox.style.background = '#fefce8';
+          progressBox.style.borderColor = '#fde047';
+          progressBox.style.color = '#854d0e';
+          progressBox.innerText = 'PDF receipt selected — please enter or confirm the UPI Transaction ID / UTR manually below.';
+        }
+        return;
+      }
+
+      if (typeof Tesseract === 'undefined') {
+        if (progressBox) {
+          progressBox.style.display = 'block';
+          progressBox.style.background = '#fefce8';
+          progressBox.style.borderColor = '#fde047';
+          progressBox.style.color = '#854d0e';
+          progressBox.innerText = 'OCR service unavailable offline — please enter your Transaction ID / UTR manually.';
+        }
+        return;
+      }
+
+      try {
+        if (progressBox) {
+          progressBox.style.display = 'block';
+          progressBox.style.background = '#eff6ff';
+          progressBox.style.borderColor = '#bfdbfe';
+          progressBox.style.color = '#1d4ed8';
+          progressBox.innerText = 'Scanning payment screenshot with OCR to detect Transaction ID / UTR...';
+        }
+
+        const result = await Tesseract.recognize(file, 'eng', {
+          logger: (m) => {
+            if (m && m.status === 'recognizing text' && progressBox) {
+              const pct = Math.round((m.progress || 0) * 100);
+              progressBox.innerText = `Scanning payment screenshot for UTR... ${pct}%`;
+            }
+          }
+        });
+
+        const text = result && result.data && result.data.text ? result.data.text : '';
+        const parsed = parseUtrFromOcrText(text);
+        lastOcrExtractedUtr = parsed.primary || null;
+        lastOcrCandidates = parsed.candidates || [];
+
+        if (parsed.primary) {
+          if (refInput && !refInput.value.trim()) {
+            refInput.value = parsed.primary;
+          } else if (refInput) {
+            refInput.value = parsed.primary;
+          }
+          if (detectedBadge) detectedBadge.style.display = 'inline-block';
+          if (progressBox) {
+            progressBox.style.background = '#ecfdf5';
+            progressBox.style.borderColor = '#a7f3d0';
+            progressBox.style.color = '#065f46';
+            progressBox.innerText = parsed.hasAmbiguity
+              ? `Detected ${parsed.candidates.length} possible transaction references. Please confirm or edit the correct one below.`
+              : `UTR automatically detected from screenshot: ${parsed.primary}. Please review & confirm.`;
+          }
+          if (parsed.candidates.length > 1 && candBox) {
+            candBox.style.display = 'block';
+            candBox.innerHTML = '<strong>Multiple IDs found — click to select:</strong> ' + parsed.candidates.map(c =>
+              `<button type="button" class="btn btn-outline" style="padding:2px 8px; font-size:0.74rem; margin:2px; font-family:monospace;" onclick="applyOcrCandidate('${escapeStudentQrHtml(c)}')">${escapeStudentQrHtml(c)}</button>`
+            ).join('');
+          }
+        } else {
+          if (progressBox) {
+            progressBox.style.background = '#fef3c7';
+            progressBox.style.borderColor = '#fcd34d';
+            progressBox.style.color = '#92400e';
+            progressBox.innerText = 'Could not automatically extract a UTR from this image. Please type the Transaction ID / UTR manually.';
+          }
+        }
+      } catch (ocrErr) {
+        console.warn('OCR warning:', ocrErr);
+        if (progressBox) {
+          progressBox.style.background = '#fef3c7';
+          progressBox.style.borderColor = '#fcd34d';
+          progressBox.style.color = '#92400e';
+          progressBox.innerText = 'Auto-OCR could not read image cleanly — please enter the Transaction ID / UTR manually.';
+        }
+      }
+      if (hintEl) hintEl.style.display = 'block';
+    }
 
     function escapeStudentQrHtml(str) {
       if (str === null || str === undefined) return '';
@@ -2826,7 +3021,9 @@ Thank you for staying with us!
         const bal = Number(currentFee.pendingBalance ?? currentFee.amountDue ?? 0);
         studentQrFeeOptionsMap[key] = {
           feeId: currentFee.id || null,
+          invoiceNumber: currentFee.invoiceNumber || 'Pending Invoice',
           billingMonth: currentFee.billingMonth || '',
+          status: currentFee.status || 'pending',
           amount: bal
         };
         opts.push(`<option value="${escapeStudentQrHtml(key)}">${escapeStudentQrHtml(currentFee.billingMonth || 'Current Month')} — ₹${bal.toLocaleString('en-IN')} (${escapeStudentQrHtml(currentFee.invoiceNumber || 'Current Due')})</option>`);
@@ -2839,7 +3036,9 @@ Thank you for staying with us!
         const bal = Number(due.pendingBalance ?? due.amountDue ?? 0);
         studentQrFeeOptionsMap[key] = {
           feeId: due.id,
+          invoiceNumber: due.invoiceNumber || `INV-${due.id}`,
           billingMonth: due.billingMonth || '',
+          status: due.status || 'overdue',
           amount: bal
         };
         opts.push(`<option value="${escapeStudentQrHtml(key)}">${escapeStudentQrHtml(due.billingMonth)} — ₹${bal.toLocaleString('en-IN')} (${escapeStudentQrHtml(due.invoiceNumber || 'Due')})</option>`);
@@ -2869,6 +3068,16 @@ Thank you for staying with us!
       if (meta && meta.amount > 0) {
         amtEl.value = meta.amount;
       }
+      const ctxName = document.getElementById('qrCtxStudentName');
+      const ctxId = document.getElementById('qrCtxStudentId');
+      const ctxInv = document.getElementById('qrCtxInvoiceMonth');
+      const ctxOut = document.getElementById('qrCtxOutstanding');
+      const ctxStat = document.getElementById('qrCtxStatusBadge');
+      if (ctxName && currentStudentProfile) ctxName.innerText = currentStudentProfile.name || 'Student';
+      if (ctxId && currentStudentProfile) ctxId.innerText = currentStudentProfile.applicationId || `STU-${currentStudentProfile.id}`;
+      if (ctxInv) ctxInv.innerText = meta ? `${meta.invoiceNumber || 'Current'} (${meta.billingMonth || 'Current'})` : '—';
+      if (ctxOut) ctxOut.innerText = meta ? `₹${Number(meta.amount || 0).toLocaleString('en-IN')}` : '—';
+      if (ctxStat && meta) ctxStat.innerText = (meta.status || 'pending').toUpperCase();
     }
 
     function scrollToQrUploadForFee(feeObj) {
@@ -2902,11 +3111,11 @@ Thank you for staying with us!
           badgeHtml = `<span class="status-badge active">${escapeStudentQrHtml(sub.statusLabel)}</span>`;
         } else if (sub.status === 'REJECTED') {
           badgeHtml = `<span class="status-badge inactive" style="background:#fee2e2; color:#b91c1c; border-color:#fca5a5;">${escapeStudentQrHtml(sub.statusLabel)}</span>`;
-        } else if (sub.status === 'REUPLOAD_REQUIRED') {
+        } else if (sub.status === 'REUPLOAD_REQUIRED' || sub.status === 'VERIFICATION_REQUIRED') {
           badgeHtml = `<span class="status-badge partially" style="background:#ffedd5; color:#c2410c; border-color:#fdba74;">${escapeStudentQrHtml(sub.statusLabel)}</span>`;
         }
 
-        const canReupload = sub.status === 'REJECTED' || sub.status === 'REUPLOAD_REQUIRED';
+        const canReupload = sub.status === 'REJECTED' || sub.status === 'REUPLOAD_REQUIRED' || sub.status === 'VERIFICATION_REQUIRED';
         const isApproved = sub.status === 'APPROVED';
 
         return `
@@ -2956,11 +3165,22 @@ Thank you for staying with us!
       const refEl = document.getElementById('qrSubmitRefInput');
       const fileEl = document.getElementById('qrSubmitFileInput');
       const notesEl = document.getElementById('qrSubmitNotesInput');
+      const confirmChk = document.getElementById('qrConfirmUtrCheckbox');
       const btn = document.getElementById('qrSubmitBtn');
       const fb = document.getElementById('studentQrSubmitFeedback');
 
       if (!fileEl || !fileEl.files || !fileEl.files[0]) {
         alert('Please select your payment screenshot or PDF receipt file.');
+        return;
+      }
+      if (!refEl || !refEl.value.trim() || refEl.value.trim().length < 6) {
+        alert('Please verify or enter a valid UPI Transaction ID / UTR (at least 6 characters).');
+        if (refEl) refEl.focus();
+        return;
+      }
+      if (confirmChk && !confirmChk.checked) {
+        alert('Please confirm that the Transaction ID / UTR and Amount match your receipt before submitting.');
+        confirmChk.focus();
         return;
       }
 
@@ -2970,7 +3190,10 @@ Thank you for staying with us!
       if (meta.billingMonth) formData.append('billingMonth', meta.billingMonth);
       formData.append('amount', amtEl.value);
       formData.append('paymentDate', dtEl.value);
-      if (refEl && refEl.value.trim()) formData.append('referenceNumber', refEl.value.trim());
+      formData.append('referenceNumber', refEl.value.trim());
+      formData.append('utrConfirmed', 'true');
+      if (lastOcrExtractedUtr) formData.append('ocrExtractedUtr', lastOcrExtractedUtr);
+      if (lastOcrCandidates && lastOcrCandidates.length > 0) formData.append('ocrCandidates', JSON.stringify(lastOcrCandidates));
       if (notesEl && notesEl.value.trim()) formData.append('notes', notesEl.value.trim());
       formData.append('receipt', fileEl.files[0]);
 

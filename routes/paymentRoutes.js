@@ -53,7 +53,10 @@ router.get('/qr', verifyToken, paymentController.getActivePaymentQr);
 router.post('/qr/submit', verifyToken, requireRole(['student']), handleUploadSingle('receipt'), paymentController.submitQrPaymentReceipt);
 router.get('/qr/my', verifyToken, requireRole(['student']), paymentController.getMyQrSubmissions);
 
+router.get('/admin/qr/history', verifyToken, requireRole(['admin', 'manager']), paymentController.getAdminQrHistory);
 router.post('/admin/qr', verifyToken, requireRole(['admin', 'manager']), handleUploadSingle('qrImage'), paymentController.upsertAdminPaymentQr);
+router.patch('/admin/qr/:id/toggle', verifyToken, requireRole(['admin', 'manager']), paymentController.toggleAdminQrVersion);
+router.delete('/admin/qr/:id', verifyToken, requireRole(['admin', 'manager']), paymentController.deleteAdminPaymentQr);
 router.put('/admin/qr', verifyToken, requireRole(['admin', 'manager']), handleUploadSingle('qrImage'), paymentController.upsertAdminPaymentQr);
 router.delete('/admin/qr', verifyToken, requireRole(['admin', 'manager']), paymentController.deleteAdminPaymentQr);
 router.get('/admin/qr-submissions', verifyToken, requireRole(['admin', 'manager']), paymentController.getAdminQrSubmissions);
