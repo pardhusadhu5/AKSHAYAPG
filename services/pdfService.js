@@ -177,18 +177,19 @@ function generateReceiptPDF(data) {
         .rect(50, refY, doc.page.width - 100, 50)
         .fill('#F1F5F9');
 
+      const isGateway = Boolean(data.gatewayOrderId || data.gatewayPaymentId);
       doc
         .fillColor('#475569')
         .fontSize(8)
         .font('Helvetica-Bold')
-        .text('GATEWAY ORDER ID:', 65, refY + 12)
-        .text('GATEWAY PAYMENT ID:', 65, refY + 28);
+        .text(isGateway ? 'GATEWAY ORDER ID:' : 'PAYMENT REF / UTR:', 65, refY + 12)
+        .text(isGateway ? 'GATEWAY PAYMENT ID:' : 'VERIFIED / APPROVED BY:', 65, refY + 28);
 
       doc
         .fillColor(darkSlate)
         .font('Helvetica')
-        .text(data.gatewayOrderId || 'order_N/A', 170, refY + 12)
-        .text(data.gatewayPaymentId || data.transactionId || 'pay_N/A', 170, refY + 28);
+        .text(isGateway ? (data.gatewayOrderId || 'order_N/A') : (data.referenceNumber || data.transactionId || 'Verified QR Payment'), 175, refY + 12)
+        .text(isGateway ? (data.gatewayPaymentId || data.transactionId || 'pay_N/A') : (data.reviewedBy || 'Hostel Admin'), 175, refY + 28);
 
       // Authorized Seal / Sign Footer
       const footerY = doc.page.height - 130;

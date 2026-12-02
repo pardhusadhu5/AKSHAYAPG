@@ -593,6 +593,119 @@
       </div>
 
       <!-- Previous Outstanding Fees Card (If any) -->
+      <!-- Scan Hostel Payment QR & Upload Payment Receipt -->
+      <div class="card-container" id="studentQrPaymentSection" style="margin-bottom:28px; border-top:4px solid var(--primary-brand);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid #e2e8f0; padding-bottom:14px; margin-bottom:20px;">
+          <div>
+            <h3 style="margin:0; font-size:1.1rem; color:var(--primary-deep); display:flex; align-items:center; gap:8px;">
+              <i data-lucide="qr-code" style="width:20px; height:20px; color:var(--primary-brand);"></i> Pay via Hostel Payment QR &amp; Upload Receipt
+            </h3>
+            <p style="margin:4px 0 0 0; font-size:0.84rem; color:var(--text-muted);">Scan the official hostel QR code below, complete your payment, and upload the payment screenshot/PDF for admin verification.</p>
+          </div>
+          <span id="studentQrAvailabilityBadge" class="status-badge inactive">CHECKING QR...</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:24px; align-items:start;">
+          <!-- Active QR Display Box -->
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:18px; text-align:center;">
+            <div id="studentQrImageWrapper" style="min-height:210px; display:flex; align-items:center; justify-content:center; background:#fff; border:1px dashed #cbd5e1; border-radius:10px; padding:12px; margin-bottom:14px;">
+              <img id="studentQrCodeImg" src="" alt="Hostel Payment QR Code" style="display:none; max-width:210px; max-height:210px; object-fit:contain; border-radius:6px; cursor:pointer;" onclick="window.open(this.src, '_blank')" title="Click to enlarge QR code">
+              <div id="studentQrEmptyMsg" style="color:var(--text-muted); font-size:0.86rem; padding:16px;">
+                Official payment QR code has not been published by admin yet.
+              </div>
+            </div>
+            <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:12px; text-align:left; font-size:0.84rem;">
+              <div style="margin-bottom:6px;"><strong>Payee:</strong> <span id="studentQrMerchantName">Akshaya Deluxe Boys Hostel</span></div>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+                <div><strong>UPI ID:</strong> <span id="studentQrUpiId" style="font-family:monospace; color:var(--primary-deep);">—</span></div>
+                <button type="button" id="copyUpiIdBtn" class="btn btn-outline" style="padding:3px 9px; font-size:0.74rem; display:none;" onclick="copyStudentUpiId()">Copy UPI</button>
+              </div>
+              <div style="font-size:0.8rem; color:var(--text-muted); line-height:1.45;" id="studentQrInstructionsText">Scan with PhonePe, Google Pay, Paytm, or BHIM and upload your screenshot below.</div>
+            </div>
+          </div>
+
+          <!-- Upload Payment Screenshot / Receipt Form -->
+          <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:18px;">
+            <h4 style="margin:0 0 12px 0; color:var(--primary-deep); font-size:0.98rem;">Submit Payment Screenshot / Receipt</h4>
+            <div id="studentQrSubmitFeedback" style="display:none; padding:12px 14px; border-radius:8px; margin-bottom:14px; font-size:0.84rem; font-weight:600;"></div>
+
+            <form id="studentQrSubmitForm" onsubmit="submitStudentQrReceipt(event)">
+              <div style="margin-bottom:12px;">
+                <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--dark-slate); margin-bottom:5px;" for="qrSubmitFeeSelect">Paying For Fee / Month *</label>
+                <select id="qrSubmitFeeSelect" onchange="handleQrFeeSelectChange()" style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
+                  <option value="">Current Month Fee</option>
+                </select>
+              </div>
+
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+                <div>
+                  <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--dark-slate); margin-bottom:5px;" for="qrSubmitAmountInput">Amount Paid (₹) *</label>
+                  <input type="number" id="qrSubmitAmountInput" min="1" step="0.01" required style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
+                </div>
+                <div>
+                  <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--dark-slate); margin-bottom:5px;" for="qrSubmitDateInput">Payment Date *</label>
+                  <input type="date" id="qrSubmitDateInput" required style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
+                </div>
+              </div>
+
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+                <div>
+                  <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--dark-slate); margin-bottom:5px;" for="qrSubmitRefInput">UPI Ref / UTR Number (Optional)</label>
+                  <input type="text" id="qrSubmitRefInput" placeholder="e.g. 412345678901" style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
+                </div>
+                <div>
+                  <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--dark-slate); margin-bottom:5px;" for="qrSubmitFileInput">Payment Receipt / Screenshot *</label>
+                  <input type="file" id="qrSubmitFileInput" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" required style="width:100%; padding:6px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.82rem;">
+                </div>
+              </div>
+
+              <div style="margin-bottom:14px;">
+                <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--dark-slate); margin-bottom:5px;" for="qrSubmitNotesInput">Notes (Optional)</label>
+                <input type="text" id="qrSubmitNotesInput" placeholder="e.g. Paid via PhonePe for monthly rent" style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
+              </div>
+
+              <button type="submit" id="qrSubmitBtn" class="btn btn-primary" style="width:100%; padding:11px; font-weight:700; display:flex; justify-content:center; align-items:center; gap:8px;">
+                <i data-lucide="upload-cloud" style="width:18px; height:18px;"></i> Submit Payment Receipt for Admin Verification
+              </button>
+              <div style="font-size:0.75rem; color:var(--text-muted); margin-top:8px;">Accepted formats: JPG, PNG, PDF (max 5MB). Official receipt PDF becomes downloadable after admin verification.</div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- My QR Payment Submissions & Verification Status -->
+      <div class="card-container" id="studentQrSubmissionsCard" style="margin-bottom:28px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div>
+            <h3 style="margin:0; font-size:1.05rem;">My Submitted QR Receipts &amp; Verification Status</h3>
+            <p style="margin:2px 0 0 0; font-size:0.8rem; color:var(--text-muted);">Track admin review status and download your official verified PDF receipt once approved.</p>
+          </div>
+          <button type="button" class="btn btn-outline" onclick="fetchStudentFees()" style="padding:6px 12px; font-size:0.8rem; display:flex; align-items:center; gap:6px;">
+            <i data-lucide="refresh-cw" style="width:14px; height:14px;"></i> Refresh Status
+          </button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="data-table" id="studentQrSubmissionsTable">
+            <thead>
+              <tr>
+                <th>Submission #</th>
+                <th>Month / Invoice</th>
+                <th>Amount Paid</th>
+                <th>Payment &amp; Submit Date</th>
+                <th>Uploaded Proof</th>
+                <th>Verification Status</th>
+                <th>Admin Remarks</th>
+                <th style="text-align:center;">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td colspan="8" style="text-align:center; padding:18px; color:var(--text-muted);">Loading receipt submissions...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Unpaid / Overdue Invoices Banner Container -->
       <div class="card-container" id="previousDuesCard" style="display:none; margin-bottom: 28px; border-left: 5px solid #ef4444;">
         <h3 style="color:#ef4444;">⚠️ Previous Outstanding Dues</h3>
         <p style="margin-bottom:16px; font-size:0.9rem;">You have previous unpaid monthly fees. Please settle your overdue invoices.</p>
@@ -2249,7 +2362,10 @@ Thank you for staying with us!
 
         if (data.success) {
           currentStudentProfile = data.studentInfo;
-          const { currentFee, previousDues, history } = data;
+          const { currentFee, previousDues, history, activeQr, qrSubmissions } = data;
+          renderStudentActiveQr(activeQr);
+          populateQrFeeOptions(currentFee, previousDues);
+          renderStudentQrSubmissions(qrSubmissions || []);
 
           // 1. Render Current Month Card
           const currentMonthBadge = document.getElementById('currentMonthBadge');
@@ -2303,17 +2419,31 @@ Thank you for staying with us!
           }
 
           if (payNowBtn) {
+            const curQr = currentFee.latestQrSubmission;
             if (isPaid) {
               payNowBtn.disabled = true;
               payNowBtn.style.opacity = '0.6';
               payNowBtn.style.cursor = 'not-allowed';
               payNowBtn.innerHTML = '<i data-lucide="check-circle" style="width:18px; height:18px;"></i> Paid for Current Month';
+            } else if (curQr && curQr.status === 'UNDER_REVIEW') {
+              payNowBtn.disabled = true;
+              payNowBtn.style.opacity = '0.85';
+              payNowBtn.style.cursor = 'not-allowed';
+              payNowBtn.innerHTML = '<i data-lucide="clock" style="width:18px; height:18px;"></i> Payment Completed – Under Admin Review';
             } else {
               payNowBtn.disabled = false;
               payNowBtn.style.opacity = '1';
               payNowBtn.style.cursor = 'pointer';
-              payNowBtn.innerHTML = '<i data-lucide="shield-check" style="width:18px; height:18px;"></i> Pay Now (Razorpay UPI / Cards)';
-              payNowBtn.onclick = () => openPaymentConfirmModal(currentFee);
+              payNowBtn.innerHTML = activeQr && activeQr.hasQr
+                ? '<i data-lucide="qr-code" style="width:18px; height:18px;"></i> Pay via Hostel QR &amp; Upload Receipt'
+                : '<i data-lucide="shield-check" style="width:18px; height:18px;"></i> Pay Now (Razorpay UPI / Cards)';
+              payNowBtn.onclick = () => {
+                if (activeQr && activeQr.hasQr) {
+                  scrollToQrUploadForFee(currentFee);
+                } else {
+                  openPaymentConfirmModal(currentFee);
+                }
+              };
             }
           }
 
@@ -2345,7 +2475,13 @@ Thank you for staying with us!
                     <h4 style="margin:0; font-size:0.95rem; color:#991b1b;">${due.billingMonth} Fee ${due.invoiceNumber ? `(${due.invoiceNumber})` : ''}</h4>
                     <span style="font-size:0.8rem; color:#b91c1c; font-weight:700;">₹${Number(bal).toLocaleString('en-IN')} &bull; ${due.status.toUpperCase()} &bull; Due: ${dStr}</span>
                   </div>
-                  <button class="btn btn-primary" style="background:#ef4444; border-color:#ef4444; padding:6px 14px; font-size:0.85rem;" onclick='openPaymentConfirmModal(${JSON.stringify(due)})'>Pay Due</button>
+                  <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                    ${due.latestQrSubmission && due.latestQrSubmission.status === 'UNDER_REVIEW'
+                      ? '<span class="status-badge partially" style="background:#fef3c7; color:#92400e; border-color:#fcd34d;">Payment Completed – Under Admin Review</span>'
+                      : `<button type="button" class="btn btn-primary" style="background:#004D47; border-color:#004D47; padding:6px 12px; font-size:0.8rem;" onclick='scrollToQrUploadForFee(${JSON.stringify(due)})'>Upload QR Receipt</button>
+                         <button type="button" class="btn btn-outline" style="color:#ef4444; border-color:#fecaca; padding:6px 12px; font-size:0.8rem;" onclick='openPaymentConfirmModal(${JSON.stringify(due)})'>Pay Online</button>`
+                    }
+                  </div>
                 `;
                 previousDuesContainer.appendChild(item);
               });
@@ -2393,12 +2529,18 @@ Thank you for staying with us!
                   <td style="text-align:center;">
                     <div style="display:flex; gap:6px; justify-content:center;">
                       ${h.receiptNumber ? `
-                        <button class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem; color:#2563eb; border-color:#93c5fd;" onclick="window.open('/api/payments/receipt/${h.receiptNumber}/pdf', '_blank')" title="Download Receipt PDF">
-                          <i data-lucide="download" style="width:13px; height:13px; margin-right:3px;"></i> Receipt
+                        <button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem; color:#2563eb; border-color:#93c5fd;" onclick="downloadReceiptPdf('${h.receiptNumber}')" title="Download Official Receipt PDF">
+                          <i data-lucide="download" style="width:13px; height:13px; margin-right:3px;"></i> Receipt PDF
                         </button>
                       ` : ''}
-                      ${!isPaidStatus ? `
-                        <button class="btn btn-primary" style="padding:4px 8px; font-size:0.75rem; background:#16a34a; border-color:#16a34a;" onclick='openPaymentConfirmModal(${JSON.stringify(h)})'>
+                      ${!isPaidStatus && h.latestQrSubmission && h.latestQrSubmission.status === 'UNDER_REVIEW' ? `
+                        <span class="status-badge partially" style="background:#fef3c7; color:#92400e; border-color:#fcd34d; font-size:0.7rem;">Under Review</span>
+                      ` : ''}
+                      ${!isPaidStatus && (!h.latestQrSubmission || h.latestQrSubmission.status !== 'UNDER_REVIEW') ? `
+                        <button type="button" class="btn btn-primary" style="padding:4px 8px; font-size:0.75rem; background:#004D47; border-color:#004D47;" onclick='scrollToQrUploadForFee(${JSON.stringify(h)})'>
+                          QR Pay
+                        </button>
+                        <button type="button" class="btn btn-primary" style="padding:4px 8px; font-size:0.75rem; background:#16a34a; border-color:#16a34a;" onclick='openPaymentConfirmModal(${JSON.stringify(h)})'>
                           Pay
                         </button>
                       ` : ''}
@@ -2603,8 +2745,276 @@ Thank you for staying with us!
 
     // Download PDF Receipt Helper
     function downloadReceiptPdf(receiptNo) {
+      const token = localStorage.getItem('token') || '';
+      window.open(`/api/payments/receipt/${encodeURIComponent(receiptNo)}/pdf?token=${encodeURIComponent(token)}`, '_blank');
+    }
+
+    let studentQrFeeOptionsMap = {};
+    let currentActiveQrData = null;
+
+    function escapeStudentQrHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function renderStudentActiveQr(qr) {
+      currentActiveQrData = qr || null;
+      const img = document.getElementById('studentQrCodeImg');
+      const empty = document.getElementById('studentQrEmptyMsg');
+      const badge = document.getElementById('studentQrAvailabilityBadge');
+      const merch = document.getElementById('studentQrMerchantName');
+      const upi = document.getElementById('studentQrUpiId');
+      const copyBtn = document.getElementById('copyUpiIdBtn');
+      const inst = document.getElementById('studentQrInstructionsText');
+
+      if (qr && qr.hasQr && qr.qrImageUrl) {
+        if (img) {
+          img.src = qr.qrImageUrl;
+          img.style.display = 'block';
+        }
+        if (empty) empty.style.display = 'none';
+        if (badge) {
+          badge.className = 'status-badge active';
+          badge.innerText = 'ACTIVE PAYMENT QR';
+        }
+      } else {
+        if (img) {
+          img.src = '';
+          img.style.display = 'none';
+        }
+        if (empty) empty.style.display = 'block';
+        if (badge) {
+          badge.className = 'status-badge inactive';
+          badge.innerText = 'QR NOT SET BY ADMIN';
+        }
+      }
+
+      if (merch) merch.innerText = (qr && qr.merchantName) || 'Akshaya Deluxe Boys Hostel';
+      if (upi) upi.innerText = (qr && qr.upiId) ? qr.upiId : 'Scan QR above';
+      if (copyBtn) copyBtn.style.display = (qr && qr.upiId) ? 'inline-block' : 'none';
+      if (inst && qr && qr.instructions) inst.innerText = qr.instructions;
+    }
+
+    function copyStudentUpiId() {
+      const upi = currentActiveQrData && currentActiveQrData.upiId;
+      if (!upi) return;
+      navigator.clipboard.writeText(upi).then(() => {
+        alert('UPI ID copied: ' + upi);
+      }).catch(() => {
+        alert('UPI ID: ' + upi);
+      });
+    }
+
+    function populateQrFeeOptions(currentFee, previousDues) {
+      const sel = document.getElementById('qrSubmitFeeSelect');
+      const dateIn = document.getElementById('qrSubmitDateInput');
+      if (dateIn && !dateIn.value) {
+        dateIn.value = new Date().toISOString().split('T')[0];
+      }
+      if (!sel) return;
+
+      studentQrFeeOptionsMap = {};
+      const opts = [];
+
+      if (currentFee && (currentFee.status || '').toLowerCase() !== 'paid') {
+        const key = currentFee.id ? String(currentFee.id) : `month:${currentFee.billingMonth || ''}`;
+        const bal = Number(currentFee.pendingBalance ?? currentFee.amountDue ?? 0);
+        studentQrFeeOptionsMap[key] = {
+          feeId: currentFee.id || null,
+          billingMonth: currentFee.billingMonth || '',
+          amount: bal
+        };
+        opts.push(`<option value="${escapeStudentQrHtml(key)}">${escapeStudentQrHtml(currentFee.billingMonth || 'Current Month')} — ₹${bal.toLocaleString('en-IN')} (${escapeStudentQrHtml(currentFee.invoiceNumber || 'Current Due')})</option>`);
+      }
+
+      (previousDues || []).forEach(due => {
+        if ((due.status || '').toLowerCase() === 'paid') return;
+        const key = String(due.id);
+        if (studentQrFeeOptionsMap[key]) return;
+        const bal = Number(due.pendingBalance ?? due.amountDue ?? 0);
+        studentQrFeeOptionsMap[key] = {
+          feeId: due.id,
+          billingMonth: due.billingMonth || '',
+          amount: bal
+        };
+        opts.push(`<option value="${escapeStudentQrHtml(key)}">${escapeStudentQrHtml(due.billingMonth)} — ₹${bal.toLocaleString('en-IN')} (${escapeStudentQrHtml(due.invoiceNumber || 'Due')})</option>`);
+      });
+
+      const currentMonthFallback = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+      studentQrFeeOptionsMap['custom'] = {
+        feeId: null,
+        billingMonth: (currentFee && currentFee.billingMonth) || currentMonthFallback,
+        amount: Number((currentFee && currentFee.amountDue) || 8500)
+      };
+      opts.push('<option value="custom">Other / General Hostel Payment</option>');
+
+      const prevSelected = sel.value;
+      sel.innerHTML = opts.join('');
+      if (prevSelected && studentQrFeeOptionsMap[prevSelected]) {
+        sel.value = prevSelected;
+      }
+      handleQrFeeSelectChange();
+    }
+
+    function handleQrFeeSelectChange() {
+      const sel = document.getElementById('qrSubmitFeeSelect');
+      const amtEl = document.getElementById('qrSubmitAmountInput');
+      if (!sel || !amtEl) return;
+      const meta = studentQrFeeOptionsMap[sel.value];
+      if (meta && meta.amount > 0) {
+        amtEl.value = meta.amount;
+      }
+    }
+
+    function scrollToQrUploadForFee(feeObj) {
+      const sel = document.getElementById('qrSubmitFeeSelect');
+      const sec = document.getElementById('studentQrPaymentSection');
+      if (sel && feeObj) {
+        const key = feeObj.id ? String(feeObj.id) : `month:${feeObj.billingMonth || ''}`;
+        if (studentQrFeeOptionsMap[key]) {
+          sel.value = key;
+          handleQrFeeSelectChange();
+        } else if (feeObj.pendingBalance || feeObj.amountDue) {
+          document.getElementById('qrSubmitAmountInput').value = feeObj.pendingBalance ?? feeObj.amountDue;
+        }
+      }
+      if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function renderStudentQrSubmissions(list) {
+      const tbody = document.querySelector('#studentQrSubmissionsTable tbody');
+      if (!tbody) return;
+      if (!list || list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:18px; color:var(--text-muted);">No QR payment receipts submitted yet.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = list.map(sub => {
+        const pDt = sub.paymentDate ? new Date(sub.paymentDate).toLocaleDateString('en-IN') : '—';
+        const sDt = sub.submittedAt ? new Date(sub.submittedAt).toLocaleString('en-IN') : '—';
+        let badgeHtml = `<span class="status-badge partially" style="background:#fef3c7; color:#92400e; border-color:#fcd34d;">${escapeStudentQrHtml(sub.statusLabel)}</span>`;
+        if (sub.status === 'APPROVED') {
+          badgeHtml = `<span class="status-badge active">${escapeStudentQrHtml(sub.statusLabel)}</span>`;
+        } else if (sub.status === 'REJECTED') {
+          badgeHtml = `<span class="status-badge inactive" style="background:#fee2e2; color:#b91c1c; border-color:#fca5a5;">${escapeStudentQrHtml(sub.statusLabel)}</span>`;
+        } else if (sub.status === 'REUPLOAD_REQUIRED') {
+          badgeHtml = `<span class="status-badge partially" style="background:#ffedd5; color:#c2410c; border-color:#fdba74;">${escapeStudentQrHtml(sub.statusLabel)}</span>`;
+        }
+
+        const canReupload = sub.status === 'REJECTED' || sub.status === 'REUPLOAD_REQUIRED';
+        const isApproved = sub.status === 'APPROVED';
+
+        return `
+          <tr>
+            <td style="font-family:monospace; font-weight:700; color:var(--primary-deep); font-size:0.8rem;">${escapeStudentQrHtml(sub.submissionNumber)}</td>
+            <td>
+              <strong>${escapeStudentQrHtml(sub.billingMonth || 'Hostel Fee')}</strong>
+              ${sub.invoiceNumber ? `<div style="font-size:0.74rem; color:var(--text-muted); font-family:monospace;">${escapeStudentQrHtml(sub.invoiceNumber)}</div>` : ''}
+            </td>
+            <td style="font-weight:700; color:#059669;">₹${Number(sub.amount || 0).toLocaleString('en-IN')}</td>
+            <td style="font-size:0.78rem;">
+              <div>Paid: ${pDt}</div>
+              <div style="color:var(--text-muted);">Sub: ${sDt}</div>
+            </td>
+            <td>
+              <a href="${escapeStudentQrHtml(sub.receiptUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="padding:4px 9px; font-size:0.74rem; text-decoration:none;">
+                View Uploaded Proof
+              </a>
+            </td>
+            <td>${badgeHtml}</td>
+            <td style="font-size:0.8rem; max-width:200px;">${escapeStudentQrHtml(sub.adminRemarks || (isApproved ? 'Verified by ' + (sub.reviewedBy || 'Admin') : 'Waiting admin review'))}</td>
+            <td style="text-align:center;">
+              ${isApproved && sub.officialReceiptNumber ? `
+                <button type="button" class="btn btn-outline" style="padding:4px 9px; font-size:0.75rem; color:#2563eb; border-color:#93c5fd;" onclick="downloadReceiptPdf('${escapeStudentQrHtml(sub.officialReceiptNumber)}')">
+                  <i data-lucide="download" style="width:13px; height:13px;"></i> Official PDF
+                </button>
+              ` : ''}
+              ${canReupload ? `
+                <button type="button" class="btn btn-primary" style="padding:4px 9px; font-size:0.75rem; background:#ea580c; border-color:#ea580c;" onclick='scrollToQrUploadForFee(${JSON.stringify({ id: sub.feeId, billingMonth: sub.billingMonth, amountDue: sub.amount })})'>
+                  Upload New Receipt
+                </button>
+              ` : ''}
+              ${sub.status === 'UNDER_REVIEW' ? '<span style="font-size:0.74rem; color:#92400e; font-weight:600;">Waiting Verification</span>' : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function submitStudentQrReceipt(e) {
+      e.preventDefault();
       const token = localStorage.getItem('token');
-      window.open(`/api/payments/receipt/${receiptNo}/pdf?token=${token}`, '_blank');
+      const sel = document.getElementById('qrSubmitFeeSelect');
+      const amtEl = document.getElementById('qrSubmitAmountInput');
+      const dtEl = document.getElementById('qrSubmitDateInput');
+      const refEl = document.getElementById('qrSubmitRefInput');
+      const fileEl = document.getElementById('qrSubmitFileInput');
+      const notesEl = document.getElementById('qrSubmitNotesInput');
+      const btn = document.getElementById('qrSubmitBtn');
+      const fb = document.getElementById('studentQrSubmitFeedback');
+
+      if (!fileEl || !fileEl.files || !fileEl.files[0]) {
+        alert('Please select your payment screenshot or PDF receipt file.');
+        return;
+      }
+
+      const meta = (sel && studentQrFeeOptionsMap[sel.value]) || {};
+      const formData = new FormData();
+      if (meta.feeId) formData.append('feeId', String(meta.feeId));
+      if (meta.billingMonth) formData.append('billingMonth', meta.billingMonth);
+      formData.append('amount', amtEl.value);
+      formData.append('paymentDate', dtEl.value);
+      if (refEl && refEl.value.trim()) formData.append('referenceNumber', refEl.value.trim());
+      if (notesEl && notesEl.value.trim()) formData.append('notes', notesEl.value.trim());
+      formData.append('receipt', fileEl.files[0]);
+
+      try {
+        if (btn) {
+          btn.disabled = true;
+          btn.innerText = 'Uploading Receipt...';
+        }
+        const res = await fetch('/api/payments/qr/submit', {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` },
+          body: formData
+        });
+        const data = await res.json();
+        if (data.success) {
+          if (fb) {
+            fb.style.display = 'block';
+            fb.style.background = '#fef3c7';
+            fb.style.color = '#92400e';
+            fb.style.border = '1px solid #fcd34d';
+            fb.innerText = data.message || 'Your payment receipt has been submitted successfully and is waiting for admin verification.';
+          }
+          document.getElementById('studentQrSubmitForm').reset();
+          if (dtEl) dtEl.value = new Date().toISOString().split('T')[0];
+          await fetchStudentFees();
+        } else {
+          if (fb) {
+            fb.style.display = 'block';
+            fb.style.background = '#fee2e2';
+            fb.style.color = '#b91c1c';
+            fb.style.border = '1px solid #fca5a5';
+            fb.innerText = data.message || 'Failed to upload receipt.';
+          }
+          alert(data.message || 'Failed to upload receipt.');
+        }
+      } catch (err) {
+        alert('Error submitting payment receipt: ' + err.message);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i data-lucide="upload-cloud" style="width:18px; height:18px;"></i> Submit Payment Receipt for Admin Verification';
+          if (window.lucide) lucide.createIcons();
+        }
+      }
     }
 
     // Wire fetchStudentFees into menu tab switching
@@ -2631,6 +3041,10 @@ Thank you for staying with us!
       if (fp && fp.classList.contains('active')) {
         fetchLiveFoodMenu(true);
       }
+      const pp = document.getElementById('paymentsPanel');
+      if (pp && pp.classList.contains('active')) {
+        fetchStudentFees();
+      }
     }, 15000);
 
     document.addEventListener('visibilitychange', () => {
@@ -2642,6 +3056,10 @@ Thank you for staying with us!
         const fp = document.getElementById('foodMenuPanel');
         if (fp && fp.classList.contains('active')) {
           fetchLiveFoodMenu(true);
+        }
+        const pp = document.getElementById('paymentsPanel');
+        if (pp && pp.classList.contains('active')) {
+          fetchStudentFees();
         }
       }
     });

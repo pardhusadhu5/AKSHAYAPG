@@ -365,7 +365,12 @@ async function initializeDatabase(db) {
     { key: 'lateFeeAmount', value: '200' },               // ₹200 or 5%
     { key: 'gracePeriodDays', value: '3' },               // Grace days past due date before late fee applies
     { key: 'autoReminderEnabled', value: 'true' },        // Automatic reminders enabled
-    { key: 'autoReminderDaysBeforeDue', value: '2' }      // Days before due date to remind
+    { key: 'autoReminderDaysBeforeDue', value: '2' },     // Days before due date to remind
+    { key: 'paymentQrUrl', value: '' },                   // Admin uploaded payment QR code image URL
+    { key: 'paymentQrUpiId', value: '' },                 // Optional UPI ID / VPA for QR payments
+    { key: 'paymentQrMerchantName', value: 'Akshaya Deluxe Boys Hostel' },
+    { key: 'paymentQrInstructions', value: 'Scan the QR code using any UPI app, complete the payment, and upload your screenshot or PDF receipt below for admin verification.' },
+    { key: 'paymentQrUpdatedAt', value: '' }
   ];
   for (const bs of defaultBillingSettings) {
     await db.query(`
@@ -387,6 +392,73 @@ async function initializeDatabase(db) {
       notes TEXT
     )
   `);
+
+  // 7b. Payment Transactions Table
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS paymentTransactions (
+      id SERIAL PRIMARY KEY,
+      feeId INTEGER REFERENCES payments(id) ON DELETE SET NULL,
+      studentId INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      amount NUMERIC NOT NULL,
+      currency VARCHAR(20) NOT NULL DEFAULT 'INR',
+      gatewayOrderId VARCHAR(255),
+      gatewayPaymentId VARCHAR(255),
+      gatewaySignature VARCHAR(255),
+      paymentMethod VARCHAR(100) DEFAULT 'razorpay',
+      status VARCHAR(50) NOT NULL DEFAULT 'created',
+      createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  // 7c. Admin-Controlled QR Payment Submissions Table
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS qr_payment_submissions (
+      id SERIAL PRIMARY KEY,
+      submissionNumber VARCHAR(100) UNIQUE NOT NULL,
+      studentId INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      feeId INTEGER REFERENCES payments(id) ON DELETE SET NULL,
+      billingMonth VARCHAR(50),
+      amount NUMERIC NOT NULL,
+      paymentDate DATE NOT NULL,
+      referenceNumber VARCHAR(255),
+      notes TEXT,
+      receiptUrl TEXT NOT NULL,
+      status VARCHAR(50) NOT NULL DEFAULT 'UNDER_REVIEW',
+      statusLabel VARCHAR(120) NOT NULL DEFAULT 'Payment Completed – Under Admin Review',
+      adminRemarks TEXT,
+      reviewedBy VARCHAR(255),
+      reviewedById INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      reviewedAt TIMESTAMP,
+      officialReceiptNumber VARCHAR(100),
+      submittedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await db.query(`
+    CREATE INDEX IF NOT EXISTS idx_qr_sub_student ON qr_payment_submissions(studentId);
+    CREATE INDEX IF NOT EXISTS idx_qr_sub_fee ON qr_payment_submissions(feeId);
+    CREATE INDEX IF NOT EXISTS idx_qr_sub_status ON qr_payment_submissions(status);
+  `);
+
+  // 7d. Official Payment Receipts Table (generated ONLY for verified/approved payments)
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS receipts (
+      id SERIAL PRIMARY KEY,
+      receiptNumber VARCHAR(100) UNIQUE NOT NULL,
+      transactionId INTEGER REFERENCES paymentTransactions(id) ON DELETE SET NULL,
+      submissionId INTEGER REFERENCES qr_payment_submissions(id) ON DELETE SET NULL,
+      feeId INTEGER NOT NULL REFERENCES payments(id) ON DELETE CASCADE,
+      studentId INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      amount NUMERIC NOT NULL,
+      generatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await db.query(`ALTER TABLE receipts ALTER COLUMN transactionId DROP NOT NULL`).catch(() => {});
+  await db.query(`ALTER TABLE receipts ADD COLUMN IF NOT EXISTS submissionId INTEGER REFERENCES qr_payment_submissions(id) ON DELETE SET NULL`).catch(() => {});
 
   // 8. Reminders Table
   await db.query(`

@@ -3,6 +3,16 @@ const router = express.Router();
 const paymentController = require('../controllers/paymentController');
 const depositController = require('../controllers/depositController');
 const { verifyToken, requireRole } = require('../middleware/authMiddleware');
+const { upload } = require('../services/uploadService');
+
+const handleUploadSingle = (fieldName) => (req, res, next) => {
+  upload.single(fieldName)(req, res, (err) => {
+    if (err) {
+      return res.status(400).json({ success: false, message: err.message || 'Invalid uploaded file.' });
+    }
+    next();
+  });
+};
 
 // Public Razorpay Webhook Endpoint
 router.post('/webhook', express.raw({ type: 'application/json' }), paymentController.handleWebhook);
@@ -38,6 +48,17 @@ router.put('/deposits/config', verifyToken, requireRole(['admin', 'manager']), d
 router.get('/deposits/student/:studentId', verifyToken, depositController.getStudentDepositHistory);
 
 // Legacy routes for compatibility
+// Admin-Controlled QR Payment & Receipt Verification Routes
+router.get('/qr', verifyToken, paymentController.getActivePaymentQr);
+router.post('/qr/submit', verifyToken, requireRole(['student']), handleUploadSingle('receipt'), paymentController.submitQrPaymentReceipt);
+router.get('/qr/my', verifyToken, requireRole(['student']), paymentController.getMyQrSubmissions);
+
+router.post('/admin/qr', verifyToken, requireRole(['admin', 'manager']), handleUploadSingle('qrImage'), paymentController.upsertAdminPaymentQr);
+router.put('/admin/qr', verifyToken, requireRole(['admin', 'manager']), handleUploadSingle('qrImage'), paymentController.upsertAdminPaymentQr);
+router.delete('/admin/qr', verifyToken, requireRole(['admin', 'manager']), paymentController.deleteAdminPaymentQr);
+router.get('/admin/qr-submissions', verifyToken, requireRole(['admin', 'manager']), paymentController.getAdminQrSubmissions);
+router.post('/admin/qr-submissions/:id/review', verifyToken, requireRole(['admin', 'manager']), paymentController.reviewQrPaymentSubmission);
+
 router.get('/', verifyToken, requireRole(['admin', 'manager']), paymentController.getAllPayments);
 router.get('/stats', verifyToken, requireRole(['admin', 'manager']), paymentController.getPaymentStats);
 router.get('/my-payments', verifyToken, paymentController.getStudentFees);

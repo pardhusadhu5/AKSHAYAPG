@@ -4,6 +4,10 @@ const { getDb } = require('../config/db');
 const { generateReceiptPDF } = require('../services/pdfService');
 const { sendPaymentReceiptEmail } = require('../services/emailService');
 const { createNotification } = require('../services/notificationService');
+const { syncReqFilesToCloudinary, deleteFile } = require('../services/uploadService');
+const { broadcastAdminEvent } = require('../services/realtimeService');
+const fs = require('fs');
+const path = require('path');
 
 // Initialize Razorpay SDK instance safely
 function getRazorpayInstance() {
@@ -585,54 +589,101 @@ async function downloadReceiptPdf(req, res) {
     const { receiptNumber } = req.params;
     const db = await getDb();
 
-    const receipt = (await (async () => { let args = [
-      `SELECT r.*, p.billingMonth, p.amountDue, pt.gatewayOrderId, pt.gatewayPaymentId, pt.paymentMethod,
-              s.studentName, s.phone, s.userId, rm.roomNumber, rm.floor, b.bedNumber, s.collegeName
+    const isNumericId = /^\d+$/.test(String(receiptNumber || '').trim());
+    const whereClause = isNumericId
+      ? 'WHERE r.receiptNumber = $1 OR r.id = $2'
+      : 'WHERE r.receiptNumber = $1';
+    const params = isNumericId
+      ? [receiptNumber, parseInt(receiptNumber, 10)]
+      : [receiptNumber];
+
+    const { rows } = await db.query(
+      `SELECT r.*, p.billingMonth, p.amountDue, p.status AS "paymentStatus", p.paidAt,
+              pt.gatewayOrderId, pt.gatewayPaymentId, pt.paymentMethod,
+              qs.referenceNumber AS "qrReferenceNumber", qs.status AS "qrSubmissionStatus",
+              qs.reviewedBy AS "qrReviewedBy", qs.paymentDate AS "qrPaymentDate",
+              s.studentName, s.studentCustomId, s.phone, s.userId,
+              rm.roomNumber, rm.floor, b.bedNumber, s.collegeName
        FROM receipts r
        JOIN payments p ON r.feeId = p.id
-       JOIN paymentTransactions pt ON r.transactionId = pt.id
+       LEFT JOIN paymentTransactions pt ON r.transactionId = pt.id
+       LEFT JOIN qr_payment_submissions qs ON r.submissionId = qs.id
        JOIN students s ON r.studentId = s.id
        LEFT JOIN rooms rm ON s.roomId = rm.id
        LEFT JOIN beds b ON s.bedId = b.id
-       WHERE r.receiptNumber = $1 OR r.id = $2`,
-      [receiptNumber, receiptNumber]
-    ]; const { rows } = await db.query(args[0], args.slice(1).length ? args.slice(1)[0] : []); return rows[0]; })());
+       ${whereClause}
+       LIMIT 1`,
+      params
+    );
+    const receipt = rows[0];
 
     if (!receipt) {
       return res.status(404).json({ success: false, message: 'Receipt record not found.' });
     }
 
+    const receiptStudentId = receipt.studentId ?? receipt.studentid;
+    const receiptNo = receipt.receiptNumber || receipt.receiptnumber;
+    const paymentStatus = (receipt.paymentStatus || receipt.paymentstatus || '').toLowerCase();
+    const qrSubStatus = receipt.qrSubmissionStatus || receipt.qrsubmissionstatus;
+
+    if (qrSubStatus && qrSubStatus !== 'APPROVED') {
+      return res.status(403).json({
+        success: false,
+        message: 'Official receipt cannot be downloaded before admin payment verification.'
+      });
+    }
+    if (paymentStatus && paymentStatus !== 'paid' && paymentStatus !== 'partial') {
+      return res.status(403).json({
+        success: false,
+        message: 'Official receipt is only available for verified paid or partially paid invoices.'
+      });
+    }
+
     // Security check for student role
     if (req.user.role === 'student') {
-      const student = (await (async () => { let args = ['SELECT id FROM students WHERE userId = $1', [req.user.id]]; const { rows } = await db.query(args[0], args.slice(1).length ? args.slice(1)[0] : []); return rows[0]; })());
-      if (!student || student.id !== receipt.studentId) {
+      const { rows: sRows } = await db.query('SELECT id FROM students WHERE userId = $1', [req.user.id]);
+      const student = sRows[0];
+      if (!student || Number(student.id) !== Number(receiptStudentId)) {
         return res.status(403).json({ success: false, message: 'Access denied to another student receipt.' });
       }
     }
 
+    const rawGenDate = receipt.generatedAt || receipt.generatedat;
+    let formattedDate = new Date().toISOString().split('T')[0];
+    if (rawGenDate) {
+      try {
+        formattedDate = rawGenDate instanceof Date
+          ? rawGenDate.toISOString().split('T')[0]
+          : String(rawGenDate).split('T')[0].split(' ')[0];
+      } catch (_) {}
+    }
+
+    const isQrSubmission = Boolean(receipt.submissionId || receipt.submissionid);
     const pdfData = {
-      receiptNumber: receipt.receiptNumber,
-      date: receipt.generatedAt ? receipt.generatedAt.split(' ')[0] : new Date().toISOString().split('T')[0],
-      status: 'PAID',
-      studentId: receipt.studentId,
-      studentName: receipt.studentName,
+      receiptNumber: receiptNo,
+      date: formattedDate,
+      status: paymentStatus === 'partial' ? 'PARTIAL PAID' : 'PAID',
+      studentId: receipt.studentCustomId || receipt.studentcustomid || receiptStudentId,
+      studentName: receipt.studentName || receipt.studentname,
       phone: receipt.phone,
-      roomNumber: receipt.roomNumber || 'Unassigned',
-      bedNumber: receipt.bedNumber || 'Unassigned',
+      roomNumber: receipt.roomNumber || receipt.roomnumber || 'Unassigned',
+      bedNumber: receipt.bedNumber || receipt.bednumber || 'Unassigned',
       floor: receipt.floor || 'Ground Floor',
-      collegeName: receipt.collegeName,
-      billingMonth: receipt.billingMonth,
-      amountDue: receipt.amountDue,
-      amountPaid: receipt.amount,
-      paymentMethod: receipt.paymentMethod || 'Online (Razorpay)',
-      gatewayOrderId: receipt.gatewayOrderId,
-      gatewayPaymentId: receipt.gatewayPaymentId
+      collegeName: receipt.collegeName || receipt.collegename,
+      billingMonth: receipt.billingMonth || receipt.billingmonth,
+      amountDue: receipt.amountDue ?? receipt.amountdue,
+      amountPaid: receipt.amount ?? receipt.amountPaid ?? receipt.amountpaid,
+      paymentMethod: isQrSubmission ? 'QR / UPI (Admin Verified)' : (receipt.paymentMethod || receipt.paymentmethod || 'Online (Razorpay)'),
+      gatewayOrderId: receipt.gatewayOrderId || receipt.gatewayorderid,
+      gatewayPaymentId: receipt.gatewayPaymentId || receipt.gatewaypaymentid,
+      referenceNumber: receipt.qrReferenceNumber || receipt.qrreferencenumber,
+      reviewedBy: receipt.qrReviewedBy || receipt.qrreviewedby
     };
 
     const pdfBuffer = await generateReceiptPDF(pdfData);
 
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="Receipt-${receipt.receiptNumber}.pdf"`);
+    res.setHeader('Content-Disposition', `inline; filename="Receipt-${receiptNo}.pdf"`);
     res.send(pdfBuffer);
   } catch (err) {
     console.error('Download Receipt PDF Error:', err);
@@ -792,11 +843,44 @@ async function getStudentFees(req, res) {
         };
       });
 
+    // Fetch active Admin Payment QR & student's QR receipt submissions
+    const activeQr = await getQrSettingsMap(db);
+    const { rows: qrSubmissionRows } = await db.query(
+      `SELECT qs.*, p.invoiceNumber AS "invoiceNumber", p.billingMonth AS "paymentBillingMonth", p.status AS "feeStatus"
+       FROM qr_payment_submissions qs
+       LEFT JOIN payments p ON qs.feeId = p.id
+       WHERE qs.studentId = $1
+       ORDER BY qs.submittedAt DESC, qs.id DESC`,
+      [student.id]
+    );
+    const qrSubmissions = qrSubmissionRows.map(formatQrSubmissionRow);
+
+    const findLatestQrForFee = (feeObj) => {
+      if (!feeObj) return null;
+      return qrSubmissions.find(sub =>
+        (feeObj.id && sub.feeId && Number(sub.feeId) === Number(feeObj.id)) ||
+        (!sub.feeId && feeObj.billingMonth && sub.billingMonth === feeObj.billingMonth)
+      ) || null;
+    };
+
+    if (currentFee) {
+      currentFee.latestQrSubmission = findLatestQrForFee(currentFee);
+      if (!currentFee.receiptNumber && currentFee.latestQrSubmission && currentFee.latestQrSubmission.status === 'APPROVED') {
+        currentFee.receiptNumber = currentFee.latestQrSubmission.officialReceiptNumber || null;
+      }
+    }
+
+    previousDues.forEach(due => {
+      due.latestQrSubmission = findLatestQrForFee(due);
+    });
+
     // Full payment history
     const history = fees.map(f => {
       const due = parseFloat(f.amountDue || f.amountdue || 0);
       const late = parseFloat(f.lateFee || f.latefee || 0);
       const paid = parseFloat(f.amountPaid || f.amountpaid || 0);
+      const latestQr = qrSubmissions.find(sub => Number(sub.feeId) === Number(f.id)) || null;
+      const verifiedReceiptNo = f.receiptNumber || f.receiptnumber || (latestQr && latestQr.status === 'APPROVED' ? latestQr.officialReceiptNumber : null) || null;
       return {
         id: f.id,
         invoiceNumber: f.invoiceNumber || f.invoicenumber || `INV-${(f.billingMonth || f.billingmonth || 'GEN').replace('-', '')}-${String(f.id).padStart(4, '0')}`,
@@ -808,9 +892,10 @@ async function getStudentFees(req, res) {
         status: f.status,
         dueDate: f.dueDate || f.duedate,
         paidAt: f.paidAt || f.paidat || f.updatedAt || f.updatedat,
-        receiptNumber: f.receiptNumber || f.receiptnumber || (f.status === 'paid' ? `HFR-${now.getFullYear()}-${String(f.id).padStart(6, '0')}` : null),
-        gatewayPaymentId: f.gatewayPaymentId || f.gatewaypaymentid || `TXN${f.id}9283`,
-        gatewayOrderId: f.gatewayOrderId || f.gatewayorderid
+        receiptNumber: verifiedReceiptNo,
+        gatewayPaymentId: f.gatewayPaymentId || f.gatewaypaymentid || null,
+        gatewayOrderId: f.gatewayOrderId || f.gatewayorderid || null,
+        latestQrSubmission: latestQr
       };
     });
 
@@ -845,6 +930,8 @@ async function getStudentFees(req, res) {
       currentFee,
       previousDues,
       history,
+      activeQr,
+      qrSubmissions,
       securityDeposits: depositTransactions
     });
   } catch (err) {
@@ -1631,6 +1718,796 @@ async function sendDueReminders(req, res) {
   }
 }
 
+// ============================================================
+// ADMIN-CONTROLLED QR PAYMENT & RECEIPT VERIFICATION WORKFLOW
+// ============================================================
+
+const QR_STATUS_LABELS = {
+  UNDER_REVIEW: 'Payment Completed – Under Admin Review',
+  APPROVED: 'Payment Completed and Reviewed',
+  REJECTED: 'Payment Rejected',
+  REUPLOAD_REQUIRED: 'Receipt Re-upload Required'
+};
+
+function toStoredFileUrl(fileObj) {
+  if (!fileObj) return '';
+  if (fileObj.path && /^https?:\/\//i.test(fileObj.path)) {
+    return fileObj.path;
+  }
+  if (fileObj.filename) {
+    return `/uploads/${fileObj.filename}`;
+  }
+  return fileObj.path || '';
+}
+
+function removeLocalTempFile(fileObj) {
+  try {
+    if (fileObj && fileObj.path && !/^https?:\/\//i.test(fileObj.path) && fs.existsSync(fileObj.path)) {
+      fs.unlinkSync(fileObj.path);
+    }
+  } catch (_) {}
+}
+
+async function upsertHostelSetting(db, key, value) {
+  await db.query(
+    `INSERT INTO hostelSettings (key, value) VALUES ($1, $2)
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+    [key, value == null ? '' : String(value)]
+  );
+}
+
+async function getQrSettingsMap(db) {
+  const keys = [
+    'paymentQrUrl',
+    'paymentQrUpiId',
+    'paymentQrMerchantName',
+    'paymentQrInstructions',
+    'paymentQrUpdatedAt'
+  ];
+  const { rows } = await db.query(
+    `SELECT key, value FROM hostelSettings WHERE key = ANY($1)`,
+    [keys]
+  );
+  const map = {};
+  rows.forEach(r => { map[r.key] = r.value; });
+  const qrImageUrl = (map.paymentQrUrl || '').trim();
+  return {
+    qrImageUrl,
+    upiId: (map.paymentQrUpiId || '').trim(),
+    merchantName: (map.paymentQrMerchantName || 'Akshaya Deluxe Boys Hostel').trim(),
+    instructions: (map.paymentQrInstructions || 'Scan the QR code using any UPI app, complete the payment, and upload your screenshot or PDF receipt below for admin verification.').trim(),
+    updatedAt: map.paymentQrUpdatedAt || null,
+    hasQr: Boolean(qrImageUrl)
+  };
+}
+
+function formatQrSubmissionRow(row) {
+  if (!row) return null;
+  const status = row.status || 'UNDER_REVIEW';
+  return {
+    id: row.id,
+    submissionNumber: row.submissionNumber || row.submissionnumber,
+    studentId: row.studentId ?? row.studentid,
+    studentName: row.studentName || row.studentname || null,
+    studentCustomId: row.studentCustomId || row.studentcustomid || null,
+    phone: row.phone || null,
+    roomNumber: row.roomNumber || row.roomnumber || null,
+    bedNumber: row.bedNumber || row.bednumber || null,
+    feeId: row.feeId ?? row.feeid ?? null,
+    invoiceNumber: row.invoiceNumber || row.invoicenumber || null,
+    billingMonth: row.billingMonth || row.billingmonth || row.paymentBillingMonth || row.paymentbillingmonth || null,
+    feeStatus: row.feeStatus || row.feestatus || null,
+    amountDue: row.amountDue != null ? parseFloat(row.amountDue) : (row.amountdue != null ? parseFloat(row.amountdue) : null),
+    amountPaidOnInvoice: row.amountPaid != null ? parseFloat(row.amountPaid) : (row.amountpaid != null ? parseFloat(row.amountpaid) : null),
+    amount: parseFloat(row.amount || 0),
+    paymentDate: row.paymentDate || row.paymentdate,
+    referenceNumber: row.referenceNumber || row.referencenumber || null,
+    notes: row.notes || null,
+    receiptUrl: row.receiptUrl || row.receipturl,
+    status,
+    statusLabel: row.statusLabel || row.statuslabel || QR_STATUS_LABELS[status] || status,
+    adminRemarks: row.adminRemarks || row.adminremarks || null,
+    reviewedBy: row.reviewedBy || row.reviewedby || null,
+    reviewedById: row.reviewedById ?? row.reviewedbyid ?? null,
+    reviewedAt: row.reviewedAt || row.reviewedat || null,
+    officialReceiptNumber: row.officialReceiptNumber || row.officialreceiptnumber || null,
+    submittedAt: row.submittedAt || row.submittedat || row.createdAt || row.createdat
+  };
+}
+
+/**
+ * GET /api/payments/qr
+ * Fetch active Admin QR code & UPI payment details (Admin & Student)
+ */
+async function getActivePaymentQr(req, res) {
+  try {
+    const db = await getDb();
+    const qr = await getQrSettingsMap(db);
+    res.status(200).json({ success: true, qr });
+  } catch (err) {
+    console.error('Get Active Payment QR Error:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+/**
+ * POST /api/payments/admin/qr  &  PUT /api/payments/admin/qr
+ * Admin uploads, replaces, or edits QR code details (Cloudinary + PostgreSQL)
+ */
+async function upsertAdminPaymentQr(req, res) {
+  try {
+    const db = await getDb();
+    const currentQr = await getQrSettingsMap(db);
+
+    let newQrUrl = null;
+    if (req.file) {
+      const ext = path.extname(req.file.originalname || '').toLowerCase();
+      const isImageMime = /^image\/(jpeg|jpg|png|webp|gif)$/i.test(req.file.mimetype || '');
+      const isImageExt = /\.(jpeg|jpg|png|webp)$/.test(ext);
+      if (!isImageMime || !isImageExt) {
+        removeLocalTempFile(req.file);
+        return res.status(400).json({ success: false, message: 'QR code must be a valid image file (PNG, JPG, JPEG).' });
+      }
+      await syncReqFilesToCloudinary(req);
+      newQrUrl = toStoredFileUrl(req.file);
+    }
+
+    if (req.method === 'POST' && !newQrUrl && !currentQr.hasQr) {
+      return res.status(400).json({ success: false, message: 'Please select a QR code image file to upload.' });
+    }
+
+    if (newQrUrl) {
+      await upsertHostelSetting(db, 'paymentQrUrl', newQrUrl);
+      if (currentQr.qrImageUrl && currentQr.qrImageUrl !== newQrUrl) {
+        await deleteFile(currentQr.qrImageUrl).catch(() => {});
+      }
+    }
+
+    if (req.body.upiId !== undefined) {
+      await upsertHostelSetting(db, 'paymentQrUpiId', String(req.body.upiId).trim());
+    }
+    if (req.body.merchantName !== undefined) {
+      const mName = String(req.body.merchantName).trim() || 'Akshaya Deluxe Boys Hostel';
+      await upsertHostelSetting(db, 'paymentQrMerchantName', mName);
+    }
+    if (req.body.instructions !== undefined) {
+      await upsertHostelSetting(db, 'paymentQrInstructions', String(req.body.instructions).trim());
+    }
+
+    const updatedAt = new Date().toISOString();
+    await upsertHostelSetting(db, 'paymentQrUpdatedAt', updatedAt);
+
+    const qr = await getQrSettingsMap(db);
+    try {
+      broadcastAdminEvent('qr_updated', qr);
+    } catch (_) {}
+
+    res.status(200).json({
+      success: true,
+      message: newQrUrl ? 'Payment QR code uploaded and activated successfully.' : 'Payment QR details updated successfully.',
+      qr
+    });
+  } catch (err) {
+    removeLocalTempFile(req.file);
+    console.error('Upsert Admin Payment QR Error:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+/**
+ * DELETE /api/payments/admin/qr
+ * Admin deletes the active QR code
+ */
+async function deleteAdminPaymentQr(req, res) {
+  try {
+    const db = await getDb();
+    const currentQr = await getQrSettingsMap(db);
+
+    if (currentQr.qrImageUrl) {
+      await deleteFile(currentQr.qrImageUrl).catch(() => {});
+    }
+
+    await upsertHostelSetting(db, 'paymentQrUrl', '');
+    await upsertHostelSetting(db, 'paymentQrUpdatedAt', new Date().toISOString());
+
+    const qr = await getQrSettingsMap(db);
+    try {
+      broadcastAdminEvent('qr_updated', qr);
+    } catch (_) {}
+
+    res.status(200).json({
+      success: true,
+      message: 'Payment QR code deleted successfully.',
+      qr
+    });
+  } catch (err) {
+    console.error('Delete Admin Payment QR Error:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+/**
+ * POST /api/payments/qr/submit
+ * Student uploads payment screenshot / PDF receipt -> strictly UNDER_REVIEW
+ */
+async function submitQrPaymentReceipt(req, res) {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ success: false, message: 'Please upload your payment screenshot or receipt (JPG, PNG, or PDF).' });
+    }
+
+    const db = await getDb();
+
+    // Always derive student identity from authenticated session, never trust req.body.studentId
+    const { rows: sRows } = await db.query(
+      `SELECT s.*, rm.roomNumber, b.bedNumber
+       FROM students s
+       LEFT JOIN rooms rm ON s.roomId = rm.id
+       LEFT JOIN beds b ON s.bedId = b.id
+       WHERE s.userId = $1`,
+      [req.user.id]
+    );
+    const student = sRows[0];
+    if (!student) {
+      removeLocalTempFile(req.file);
+      return res.status(404).json({ success: false, message: 'Student profile not found.' });
+    }
+
+    const amount = parseFloat(req.body.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      removeLocalTempFile(req.file);
+      return res.status(400).json({ success: false, message: 'Valid positive payment amount is required.' });
+    }
+
+    let paymentDateStr = new Date().toISOString().split('T')[0];
+    if (req.body.paymentDate && String(req.body.paymentDate).trim()) {
+      const parsedDt = new Date(String(req.body.paymentDate).trim());
+      if (Number.isNaN(parsedDt.getTime())) {
+        removeLocalTempFile(req.file);
+        return res.status(400).json({ success: false, message: 'Invalid payment date provided.' });
+      }
+      paymentDateStr = parsedDt.toISOString().split('T')[0];
+    }
+
+    let feeId = req.body.feeId ? parseInt(req.body.feeId, 10) : null;
+    if (req.body.feeId && (!Number.isInteger(feeId) || feeId <= 0)) {
+      removeLocalTempFile(req.file);
+      return res.status(400).json({ success: false, message: 'Invalid invoice fee ID.' });
+    }
+
+    let billingMonth = req.body.billingMonth ? String(req.body.billingMonth).trim() : null;
+    let feeRow = null;
+
+    if (feeId) {
+      const { rows: fRows } = await db.query(
+        'SELECT * FROM payments WHERE id = $1 AND studentId = $2',
+        [feeId, student.id]
+      );
+      feeRow = fRows[0];
+      if (!feeRow) {
+        removeLocalTempFile(req.file);
+        return res.status(404).json({ success: false, message: 'Selected fee invoice was not found for your account.' });
+      }
+      if (!billingMonth) {
+        billingMonth = feeRow.billingMonth || feeRow.billingmonth;
+      }
+    } else if (billingMonth) {
+      const { rows: fRows } = await db.query(
+        'SELECT * FROM payments WHERE studentId = $1 AND billingMonth = $2 LIMIT 1',
+        [student.id, billingMonth]
+      );
+      if (fRows[0]) {
+        feeRow = fRows[0];
+        feeId = feeRow.id;
+      }
+    }
+
+    if (feeRow) {
+      const curFeeStatus = (feeRow.status || '').toLowerCase();
+      if (curFeeStatus === 'paid') {
+        removeLocalTempFile(req.file);
+        return res.status(409).json({ success: false, message: 'This invoice is already marked as Paid. Duplicate submission is not allowed.' });
+      }
+      const { rows: dupRows } = await db.query(
+        `SELECT id, submissionNumber FROM qr_payment_submissions
+         WHERE studentId = $1 AND feeId = $2 AND status = 'UNDER_REVIEW' LIMIT 1`,
+        [student.id, feeId]
+      );
+      if (dupRows[0]) {
+        removeLocalTempFile(req.file);
+        return res.status(409).json({
+          success: false,
+          message: `A payment receipt (${dupRows[0].submissionnumber || dupRows[0].submissionNumber}) for this invoice is already under admin review.`
+        });
+      }
+    } else if (billingMonth) {
+      const { rows: dupMonthRows } = await db.query(
+        `SELECT id, submissionNumber FROM qr_payment_submissions
+         WHERE studentId = $1 AND billingMonth = $2 AND status = 'UNDER_REVIEW' LIMIT 1`,
+        [student.id, billingMonth]
+      );
+      if (dupMonthRows[0]) {
+        removeLocalTempFile(req.file);
+        return res.status(409).json({
+          success: false,
+          message: `A payment receipt (${dupMonthRows[0].submissionnumber || dupMonthRows[0].submissionNumber}) for ${billingMonth} is already under admin review.`
+        });
+      }
+    }
+
+    // Upload to Cloudinary (with local disk fallback)
+    await syncReqFilesToCloudinary(req);
+    const receiptUrl = toStoredFileUrl(req.file);
+
+    const now = new Date();
+    const submissionNumber = `QR-${now.getFullYear()}-${String(Date.now()).slice(-6)}${Math.floor(10 + Math.random() * 89)}`;
+    const referenceNumber = req.body.referenceNumber ? String(req.body.referenceNumber).trim() : null;
+    const notes = req.body.notes ? String(req.body.notes).trim() : null;
+
+    // Backend-enforced initial status (never allow student to mark approved/verified)
+    const enforcedStatus = 'UNDER_REVIEW';
+    const enforcedLabel = QR_STATUS_LABELS.UNDER_REVIEW;
+
+    const { rows: insertedRows } = await db.query(
+      `INSERT INTO qr_payment_submissions
+        (submissionNumber, studentId, feeId, billingMonth, amount, paymentDate, referenceNumber, notes, receiptUrl, status, statusLabel, submittedAt, createdAt, updatedAt)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+       RETURNING *`,
+      [submissionNumber, student.id, feeId, billingMonth, amount, paymentDateStr, referenceNumber, notes, receiptUrl, enforcedStatus, enforcedLabel]
+    );
+
+    const submission = formatQrSubmissionRow({
+      ...insertedRows[0],
+      studentName: student.studentName || student.studentname,
+      studentCustomId: student.studentCustomId || student.studentcustomid,
+      phone: student.phone,
+      roomNumber: student.roomNumber || student.roomnumber,
+      bedNumber: student.bedNumber || student.bednumber,
+      invoiceNumber: feeRow ? (feeRow.invoiceNumber || feeRow.invoicenumber) : null
+    });
+
+    // Notify Admin & Student + Broadcast SSE
+    try {
+      await createNotification({
+        targetRole: 'admin',
+        type: 'qr_payment_submitted',
+        title: `New Payment Receipt Submitted: ₹${amount.toLocaleString('en-IN')}`,
+        message: `${submission.studentName || 'Student'} submitted QR receipt ${submissionNumber} for ${billingMonth || 'Hostel Fee'} — waiting verification.`,
+        category: 'payment',
+        channel: 'in_app',
+        studentId: student.id
+      });
+      await createNotification({
+        targetRole: 'student',
+        userId: req.user.id,
+        studentId: student.id,
+        type: 'payment_under_review',
+        title: 'Payment Receipt Submitted — Under Admin Review',
+        message: `Your payment receipt (${submissionNumber}) for ₹${amount.toLocaleString('en-IN')} has been submitted successfully and is waiting for admin verification.`,
+        category: 'payment',
+        channel: 'in_app'
+      });
+    } catch (_) {}
+
+    try {
+      broadcastAdminEvent('qr_payment_submitted', submission);
+    } catch (_) {}
+
+    res.status(201).json({
+      success: true,
+      message: 'Your payment receipt has been submitted successfully and is waiting for admin verification.',
+      submission
+    });
+  } catch (err) {
+    removeLocalTempFile(req.file);
+    console.error('Submit QR Payment Receipt Error:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+/**
+ * GET /api/payments/qr/my
+ * Student retrieves their submitted QR payment receipts and statuses
+ */
+async function getMyQrSubmissions(req, res) {
+  try {
+    const db = await getDb();
+    const { rows: sRows } = await db.query('SELECT id FROM students WHERE userId = $1', [req.user.id]);
+    const student = sRows[0];
+    if (!student) {
+      return res.status(404).json({ success: false, message: 'Student profile not found.' });
+    }
+
+    const { rows } = await db.query(
+      `SELECT qs.*, p.invoiceNumber AS "invoiceNumber", p.billingMonth AS "paymentBillingMonth", p.status AS "feeStatus"
+       FROM qr_payment_submissions qs
+       LEFT JOIN payments p ON qs.feeId = p.id
+       WHERE qs.studentId = $1
+       ORDER BY qs.submittedAt DESC, qs.id DESC`,
+      [student.id]
+    );
+
+    res.status(200).json({
+      success: true,
+      submissions: rows.map(formatQrSubmissionRow)
+    });
+  } catch (err) {
+    console.error('Get My QR Submissions Error:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+/**
+ * GET /api/payments/admin/qr-submissions
+ * Admin fetches all submitted student receipts with filters & stats
+ */
+async function getAdminQrSubmissions(req, res) {
+  try {
+    const { status, search } = req.query;
+    const db = await getDb();
+
+    let whereConditions = [];
+    const params = [];
+    let paramIdx = 1;
+
+    if (status && status !== 'all') {
+      whereConditions.push(`qs.status = $${paramIdx++}`);
+      params.push(status.toUpperCase());
+    }
+
+    if (search && search.trim()) {
+      const q = `%${search.trim()}%`;
+      whereConditions.push(`(
+        s.studentName ILIKE $${paramIdx} OR
+        s.studentCustomId ILIKE $${paramIdx} OR
+        s.phone ILIKE $${paramIdx} OR
+        qs.submissionNumber ILIKE $${paramIdx} OR
+        qs.referenceNumber ILIKE $${paramIdx} OR
+        qs.officialReceiptNumber ILIKE $${paramIdx} OR
+        p.invoiceNumber ILIKE $${paramIdx}
+      )`);
+      params.push(q);
+      paramIdx++;
+    }
+
+    const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')}` : '';
+
+    const { rows } = await db.query(
+      `SELECT qs.*, s.studentName, s.studentCustomId, s.phone,
+              rm.roomNumber, b.bedNumber,
+              p.invoiceNumber, p.amountDue, p.amountPaid, p.status AS "feeStatus"
+       FROM qr_payment_submissions qs
+       JOIN students s ON qs.studentId = s.id
+       LEFT JOIN rooms rm ON s.roomId = rm.id
+       LEFT JOIN beds b ON s.bedId = b.id
+       LEFT JOIN payments p ON qs.feeId = p.id
+       ${whereClause}
+       ORDER BY
+         CASE qs.status
+           WHEN 'UNDER_REVIEW' THEN 0
+           WHEN 'REUPLOAD_REQUIRED' THEN 1
+           WHEN 'REJECTED' THEN 2
+           ELSE 3
+         END,
+         qs.submittedAt DESC,
+         qs.id DESC`,
+      params
+    );
+
+    const { rows: summaryRows } = await db.query(
+      `SELECT
+         COUNT(*) FILTER (WHERE status = 'UNDER_REVIEW') AS underreviewcount,
+         COUNT(*) FILTER (WHERE status = 'APPROVED') AS approvedcount,
+         COUNT(*) FILTER (WHERE status = 'REJECTED') AS rejectedcount,
+         COUNT(*) FILTER (WHERE status = 'REUPLOAD_REQUIRED') AS reuploadcount,
+         COALESCE(SUM(amount) FILTER (WHERE status = 'UNDER_REVIEW'), 0) AS pendingamount
+       FROM qr_payment_submissions`
+    );
+    const sum = summaryRows[0] || {};
+    const activeQr = await getQrSettingsMap(db);
+
+    res.status(200).json({
+      success: true,
+      submissions: rows.map(formatQrSubmissionRow),
+      summary: {
+        underReviewCount: parseInt(sum.underreviewcount || 0, 10),
+        approvedCount: parseInt(sum.approvedcount || 0, 10),
+        rejectedCount: parseInt(sum.rejectedcount || 0, 10),
+        reuploadRequiredCount: parseInt(sum.reuploadcount || 0, 10),
+        pendingAmount: parseFloat(sum.pendingamount || 0)
+      },
+      activeQr
+    });
+  } catch (err) {
+    console.error('Get Admin QR Submissions Error:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+/**
+ * POST /api/payments/admin/qr-submissions/:id/review
+ * Admin verifies uploaded receipt: APPROVE | REJECT | REQUEST_REUPLOAD
+ */
+async function reviewQrPaymentSubmission(req, res) {
+  const db = await getDb();
+  let client = null;
+  try {
+    const subId = parseInt(req.params.id, 10);
+    if (!Number.isInteger(subId) || subId <= 0) {
+      return res.status(400).json({ success: false, message: 'Invalid submission ID.' });
+    }
+
+    const action = String(req.body.action || '').trim().toUpperCase();
+    if (!['APPROVE', 'REJECT', 'REQUEST_REUPLOAD'].includes(action)) {
+      return res.status(400).json({ success: false, message: 'Invalid action. Use APPROVE, REJECT, or REQUEST_REUPLOAD.' });
+    }
+
+    const rawRemarks = req.body.remarks != null ? String(req.body.remarks).trim() : '';
+    const reviewerName = req.user.name || req.user.username || req.user.email || 'Hostel Admin';
+
+    client = await db.connect();
+    await client.query('BEGIN');
+
+    const { rows: subRows } = await client.query(
+      `SELECT qs.*, s.userId AS "studentUserId", s.studentName, s.studentCustomId, s.phone, u.email AS "studentEmail",
+              s.collegeName, s.monthlyRent, rm.roomNumber, rm.floor, b.bedNumber
+       FROM qr_payment_submissions qs
+       JOIN students s ON qs.studentId = s.id
+       LEFT JOIN rooms rm ON s.roomId = rm.id
+       LEFT JOIN beds b ON s.bedId = b.id
+       LEFT JOIN users u ON s.userId = u.id
+       WHERE qs.id = $1
+       FOR UPDATE OF qs`,
+      [subId]
+    );
+    const sub = subRows[0];
+    if (!sub) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'QR payment submission not found.' });
+    }
+
+    if (sub.status === 'APPROVED') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        success: false,
+        message: `This payment receipt is already approved and receipted (${sub.officialReceiptNumber || sub.officialreceiptnumber}). Verified records cannot be modified.`
+      });
+    }
+
+    const studentId = sub.studentId ?? sub.studentid;
+    const studentUserId = sub.studentUserId ?? sub.studentuserid;
+    const submissionNumber = sub.submissionNumber || sub.submissionnumber;
+    const payAmt = parseFloat(sub.amount || 0);
+
+    if (action === 'REJECT' || action === 'REQUEST_REUPLOAD') {
+      const nextStatus = action === 'REJECT' ? 'REJECTED' : 'REUPLOAD_REQUIRED';
+      const nextLabel = QR_STATUS_LABELS[nextStatus];
+      const finalRemarks = rawRemarks || (
+        action === 'REJECT'
+          ? 'Payment receipt could not be verified. Please contact the hostel office or submit a valid receipt.'
+          : 'Uploaded receipt is unclear or incomplete. Please upload a clear payment screenshot/receipt.'
+      );
+
+      const { rows: updatedRows } = await client.query(
+        `UPDATE qr_payment_submissions
+         SET status = $1,
+             statusLabel = $2,
+             adminRemarks = $3,
+             reviewedBy = $4,
+             reviewedById = $5,
+             reviewedAt = CURRENT_TIMESTAMP,
+             updatedAt = CURRENT_TIMESTAMP
+         WHERE id = $6
+         RETURNING *`,
+        [nextStatus, nextLabel, finalRemarks, reviewerName, req.user.id, subId]
+      );
+
+      await client.query('COMMIT');
+      client.release();
+      client = null;
+
+      try {
+        await createNotification({
+          targetRole: 'student',
+          userId: studentUserId,
+          studentId,
+          type: action === 'REJECT' ? 'payment_rejected' : 'payment_reupload_required',
+          title: nextLabel,
+          message: `Receipt ${submissionNumber} (₹${payAmt.toLocaleString('en-IN')}): ${finalRemarks}`,
+          category: 'payment',
+          channel: 'in_app'
+        });
+        broadcastAdminEvent('qr_payment_updated', { id: subId, status: nextStatus, statusLabel: nextLabel });
+      } catch (_) {}
+
+      return res.status(200).json({
+        success: true,
+        message: `Submission marked as "${nextLabel}".`,
+        submission: formatQrSubmissionRow({
+          ...updatedRows[0],
+          studentName: sub.studentName || sub.studentname,
+          studentCustomId: sub.studentCustomId || sub.studentcustomid,
+          phone: sub.phone,
+          roomNumber: sub.roomNumber || sub.roomnumber,
+          bedNumber: sub.bedNumber || sub.bednumber
+        })
+      });
+    }
+
+    // APPROVE path: Atomically update fee ledger + insert paymentHistory + create official receipt
+    let targetFee = null;
+    let feeId = sub.feeId ?? sub.feeid ?? null;
+    const subBillingMonth = sub.billingMonth || sub.billingmonth || new Date(sub.paymentDate || sub.paymentdate || Date.now()).toISOString().slice(0, 7);
+
+    if (feeId) {
+      const { rows: fRows } = await client.query('SELECT * FROM payments WHERE id = $1 FOR UPDATE', [feeId]);
+      targetFee = fRows[0];
+    }
+
+    if (!targetFee && subBillingMonth) {
+      const { rows: fRows } = await client.query(
+        'SELECT * FROM payments WHERE studentId = $1 AND billingMonth = $2 FOR UPDATE',
+        [studentId, subBillingMonth]
+      );
+      targetFee = fRows[0];
+      if (targetFee) feeId = targetFee.id;
+    }
+
+    if (!targetFee) {
+      const invNo = `INV-${subBillingMonth.replace(/[^A-Za-z0-9]/g, '')}-${String(studentId).padStart(4, '0')}-${subId}`;
+      const { rows: newFeeRows } = await client.query(
+        `INSERT INTO payments (studentId, invoiceNumber, billingMonth, amountDue, amountPaid, dueDate, status, notes, createdAt, updatedAt)
+         VALUES ($1, $2, $3, $4, 0, $5, 'pending', $6, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+         RETURNING *`,
+        [studentId, invNo, subBillingMonth, payAmt, sub.paymentDate || sub.paymentdate || new Date().toISOString().split('T')[0], `Auto-created via QR receipt ${submissionNumber}`]
+      );
+      targetFee = newFeeRows[0];
+      feeId = targetFee.id;
+    }
+
+    const curDue = parseFloat(targetFee.amountDue || targetFee.amountdue || 0);
+    const curLate = parseFloat(targetFee.lateFee || targetFee.latefee || 0);
+    const curPaid = parseFloat(targetFee.amountPaid || targetFee.amountpaid || 0);
+    const totalTarget = curDue + curLate;
+    const newPaid = curPaid + payAmt;
+    const newFeeStatus = newPaid >= totalTarget ? 'paid' : 'partial';
+
+    await client.query(
+      `UPDATE payments
+       SET amountPaid = $1,
+           status = $2,
+           paidAt = COALESCE(paidAt, CURRENT_TIMESTAMP),
+           updatedAt = CURRENT_TIMESTAMP
+       WHERE id = $3`,
+      [newPaid, newFeeStatus, feeId]
+    );
+
+    const refNo = sub.referenceNumber || sub.referencenumber || submissionNumber;
+    const histNotes = rawRemarks || `QR/UPI payment verified by ${reviewerName} (${submissionNumber})`;
+
+    await client.query(
+      `INSERT INTO paymentHistory (paymentId, amount, paymentDate, paymentMode, referenceNumber, notes)
+       VALUES ($1, $2, $3, 'upi', $4, $5)`,
+      [feeId, payAmt, sub.paymentDate || sub.paymentdate || new Date(), refNo, histNotes]
+    );
+
+    const year = new Date().getFullYear();
+    let officialReceiptNumber = `HFR-${year}-${String(feeId).padStart(6, '0')}`;
+    const { rows: existingReceiptRows } = await client.query(
+      'SELECT id FROM receipts WHERE receiptNumber = $1',
+      [officialReceiptNumber]
+    );
+    if (existingReceiptRows.length > 0) {
+      officialReceiptNumber = `HFR-${year}-${String(feeId).padStart(6, '0')}-${subId}`;
+    }
+
+    await client.query(
+      `INSERT INTO receipts (receiptNumber, submissionId, feeId, studentId, amount, generatedAt)
+       VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)`,
+      [officialReceiptNumber, subId, feeId, studentId, payAmt]
+    );
+
+    const finalRemarks = rawRemarks || 'Payment verified and approved.';
+    const { rows: updatedSubRows } = await client.query(
+      `UPDATE qr_payment_submissions
+       SET status = 'APPROVED',
+           statusLabel = $1,
+           feeId = $2,
+           officialReceiptNumber = $3,
+           adminRemarks = $4,
+           reviewedBy = $5,
+           reviewedById = $6,
+           reviewedAt = CURRENT_TIMESTAMP,
+           updatedAt = CURRENT_TIMESTAMP
+       WHERE id = $7
+       RETURNING *`,
+      [QR_STATUS_LABELS.APPROVED, feeId, officialReceiptNumber, finalRemarks, reviewerName, req.user.id, subId]
+    );
+
+    await client.query('COMMIT');
+    client.release();
+    client = null;
+
+    // Generate PDF buffer and dispatch email asynchronously
+    try {
+      const pdfBuffer = await generateReceiptPDF({
+        receiptNumber: officialReceiptNumber,
+        date: new Date().toISOString().split('T')[0],
+        status: newFeeStatus === 'paid' ? 'PAID' : 'PARTIAL PAID',
+        studentId: sub.studentCustomId || sub.studentcustomid || studentId,
+        studentName: sub.studentName || sub.studentname,
+        phone: sub.phone,
+        roomNumber: sub.roomNumber || sub.roomnumber || 'Unassigned',
+        bedNumber: sub.bedNumber || sub.bednumber || 'Unassigned',
+        floor: sub.floor || 'Ground Floor',
+        collegeName: sub.collegeName || sub.collegename,
+        billingMonth: subBillingMonth,
+        amountDue: curDue,
+        amountPaid: payAmt,
+        paymentMethod: 'QR / UPI (Admin Verified)',
+        referenceNumber: refNo,
+        reviewedBy: reviewerName
+      });
+
+      const recipientEmail = sub.studentEmail || sub.studentemail;
+      if (recipientEmail) {
+        sendPaymentReceiptEmail({
+          email: recipientEmail,
+          studentName: sub.studentName || sub.studentname,
+          receiptNumber: officialReceiptNumber,
+          billingMonth: subBillingMonth,
+          amountPaid: payAmt,
+          paymentId: refNo,
+          date: new Date().toLocaleDateString('en-IN')
+        }, pdfBuffer).catch(() => {});
+      }
+    } catch (pdfErr) {
+      console.warn('Post-approval PDF generation warning:', pdfErr.message);
+    }
+
+    try {
+      await createNotification({
+        targetRole: 'student',
+        userId: studentUserId,
+        studentId,
+        type: 'payment_confirmed',
+        title: 'Payment Completed and Reviewed',
+        message: `Your QR payment of ₹${payAmt.toLocaleString('en-IN')} (${submissionNumber}) has been approved by ${reviewerName}. Official Receipt: ${officialReceiptNumber}.`,
+        category: 'payment',
+        channel: 'in_app'
+      });
+      broadcastAdminEvent('qr_payment_updated', {
+        id: subId,
+        status: 'APPROVED',
+        statusLabel: QR_STATUS_LABELS.APPROVED,
+        officialReceiptNumber
+      });
+    } catch (_) {}
+
+    res.status(200).json({
+      success: true,
+      message: `Payment Completed and Reviewed. Official receipt ${officialReceiptNumber} generated.`,
+      receiptNumber: officialReceiptNumber,
+      submission: formatQrSubmissionRow({
+        ...updatedSubRows[0],
+        studentName: sub.studentName || sub.studentname,
+        studentCustomId: sub.studentCustomId || sub.studentcustomid,
+        phone: sub.phone,
+        roomNumber: sub.roomNumber || sub.roomnumber,
+        bedNumber: sub.bedNumber || sub.bednumber,
+        invoiceNumber: targetFee.invoiceNumber || targetFee.invoicenumber
+      })
+    });
+  } catch (err) {
+    if (client) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      try { client.release(); } catch (_) {}
+    }
+    console.error('Review QR Payment Submission Error:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+}
+
 module.exports = {
   createOrder,
   verifyPayment,
@@ -1645,5 +2522,12 @@ module.exports = {
   getBillingSettings,
   updateBillingSettings,
   getStudentRentHistory,
-  sendDueReminders
+  sendDueReminders,
+  getActivePaymentQr,
+  upsertAdminPaymentQr,
+  deleteAdminPaymentQr,
+  submitQrPaymentReceipt,
+  getMyQrSubmissions,
+  getAdminQrSubmissions,
+  reviewQrPaymentSubmission
 };

@@ -1140,6 +1140,10 @@
         <button id="tabBtnSecurityDeposits" class="btn btn-outline btn-sm" onclick="switchFinanceTab('deposits')" style="padding:8px 16px; font-weight:700; border-radius:6px; display:inline-flex; align-items:center; gap:6px; color:var(--dark-slate);">
           <i data-lucide="shield" style="width:15px; height:15px;"></i> Security Deposits Ledger
         </button>
+        <button id="tabBtnQrVerification" class="btn btn-outline btn-sm" onclick="switchFinanceTab('qr')" style="padding:8px 16px; font-weight:700; border-radius:6px; display:inline-flex; align-items:center; gap:6px; color:var(--dark-slate);">
+          <i data-lucide="qr-code" style="width:15px; height:15px;"></i> QR Code &amp; Receipt Verification
+          <span id="qrPendingReviewNavBadge" style="display:none; background:#dc2626; color:#fff; font-size:0.7rem; padding:1px 7px; border-radius:999px; font-weight:800;">0</span>
+        </button>
       </div>
 
       <!-- SECTION A: MONTHLY RENT & INVOICES (Phase 3) -->
@@ -1325,6 +1329,142 @@
           </div>
         </div>
       </div><!-- End #financeSecurityDepositSection -->
+
+      <!-- SECTION C: ADMIN PAYMENT QR MANAGEMENT & RECEIPT VERIFICATION -->
+      <div id="financeQrVerificationSection" style="display:none;">
+        <!-- KPI Cards -->
+        <div class="kpi-grid" style="margin-bottom:20px;">
+          <div class="kpi-card" style="border-left:4px solid #f59e0b;">
+            <div class="kpi-title">Under Admin Review</div>
+            <div class="kpi-value" id="qrStatUnderReview" style="color:#d97706;">0</div>
+            <div class="kpi-sub" id="qrStatPendingAmount">₹0 awaiting verification</div>
+          </div>
+          <div class="kpi-card" style="border-left:4px solid #10b981;">
+            <div class="kpi-title">Approved &amp; Verified</div>
+            <div class="kpi-value" id="qrStatApproved" style="color:#059669;">0</div>
+            <div class="kpi-sub">Official PDF receipts issued</div>
+          </div>
+          <div class="kpi-card" style="border-left:4px solid #fb923c;">
+            <div class="kpi-title">Re-upload Requested</div>
+            <div class="kpi-value" id="qrStatReupload" style="color:#ea580c;">0</div>
+            <div class="kpi-sub">Waiting on student re-upload</div>
+          </div>
+          <div class="kpi-card" style="border-left:4px solid #ef4444;">
+            <div class="kpi-title">Rejected Receipts</div>
+            <div class="kpi-value" id="qrStatRejected" style="color:#dc2626;">0</div>
+            <div class="kpi-sub">Declined submissions</div>
+          </div>
+        </div>
+
+        <!-- Admin QR Code Management Card -->
+        <div class="glass-card" style="padding:22px; margin-bottom:22px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:1px solid #e2e8f0; padding-bottom:12px; margin-bottom:18px;">
+            <div>
+              <h3 style="margin:0; color:var(--primary-deep); font-size:1.05rem; display:flex; align-items:center; gap:8px;">
+                <i data-lucide="qr-code" style="width:18px; height:18px; color:var(--primary-brand);"></i> Hostel Payment QR Code Setup
+              </h3>
+              <p style="margin:4px 0 0 0; font-size:0.82rem; color:var(--text-muted);">Upload, replace, edit, or remove the active UPI QR code shown automatically in the Student Portal.</p>
+            </div>
+            <span id="adminQrActiveBadge" class="status-badge inactive">NOT CONFIGURED</span>
+          </div>
+
+          <div style="display:grid; grid-template-columns: minmax(220px, 280px) 1fr; gap:24px; align-items:start;">
+            <!-- Left: QR Preview & Delete -->
+            <div style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:12px; padding:16px; text-align:center;">
+              <div id="adminQrPreviewBox" style="min-height:200px; display:flex; align-items:center; justify-content:center; margin-bottom:12px; background:#fff; border-radius:10px; padding:10px; border:1px solid #e2e8f0;">
+                <img id="adminQrPreviewImg" src="" alt="Payment QR Code" style="display:none; max-width:190px; max-height:190px; object-fit:contain; border-radius:6px;">
+                <div id="adminQrEmptyState" style="color:var(--text-muted); font-size:0.82rem; padding:20px;">
+                  <i data-lucide="image-off" style="width:32px; height:32px; margin-bottom:8px; opacity:0.5;"></i>
+                  <div>No active QR code uploaded</div>
+                </div>
+              </div>
+              <div id="adminQrMetaDisplay" style="font-size:0.78rem; color:var(--dark-slate); text-align:left; background:#fff; padding:10px; border-radius:8px; border:1px solid #e2e8f0; margin-bottom:12px;">
+                <div><strong>Merchant:</strong> <span id="adminQrMetaMerchant">Akshaya Deluxe Boys Hostel</span></div>
+                <div><strong>UPI ID:</strong> <span id="adminQrMetaUpi">—</span></div>
+                <div><strong>Updated:</strong> <span id="adminQrMetaUpdated">—</span></div>
+              </div>
+              <button type="button" id="deleteAdminQrBtn" class="btn btn-outline btn-sm" onclick="deleteAdminPaymentQr()" style="width:100%; color:#dc2626; border-color:#fecaca; display:none; justify-content:center; align-items:center; gap:6px;">
+                <i data-lucide="trash-2" style="width:14px; height:14px;"></i> Delete Active QR Code
+              </button>
+            </div>
+
+            <!-- Right: Upload / Replace / Edit Form -->
+            <form id="adminQrForm" onsubmit="saveAdminPaymentQr(event)">
+              <div style="display:grid; grid-template-columns: 1fr 1fr; gap:14px; margin-bottom:14px;">
+                <div class="form-group">
+                  <label class="form-label" for="adminQrFileInput">Upload / Replace QR Image (PNG, JPG)</label>
+                  <input type="file" id="adminQrFileInput" class="form-input" accept="image/png,image/jpeg,image/jpg,image/webp" style="padding:7px;">
+                  <div style="font-size:0.74rem; color:var(--text-muted); margin-top:4px;">Leave empty to update UPI ID / instructions while keeping current QR.</div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="adminQrUpiInput">UPI ID / VPA (Optional)</label>
+                  <input type="text" id="adminQrUpiInput" class="form-input" placeholder="e.g. akshayahostel@okaxis">
+                </div>
+              </div>
+              <div class="form-group" style="margin-bottom:14px;">
+                <label class="form-label" for="adminQrMerchantInput">Merchant / Hostel Account Name</label>
+                <input type="text" id="adminQrMerchantInput" class="form-input" value="Akshaya Deluxe Boys Hostel" placeholder="Akshaya Deluxe Boys Hostel">
+              </div>
+              <div class="form-group" style="margin-bottom:16px;">
+                <label class="form-label" for="adminQrInstructionsInput">Payment Instructions Shown to Students</label>
+                <textarea id="adminQrInstructionsInput" class="form-input" rows="2" placeholder="Scan the QR code using any UPI app, complete your payment, and upload the screenshot/receipt for verification."></textarea>
+              </div>
+              <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                <button type="submit" id="saveAdminQrBtn" class="btn btn-primary" style="display:inline-flex; align-items:center; gap:6px; padding:9px 18px; font-weight:700;">
+                  <i data-lucide="upload-cloud" style="width:16px; height:16px;"></i> Save &amp; Publish QR Code
+                </button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="fetchAdminQrConfig()">
+                  <i data-lucide="refresh-cw" style="width:14px; height:14px;"></i> Reload Current QR
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Student Receipt Verification Queue Card -->
+        <div class="glass-card" style="padding:20px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+            <div>
+              <h3 style="margin:0; color:var(--primary-deep); font-size:1.05rem;">Student Submitted Payment Receipts</h3>
+              <p style="margin:3px 0 0 0; font-size:0.8rem; color:var(--text-muted);">Review uploaded screenshots/PDFs before approving payments and issuing official PDF receipts.</p>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <input type="text" id="qrSubSearchInput" class="form-input" placeholder="Search student, sub #, UTR, invoice..." style="width:240px; padding:6px 10px; font-size:0.82rem;" oninput="handleQrSubmissionSearch(this.value)">
+              <button type="button" class="btn btn-outline btn-sm" onclick="fetchAdminQrSubmissions()" title="Refresh Receipts Queue">
+                <i data-lucide="refresh-cw" style="width:14px; height:14px;"></i> Refresh
+              </button>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px;">
+            <button type="button" class="btn btn-primary btn-sm qr-filter-btn" data-status="all" onclick="filterQrSubmissions('all', this)">All Receipts</button>
+            <button type="button" class="btn btn-outline btn-sm qr-filter-btn" data-status="UNDER_REVIEW" onclick="filterQrSubmissions('UNDER_REVIEW', this)" style="color:var(--dark-slate);">Under Admin Review</button>
+            <button type="button" class="btn btn-outline btn-sm qr-filter-btn" data-status="REUPLOAD_REQUIRED" onclick="filterQrSubmissions('REUPLOAD_REQUIRED', this)" style="color:var(--dark-slate);">Re-upload Required</button>
+            <button type="button" class="btn btn-outline btn-sm qr-filter-btn" data-status="APPROVED" onclick="filterQrSubmissions('APPROVED', this)" style="color:var(--dark-slate);">Approved</button>
+            <button type="button" class="btn btn-outline btn-sm qr-filter-btn" data-status="REJECTED" onclick="filterQrSubmissions('REJECTED', this)" style="color:var(--dark-slate);">Rejected</button>
+          </div>
+
+          <div style="overflow-x:auto;">
+            <table class="data-table" id="qrVerificationTable">
+              <thead>
+                <tr>
+                  <th>Submission # / Time</th>
+                  <th>Student &amp; Room</th>
+                  <th>Invoice / Month</th>
+                  <th>Amount &amp; Payment Date</th>
+                  <th>Receipt Proof</th>
+                  <th>Verification Status</th>
+                  <th>Remarks / Reviewed By</th>
+                  <th style="text-align:center;">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td colspan="8" style="text-align:center; padding:24px; color:var(--text-muted);">Open QR Verification tab to load submitted payment receipts...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div><!-- End #financeQrVerificationSection -->
     </div>
 
     <!-- 5. REPORTS PANEL -->
@@ -3355,6 +3495,12 @@
         fetchRoomsDatabase();
       } else if (panelId === 'paymentsPanel') {
         fetchPaymentsLedger();
+        if (typeof fetchAdminQrSubmissionsBadge === 'function') fetchAdminQrSubmissionsBadge();
+        const qrSec = document.getElementById('financeQrVerificationSection');
+        if (qrSec && qrSec.style.display !== 'none') {
+          fetchAdminQrConfig();
+          fetchAdminQrSubmissions(true);
+        }
       } else if (panelId === 'remindersPanel') {
         fetchRemindersList();
       } else if (panelId === 'complaintsPanel') {
@@ -6005,7 +6151,7 @@
             const ledgerBtn = `<button class="btn btn-outline" style="padding:4px 8px; font-size:0.7rem;" onclick="openStudentRentHistoryModal(${studentId})" title="View Student History"><i data-lucide="book-open" style="width:12px; height:12px;"></i></button>`;
 
             const receiptBtn = (paidVal > 0 && pay.receiptNumber)
-              ? `<button class="btn btn-outline" style="padding:4px 8px; font-size:0.7rem; color:#2563eb; border-color:#bfdbfe;" onclick="window.open('/api/payments/receipt/${pay.receiptNumber}/pdf', '_blank')" title="PDF Receipt"><i data-lucide="file-text" style="width:12px; height:12px;"></i></button>`
+              ? `<button class="btn btn-outline" style="padding:4px 8px; font-size:0.7rem; color:#2563eb; border-color:#bfdbfe;" onclick="downloadAdminReceiptPdf('${pay.receiptNumber}')" title="PDF Receipt"><i data-lucide="file-text" style="width:12px; height:12px;"></i></button>`
               : '';
 
             row.innerHTML = `
@@ -7156,6 +7302,44 @@
           } catch (err) {}
         });
 
+        adminEventSource.addEventListener('qr_payment_submitted', (e) => {
+          try {
+            const data = JSON.parse(e.data);
+            showAdminToast(`New QR Receipt ${data.submissionNumber || ''} (₹${Number(data.amount || 0).toLocaleString('en-IN')}) from ${data.studentName || 'Resident'}`, 'info');
+            if (typeof fetchAdminQrSubmissionsBadge === 'function') fetchAdminQrSubmissionsBadge();
+            if (typeof fetchAdminNotifications === 'function') fetchAdminNotifications();
+            const activePanel = document.querySelector('.panel-view.active');
+            const qrSec = document.getElementById('financeQrVerificationSection');
+            if (activePanel && activePanel.id === 'paymentsPanel' && qrSec && qrSec.style.display !== 'none' && typeof fetchAdminQrSubmissions === 'function') {
+              fetchAdminQrSubmissions(true);
+            }
+          } catch (err) {}
+        });
+
+        adminEventSource.addEventListener('qr_payment_updated', () => {
+          try {
+            if (typeof fetchAdminQrSubmissionsBadge === 'function') fetchAdminQrSubmissionsBadge();
+            const activePanel = document.querySelector('.panel-view.active');
+            if (activePanel && activePanel.id === 'paymentsPanel') {
+              const qrSec = document.getElementById('financeQrVerificationSection');
+              if (qrSec && qrSec.style.display !== 'none' && typeof fetchAdminQrSubmissions === 'function') {
+                fetchAdminQrSubmissions(true);
+              }
+              if (typeof fetchPaymentsLedger === 'function') fetchPaymentsLedger();
+            }
+          } catch (err) {}
+        });
+
+        adminEventSource.addEventListener('qr_updated', () => {
+          try {
+            const activePanel = document.querySelector('.panel-view.active');
+            const qrSec = document.getElementById('financeQrVerificationSection');
+            if (activePanel && activePanel.id === 'paymentsPanel' && qrSec && qrSec.style.display !== 'none' && typeof fetchAdminQrConfig === 'function') {
+              fetchAdminQrConfig();
+            }
+          } catch (err) {}
+        });
+
         adminEventSource.onerror = () => {
           // EventSource auto-reconnects natively; fallback polling ensures no missed data
         };
@@ -7171,6 +7355,12 @@
           fetchComplaintsManagement(true);
         } else if (activePanel && activePanel.id === 'foodPanel' && typeof fetchFoodManagement === 'function') {
           fetchFoodManagement(true);
+        } else if (activePanel && activePanel.id === 'paymentsPanel') {
+          if (typeof fetchAdminQrSubmissionsBadge === 'function') fetchAdminQrSubmissionsBadge();
+          const qrSec = document.getElementById('financeQrVerificationSection');
+          if (qrSec && qrSec.style.display !== 'none' && typeof fetchAdminQrSubmissions === 'function') {
+            fetchAdminQrSubmissions(true);
+          }
         }
       }, 15000);
 
@@ -7734,25 +7924,34 @@
     function switchFinanceTab(tab) {
       const rentTabBtn = document.getElementById('tabBtnMonthlyRent');
       const depTabBtn = document.getElementById('tabBtnSecurityDeposits');
+      const qrTabBtn = document.getElementById('tabBtnQrVerification');
       const rentSec = document.getElementById('financeMonthlyRentSection');
       const depSec = document.getElementById('financeSecurityDepositSection');
+      const qrSec = document.getElementById('financeQrVerificationSection');
+
+      [rentTabBtn, depTabBtn, qrTabBtn].forEach(btn => {
+        if (btn) {
+          btn.className = 'btn btn-outline btn-sm';
+          btn.style.color = 'var(--dark-slate)';
+        }
+      });
+      if (rentSec) rentSec.style.display = 'none';
+      if (depSec) depSec.style.display = 'none';
+      if (qrSec) qrSec.style.display = 'none';
 
       if (tab === 'deposits') {
-        rentTabBtn.className = 'btn btn-outline btn-sm';
-        rentTabBtn.style.color = 'var(--dark-slate)';
-        depTabBtn.className = 'btn btn-primary btn-sm';
-        depTabBtn.style.color = '#fff';
-        rentSec.style.display = 'none';
-        depSec.style.display = 'block';
+        if (depTabBtn) { depTabBtn.className = 'btn btn-primary btn-sm'; depTabBtn.style.color = '#fff'; }
+        if (depSec) depSec.style.display = 'block';
         fetchDepositStats();
         fetchDepositLedger();
+      } else if (tab === 'qr') {
+        if (qrTabBtn) { qrTabBtn.className = 'btn btn-primary btn-sm'; qrTabBtn.style.color = '#fff'; }
+        if (qrSec) qrSec.style.display = 'block';
+        fetchAdminQrConfig();
+        fetchAdminQrSubmissions();
       } else {
-        rentTabBtn.className = 'btn btn-primary btn-sm';
-        rentTabBtn.style.color = '#fff';
-        depTabBtn.className = 'btn btn-outline btn-sm';
-        depTabBtn.style.color = 'var(--dark-slate)';
-        rentSec.style.display = 'block';
-        depSec.style.display = 'none';
+        if (rentTabBtn) { rentTabBtn.className = 'btn btn-primary btn-sm'; rentTabBtn.style.color = '#fff'; }
+        if (rentSec) rentSec.style.display = 'block';
         fetchPaymentsLedger();
       }
       if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -10452,6 +10651,405 @@
       `).join('');
     }
 
+    // ============================================================
+    // ADMIN PAYMENT QR MANAGEMENT & RECEIPT VERIFICATION JS
+    // ============================================================
+    let activeQrSubStatusFilter = 'all';
+    let qrSubSearchQuery = '';
+    let qrSearchDebounce = null;
+    let cachedQrSubmissions = [];
+    let activeReviewSubmissionId = null;
+
+    function escapeQrHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function downloadAdminReceiptPdf(receiptNo) {
+      const token = localStorage.getItem('token') || '';
+      window.open(`/api/payments/receipt/${encodeURIComponent(receiptNo)}/pdf?token=${encodeURIComponent(token)}`, '_blank');
+    }
+
+    function getQrStatusBadgeHtml(status, label) {
+      const safeLabel = escapeQrHtml(label || status);
+      if (status === 'APPROVED') {
+        return `<span class="status-badge active" style="white-space:nowrap;">${safeLabel}</span>`;
+      }
+      if (status === 'REJECTED') {
+        return `<span class="status-badge inactive" style="background:#fee2e2; color:#b91c1c; border-color:#fca5a5; white-space:nowrap;">${safeLabel}</span>`;
+      }
+      if (status === 'REUPLOAD_REQUIRED') {
+        return `<span class="status-badge partially" style="background:#ffedd5; color:#c2410c; border-color:#fdba74; white-space:nowrap;">${safeLabel}</span>`;
+      }
+      return `<span class="status-badge partially" style="background:#fef3c7; color:#92400e; border-color:#fcd34d; white-space:nowrap;">${safeLabel}</span>`;
+    }
+
+    async function fetchAdminQrConfig() {
+      const token = localStorage.getItem('token');
+      try {
+        const res = await fetch('/api/payments/qr', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        if (!data.success || !data.qr) return;
+        const qr = data.qr;
+
+        const img = document.getElementById('adminQrPreviewImg');
+        const empty = document.getElementById('adminQrEmptyState');
+        const delBtn = document.getElementById('deleteAdminQrBtn');
+        const badge = document.getElementById('adminQrActiveBadge');
+        const upiIn = document.getElementById('adminQrUpiInput');
+        const merchIn = document.getElementById('adminQrMerchantInput');
+        const instIn = document.getElementById('adminQrInstructionsInput');
+        const metaMerch = document.getElementById('adminQrMetaMerchant');
+        const metaUpi = document.getElementById('adminQrMetaUpi');
+        const metaUpd = document.getElementById('adminQrMetaUpdated');
+
+        if (qr.hasQr && qr.qrImageUrl) {
+          if (img) {
+            img.src = qr.qrImageUrl;
+            img.style.display = 'block';
+          }
+          if (empty) empty.style.display = 'none';
+          if (delBtn) delBtn.style.display = 'inline-flex';
+          if (badge) {
+            badge.className = 'status-badge active';
+            badge.innerText = 'ACTIVE ON STUDENT PORTAL';
+          }
+        } else {
+          if (img) {
+            img.src = '';
+            img.style.display = 'none';
+          }
+          if (empty) empty.style.display = 'block';
+          if (delBtn) delBtn.style.display = 'none';
+          if (badge) {
+            badge.className = 'status-badge inactive';
+            badge.innerText = 'NOT CONFIGURED';
+          }
+        }
+
+        if (upiIn) upiIn.value = qr.upiId || '';
+        if (merchIn) merchIn.value = qr.merchantName || 'Akshaya Deluxe Boys Hostel';
+        if (instIn) instIn.value = qr.instructions || '';
+        if (metaMerch) metaMerch.innerText = qr.merchantName || 'Akshaya Deluxe Boys Hostel';
+        if (metaUpi) metaUpi.innerText = qr.upiId || 'Not specified';
+        if (metaUpd) metaUpd.innerText = qr.updatedAt ? new Date(qr.updatedAt).toLocaleString('en-IN') : '—';
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      } catch (err) {
+        console.error('Fetch admin QR config error:', err);
+      }
+    }
+
+    async function saveAdminPaymentQr(e) {
+      e.preventDefault();
+      const token = localStorage.getItem('token');
+      const fileInput = document.getElementById('adminQrFileInput');
+      const upiVal = (document.getElementById('adminQrUpiInput')?.value || '').trim();
+      const merchVal = (document.getElementById('adminQrMerchantInput')?.value || '').trim();
+      const instVal = (document.getElementById('adminQrInstructionsInput')?.value || '').trim();
+      const saveBtn = document.getElementById('saveAdminQrBtn');
+
+      const hasFile = Boolean(fileInput && fileInput.files && fileInput.files[0]);
+      const formData = new FormData();
+      if (hasFile) formData.append('qrImage', fileInput.files[0]);
+      formData.append('upiId', upiVal);
+      formData.append('merchantName', merchVal);
+      formData.append('instructions', instVal);
+
+      try {
+        if (saveBtn) {
+          saveBtn.disabled = true;
+          saveBtn.innerText = 'Uploading & Saving...';
+        }
+        const res = await fetch('/api/payments/admin/qr', {
+          method: hasFile ? 'POST' : 'PUT',
+          headers: { 'Authorization': `Bearer ${token}` },
+          body: formData
+        });
+        const data = await res.json();
+        if (data.success) {
+          if (fileInput) fileInput.value = '';
+          showAdminToast(data.message || 'Payment QR updated successfully.', 'success');
+          await fetchAdminQrConfig();
+        } else {
+          alert(data.message || 'Failed to update payment QR.');
+        }
+      } catch (err) {
+        alert('Error saving payment QR: ' + err.message);
+      } finally {
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.innerHTML = '<i data-lucide="upload-cloud" style="width:16px; height:16px;"></i> Save &amp; Publish QR Code';
+          if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+      }
+    }
+
+    async function deleteAdminPaymentQr() {
+      if (!confirm('Remove the active hostel payment QR code? Students will no longer see this QR until a new one is uploaded.')) {
+        return;
+      }
+      const token = localStorage.getItem('token');
+      try {
+        const res = await fetch('/api/payments/admin/qr', {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        if (data.success) {
+          showAdminToast('Payment QR code deleted.', 'info');
+          await fetchAdminQrConfig();
+        } else {
+          alert(data.message || 'Failed to delete QR code.');
+        }
+      } catch (err) {
+        alert('Error deleting QR code: ' + err.message);
+      }
+    }
+
+    function updateQrBadgeAndStats(summary) {
+      if (!summary) return;
+      const badge = document.getElementById('qrPendingReviewNavBadge');
+      const underRev = Number(summary.underReviewCount || 0);
+      if (badge) {
+        badge.innerText = String(underRev);
+        badge.style.display = underRev > 0 ? 'inline-block' : 'none';
+      }
+      const elUnder = document.getElementById('qrStatUnderReview');
+      const elPendingAmt = document.getElementById('qrStatPendingAmount');
+      const elApp = document.getElementById('qrStatApproved');
+      const elReup = document.getElementById('qrStatReupload');
+      const elRej = document.getElementById('qrStatRejected');
+
+      if (elUnder) elUnder.innerText = String(underRev);
+      if (elPendingAmt) elPendingAmt.innerText = `₹${Number(summary.pendingAmount || 0).toLocaleString('en-IN')} awaiting verification`;
+      if (elApp) elApp.innerText = String(summary.approvedCount || 0);
+      if (elReup) elReup.innerText = String(summary.reuploadRequiredCount || 0);
+      if (elRej) elRej.innerText = String(summary.rejectedCount || 0);
+    }
+
+    async function fetchAdminQrSubmissionsBadge() {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+      try {
+        const res = await fetch('/api/payments/admin/qr-submissions?status=UNDER_REVIEW', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        if (data.success && data.summary) {
+          updateQrBadgeAndStats(data.summary);
+        }
+      } catch (_) {}
+    }
+
+    function filterQrSubmissions(status, btn) {
+      activeQrSubStatusFilter = status;
+      document.querySelectorAll('.qr-filter-btn').forEach(b => {
+        b.className = 'btn btn-outline btn-sm qr-filter-btn';
+        b.style.color = 'var(--dark-slate)';
+      });
+      if (btn) {
+        btn.className = 'btn btn-primary btn-sm qr-filter-btn';
+        btn.style.color = '#fff';
+      }
+      fetchAdminQrSubmissions();
+    }
+
+    function handleQrSubmissionSearch(val) {
+      qrSubSearchQuery = val;
+      if (qrSearchDebounce) clearTimeout(qrSearchDebounce);
+      qrSearchDebounce = setTimeout(() => fetchAdminQrSubmissions(), 300);
+    }
+
+    async function fetchAdminQrSubmissions(silent = false) {
+      const token = localStorage.getItem('token');
+      const tbody = document.querySelector('#qrVerificationTable tbody');
+      if (!tbody) return;
+      if (!silent) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:24px; color:var(--text-muted);">Loading submitted receipts...</td></tr>';
+      }
+      try {
+        const qs = new URLSearchParams();
+        if (activeQrSubStatusFilter && activeQrSubStatusFilter !== 'all') qs.set('status', activeQrSubStatusFilter);
+        if (qrSubSearchQuery && qrSubSearchQuery.trim()) qs.set('search', qrSubSearchQuery.trim());
+
+        const res = await fetch(`/api/payments/admin/qr-submissions?${qs.toString()}`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        if (!data.success) {
+          tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:24px; color:#dc2626;">${escapeQrHtml(data.message || 'Failed to load receipts.')}</td></tr>`;
+          return;
+        }
+        updateQrBadgeAndStats(data.summary);
+        cachedQrSubmissions = data.submissions || [];
+
+        if (cachedQrSubmissions.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:28px; color:var(--text-muted);">No student payment receipts found for this filter.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = cachedQrSubmissions.map(sub => {
+          const subDt = sub.submittedAt ? new Date(sub.submittedAt).toLocaleString('en-IN') : '—';
+          const payDt = sub.paymentDate ? new Date(sub.paymentDate).toLocaleDateString('en-IN') : '—';
+          const isApproved = sub.status === 'APPROVED';
+          const remarksText = sub.adminRemarks ? escapeQrHtml(sub.adminRemarks) : (sub.notes ? `Student Note: ${escapeQrHtml(sub.notes)}` : '—');
+          const reviewerText = sub.reviewedBy ? `By ${escapeQrHtml(sub.reviewedBy)}` : 'Awaiting Review';
+
+          return `
+            <tr>
+              <td style="vertical-align:middle;">
+                <div style="font-family:monospace; font-weight:700; color:var(--primary-deep); font-size:0.78rem;">${escapeQrHtml(sub.submissionNumber)}</div>
+                <div style="font-size:0.74rem; color:var(--text-muted);">${subDt}</div>
+              </td>
+              <td style="vertical-align:middle;">
+                <div style="font-weight:700; color:var(--dark-slate); font-size:0.84rem;">${escapeQrHtml(sub.studentName || 'Student')}</div>
+                <div style="font-size:0.74rem; color:var(--text-muted);">${escapeQrHtml(sub.studentCustomId || '')} ${sub.roomNumber ? '• Room ' + escapeQrHtml(sub.roomNumber) : ''}</div>
+              </td>
+              <td style="vertical-align:middle;">
+                <div style="font-weight:600; font-size:0.82rem;">${escapeQrHtml(sub.billingMonth || 'Hostel Fee')}</div>
+                <div style="font-size:0.72rem; color:var(--text-muted); font-family:monospace;">${escapeQrHtml(sub.invoiceNumber || 'Direct / Custom')}</div>
+              </td>
+              <td style="vertical-align:middle;">
+                <div style="font-weight:800; color:#059669; font-size:0.88rem;">₹${Number(sub.amount || 0).toLocaleString('en-IN')}</div>
+                <div style="font-size:0.74rem; color:var(--text-muted);">Paid: ${payDt}</div>
+                ${sub.referenceNumber ? `<div style="font-size:0.72rem; font-family:monospace; color:#334155;">Ref: ${escapeQrHtml(sub.referenceNumber)}</div>` : ''}
+              </td>
+              <td style="vertical-align:middle;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="openQrReviewModal(${sub.id})" style="padding:4px 10px; font-size:0.75rem; display:inline-flex; align-items:center; gap:5px;">
+                  <i data-lucide="eye" style="width:13px; height:13px;"></i> View Receipt
+                </button>
+              </td>
+              <td style="vertical-align:middle;">${getQrStatusBadgeHtml(sub.status, sub.statusLabel)}</td>
+              <td style="vertical-align:middle; max-width:210px;">
+                <div style="font-size:0.78rem; color:var(--dark-slate);">${remarksText}</div>
+                <div style="font-size:0.71rem; color:var(--text-muted); margin-top:2px;">${reviewerText}</div>
+              </td>
+              <td style="vertical-align:middle; text-align:center;">
+                <div style="display:flex; gap:5px; justify-content:center; flex-wrap:wrap;">
+                  ${!isApproved ? `
+                    <button type="button" class="btn btn-primary btn-sm" style="padding:4px 10px; font-size:0.74rem; background:#059669; border-color:#059669;" onclick="openQrReviewModal(${sub.id})">
+                      Verify / Review
+                    </button>
+                  ` : ''}
+                  ${isApproved && sub.officialReceiptNumber ? `
+                    <button type="button" class="btn btn-outline btn-sm" style="padding:4px 9px; font-size:0.74rem; color:#2563eb; border-color:#93c5fd;" onclick="downloadAdminReceiptPdf('${escapeQrHtml(sub.officialReceiptNumber)}')">
+                      <i data-lucide="file-text" style="width:13px; height:13px;"></i> ${escapeQrHtml(sub.officialReceiptNumber)}
+                    </button>
+                  ` : ''}
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:24px; color:#dc2626;">Error loading submitted payment receipts.</td></tr>';
+      }
+    }
+
+    function openQrReviewModal(id) {
+      const sub = cachedQrSubmissions.find(s => Number(s.id) === Number(id));
+      if (!sub) return;
+      activeReviewSubmissionId = sub.id;
+
+      document.getElementById('qrModalSubNo').innerText = sub.submissionNumber || '';
+      document.getElementById('qrModalStudent').innerText = `${sub.studentName || 'Student'} (${sub.studentCustomId || 'ID Pending'})`;
+      document.getElementById('qrModalInvoice').innerText = `${sub.billingMonth || 'Hostel Fee'} ${sub.invoiceNumber ? '(' + sub.invoiceNumber + ')' : ''}`;
+      document.getElementById('qrModalAmount').innerText = `₹${Number(sub.amount || 0).toLocaleString('en-IN')}`;
+      document.getElementById('qrModalPayDate').innerText = sub.paymentDate ? new Date(sub.paymentDate).toLocaleDateString('en-IN') : '—';
+      document.getElementById('qrModalRef').innerText = sub.referenceNumber || 'Not Provided';
+      document.getElementById('qrModalNotes').innerText = sub.notes || 'None';
+      document.getElementById('qrModalStatusWrap').innerHTML = getQrStatusBadgeHtml(sub.status, sub.statusLabel);
+
+      const remarksEl = document.getElementById('qrReviewRemarksInput');
+      if (remarksEl) remarksEl.value = sub.adminRemarks || '';
+
+      const previewContainer = document.getElementById('qrModalProofPreview');
+      const openLink = document.getElementById('qrModalOpenOriginalLink');
+      const proofUrl = sub.receiptUrl || '';
+      if (openLink) {
+        openLink.href = proofUrl;
+        openLink.style.display = proofUrl ? 'inline-flex' : 'none';
+      }
+      if (previewContainer) {
+        if (!proofUrl) {
+          previewContainer.innerHTML = '<div style="padding:24px; color:var(--text-muted);">No receipt file URL available.</div>';
+        } else if (/\.pdf(\?|$)/i.test(proofUrl)) {
+          previewContainer.innerHTML = `<iframe src="${escapeQrHtml(proofUrl)}" style="width:100%; height:320px; border:1px solid #cbd5e1; border-radius:8px; background:#fff;"></iframe>`;
+        } else {
+          previewContainer.innerHTML = `<img src="${escapeQrHtml(proofUrl)}" alt="Student Payment Receipt" style="max-width:100%; max-height:340px; object-fit:contain; border-radius:8px; border:1px solid #cbd5e1; background:#fff;">`;
+        }
+      }
+
+      const isApproved = sub.status === 'APPROVED';
+      const actionBar = document.getElementById('qrModalActionButtons');
+      const pdfBtn = document.getElementById('qrModalDownloadPdfBtn');
+      if (actionBar) actionBar.style.display = isApproved ? 'none' : 'flex';
+      if (pdfBtn) {
+        if (isApproved && sub.officialReceiptNumber) {
+          pdfBtn.style.display = 'inline-flex';
+          pdfBtn.onclick = () => downloadAdminReceiptPdf(sub.officialReceiptNumber);
+        } else {
+          pdfBtn.style.display = 'none';
+        }
+      }
+
+      openModal('qrReceiptReviewModal');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    async function submitQrReviewAction(action) {
+      if (!activeReviewSubmissionId) return;
+      const remarks = (document.getElementById('qrReviewRemarksInput')?.value || '').trim();
+      const confirmMessages = {
+        APPROVE: 'Approve this payment receipt? This will mark the payment as completed & reviewed, update the student ledger, and generate an official PDF receipt.',
+        REJECT: 'Reject this payment receipt? The student will be notified to upload a valid receipt.',
+        REQUEST_REUPLOAD: 'Request a new receipt from the student? The current submission will be flagged as Receipt Re-upload Required.'
+      };
+      if (!confirm(confirmMessages[action] || 'Proceed with verification action?')) return;
+
+      const token = localStorage.getItem('token');
+      const buttons = document.querySelectorAll('#qrModalActionButtons button');
+      buttons.forEach(b => { b.disabled = true; });
+
+      try {
+        const res = await fetch(`/api/payments/admin/qr-submissions/${activeReviewSubmissionId}/review`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ action, remarks })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showAdminToast(data.message || 'Verification status updated.', action === 'APPROVE' ? 'success' : 'info');
+          closeModal('qrReceiptReviewModal');
+          await fetchAdminQrSubmissions(true);
+          if (typeof fetchPaymentsLedger === 'function') fetchPaymentsLedger();
+          if (typeof fetchStatsAndRecent === 'function') fetchStatsAndRecent();
+        } else {
+          alert(data.message || 'Verification action failed.');
+        }
+      } catch (err) {
+        alert('Server error during payment verification: ' + err.message);
+      } finally {
+        buttons.forEach(b => { b.disabled = false; });
+      }
+    }
+
+    // Fetch pending QR verification badge count shortly after load
+    setTimeout(() => {
+      if (typeof fetchAdminQrSubmissionsBadge === 'function') fetchAdminQrSubmissionsBadge();
+    }, 800);
+
 </script>
 
   <!-- ==========================================
@@ -10953,6 +11551,65 @@
           <button type="submit" id="btnSubmitVisitor" class="btn btn-primary" style="padding:10px 18px; font-weight:700;">Issue Gate Pass & Log</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Modal: Review & Verify Student QR Payment Receipt -->
+  <div class="modal-overlay" id="qrReceiptReviewModal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.55); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+    <div class="modal-card glass-card" style="width:100%; max-width:680px; max-height:92vh; overflow-y:auto; background:white; border-radius:14px; padding:24px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid #e2e8f0; padding-bottom:10px;">
+        <div>
+          <h3 style="margin:0; font-size:1.15rem; font-weight:800; color:var(--primary-deep);">Review Payment Receipt <span id="qrModalSubNo" style="font-family:monospace; color:var(--primary-brand);"></span></h3>
+          <div id="qrModalStatusWrap" style="margin-top:6px;"></div>
+        </div>
+        <button onclick="closeModal('qrReceiptReviewModal')" class="modal-close-btn">&times;</button>
+      </div>
+
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:10px; background:#f8fafc; padding:12px 14px; border-radius:10px; border:1px solid #e2e8f0; margin-bottom:14px; font-size:0.83rem;">
+        <div><strong>Student:</strong><br><span id="qrModalStudent">—</span></div>
+        <div><strong>Fee / Month:</strong><br><span id="qrModalInvoice">—</span></div>
+        <div><strong>Amount Paid:</strong><br><span id="qrModalAmount" style="font-weight:800; color:#059669; font-size:0.95rem;">—</span></div>
+        <div><strong>Payment Date:</strong><br><span id="qrModalPayDate">—</span></div>
+        <div><strong>UTR / Reference:</strong><br><span id="qrModalRef" style="font-family:monospace;">—</span></div>
+        <div><strong>Student Notes:</strong><br><span id="qrModalNotes">—</span></div>
+      </div>
+
+      <div style="margin-bottom:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:0.86rem; color:var(--primary-deep);">Uploaded Payment Proof</strong>
+          <a id="qrModalOpenOriginalLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="padding:4px 10px; font-size:0.76rem; display:inline-flex; align-items:center; gap:4px; text-decoration:none;">
+            <i data-lucide="external-link" style="width:13px; height:13px;"></i> Open Full Size
+          </a>
+        </div>
+        <div id="qrModalProofPreview" style="text-align:center; background:#f1f5f9; border-radius:10px; padding:12px; border:1px solid #e2e8f0;">
+          Loading receipt...
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:16px;">
+        <label class="form-label" for="qrReviewRemarksInput">Admin Verification Remarks (Optional for approval; explains reason if rejected or re-upload requested)</label>
+        <textarea id="qrReviewRemarksInput" class="form-input" rows="2" placeholder="e.g. Verified against bank/UPI statement, or screenshot cropped/blurry — please re-upload with UTR visible."></textarea>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-top:1px solid #e2e8f0; padding-top:14px;">
+        <button type="button" class="btn btn-outline" onclick="closeModal('qrReceiptReviewModal')">Close</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button type="button" id="qrModalDownloadPdfBtn" class="btn btn-primary" style="display:none; background:#2563eb; border-color:#2563eb; gap:6px; align-items:center;">
+            <i data-lucide="file-text" style="width:15px; height:15px;"></i> Download Official PDF Receipt
+          </button>
+          <div id="qrModalActionButtons" style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline" style="color:#dc2626; border-color:#fca5a5; font-weight:700;" onclick="submitQrReviewAction('REJECT')">
+              Reject Payment
+            </button>
+            <button type="button" class="btn btn-outline" style="color:#c2410c; border-color:#fdba74; font-weight:700;" onclick="submitQrReviewAction('REQUEST_REUPLOAD')">
+              Request New Receipt
+            </button>
+            <button type="button" class="btn btn-primary" style="background:#059669; border-color:#059669; font-weight:700;" onclick="submitQrReviewAction('APPROVE')">
+              Approve Payment
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
