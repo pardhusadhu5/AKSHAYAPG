@@ -12,6 +12,18 @@ function getBedLetter(index) {
   return letter;
 }
 
+// Helper function to repair legacy/truncated bed labels (e.g., "101-" -> "101-A")
+function formatFullBedLabel(rawLabel, bedNumber, roomNumber) {
+  const lbl = rawLabel ? String(rawLabel).trim() : '';
+  const bNum = parseInt(bedNumber, 10);
+  const letter = !isNaN(bNum) && bNum > 0 ? getBedLetter(bNum) : '';
+  if (lbl && !lbl.endsWith('-')) return lbl;
+  if (lbl && lbl.endsWith('-') && letter) return `${lbl}${letter}`;
+  if (roomNumber && letter) return `${roomNumber}-${letter}`;
+  if (!isNaN(bNum) && bNum > 0) return `Bed ${bNum}`;
+  return lbl || null;
+}
+
 // Helper function to calculate room display status
 function calculateRoomStatus(room, occupiedCount) {
   if (room.status === 'maintenance' || room.status === 'inactive') return 'Maintenance';
@@ -233,7 +245,24 @@ async function getAllocationHistory(req, res) {
     params.push(parseInt(limit));
 
     const { rows: history } = await db.query(sql, params);
-    res.status(200).json({ success: true, history });
+    const normalizedHistory = history.map(h => {
+      const rNum = h.roomnumber || h.roomNumber;
+      const bNum = h.bednumber || h.bedNumber;
+      const bLabel = formatFullBedLabel(h.bedlabel || h.bedLabel, bNum, rNum);
+      const frNum = h.fromroomnumber || h.fromRoomNumber;
+      const fbNum = h.frombednumber || h.fromBedNumber;
+      const fbLabel = (h.frombedlabel || h.fromBedLabel || fbNum)
+        ? formatFullBedLabel(h.frombedlabel || h.fromBedLabel, fbNum, frNum)
+        : null;
+      return {
+        ...h,
+        bedLabel: bLabel,
+        bedlabel: bLabel,
+        fromBedLabel: fbLabel,
+        frombedlabel: fbLabel
+      };
+    });
+    res.status(200).json({ success: true, history: normalizedHistory });
   } catch (err) {
     console.error('Allocation History Error:', err);
     res.status(500).json({ success: false, message: `Failed to fetch allocation history: ${err.message}` });
@@ -308,7 +337,7 @@ async function getRoomDetails(req, res) {
 
     const normalizedBeds = beds.map(b => {
       const bNum = b.bednumber || b.bedNumber;
-      const bLabel = b.bedlabel || b.bedLabel || (bNum ? `Bed ${bNum}` : `Bed #${b.id}`);
+      const bLabel = formatFullBedLabel(b.bedlabel || b.bedLabel, bNum, room.roomNumber) || `Bed #${b.id}`;
       return {
         ...b,
         id: b.id,
@@ -329,7 +358,7 @@ async function getRoomDetails(req, res) {
 
     const normalizedStudents = students.map(s => {
       const bNum = s.bednumber || s.bedNumber;
-      const bLabel = s.bedlabel || s.bedLabel || (bNum ? `Bed ${bNum}` : null);
+      const bLabel = formatFullBedLabel(s.bedlabel || s.bedLabel, bNum, room.roomNumber);
       return {
         ...s,
         id: s.id,
@@ -341,9 +370,22 @@ async function getRoomDetails(req, res) {
         bedId: s.bedid || s.bedId,
         bedNumber: bNum,
         bedLabel: bLabel,
+        joinDate: s.joindate || s.joinDate || null,
+        paymentStatus: s.paymentstatus || s.paymentStatus || 'unpaid',
         monthlyRent: parseFloat(s.monthlyrent || s.monthlyRent || 0),
         status: s.status,
         applicationStatus: s.applicationstatus || s.applicationStatus
+      };
+    });
+
+    const normalizedHistory = history.map(h => {
+      const bNum = h.bednumber || h.bedNumber;
+      const bLabel = formatFullBedLabel(h.bedlabel || h.bedLabel, bNum, room.roomNumber);
+      return {
+        ...h,
+        bedNumber: bNum,
+        bedLabel: bLabel,
+        bedlabel: bLabel
       };
     });
 
@@ -352,7 +394,7 @@ async function getRoomDetails(req, res) {
       room,
       beds: normalizedBeds,
       students: normalizedStudents,
-      history
+      history: normalizedHistory
     });
   } catch (err) {
     console.error('Fetch Room Details Error:', err);
