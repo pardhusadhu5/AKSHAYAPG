@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="../style.css">
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   
   <!-- Client-Side Route Guard (Student verification) -->
   <script>
@@ -435,11 +436,32 @@
         <p id="panelSubtitle">Manage your admissions details and current room assignment.</p>
       </div>
       
-      <div class="user-profile-badge">
-        <img src="" alt="avatar" class="upb-avatar-img" id="headerAvatar">
-        <div class="upb-info">
-          <h4 id="profileName">Loading...</h4>
-          <span id="profileRole">Student</span>
+      <div style="display:flex; align-items:center; gap:16px;">
+        <!-- Student In-App Notification Center -->
+        <div style="position:relative;">
+          <button id="studentNotiBtn" style="background:none; border:none; color:var(--dark-slate); cursor:pointer; position:relative; padding:8px; display:flex; align-items:center; justify-content:center; border-radius:8px; transition:all 0.2s;" aria-label="Notifications">
+            <i data-lucide="bell" style="width:22px; height:22px;"></i>
+            <span id="studentNotiBadge" style="position:absolute; top:-2px; right:-2px; background:#ef4444; color:white; font-size:0.65rem; font-weight:700; width:18px; height:18px; border-radius:50%; display:none; align-items:center; justify-content:center; border:2px solid white;">0</span>
+          </button>
+          
+          <!-- Student Notification Dropdown -->
+          <div id="studentNotiDropdown" style="position:absolute; right:0; top:44px; width:340px; max-width:90vw; background:white; border-radius:12px; box-shadow:0 10px 25px rgba(0,0,0,0.15); border:1px solid #e2e8f0; padding:16px; display:none; flex-direction:column; gap:10px; z-index:1000;">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #f1f5f9; padding-bottom:8px;">
+              <h4 style="margin:0; font-weight:800; font-size:0.95rem; color:#0f172a;">Notifications</h4>
+              <button onclick="markAllStudentNotisRead()" style="background:none; border:none; color:#004D47; font-size:0.75rem; cursor:pointer; font-weight:700;">Mark all read</button>
+            </div>
+            <div id="studentNotiList" style="max-height:360px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;">
+              <div style="text-align:center; padding:16px; color:#64748B; font-size:0.85rem;">No new notifications</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="user-profile-badge">
+          <img src="" alt="avatar" class="upb-avatar-img" id="headerAvatar">
+          <div class="upb-info">
+            <h4 id="profileName">Loading...</h4>
+            <span id="profileRole">Student</span>
+          </div>
         </div>
       </div>
     </header>
@@ -572,6 +594,137 @@
       </div>
 
       <!-- Previous Outstanding Fees Card (If any) -->
+      <!-- Scan Hostel Payment QR & Upload Payment Receipt -->
+      <div class="card-container" id="studentQrPaymentSection" style="margin-bottom:28px; border-top:4px solid var(--primary-brand);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid #e2e8f0; padding-bottom:14px; margin-bottom:20px;">
+          <div>
+            <h3 style="margin:0; font-size:1.1rem; color:var(--primary-deep); display:flex; align-items:center; gap:8px;">
+              <i data-lucide="qr-code" style="width:20px; height:20px; color:var(--primary-brand);"></i> Pay via Hostel Payment QR &amp; Upload Receipt
+            </h3>
+            <p style="margin:4px 0 0 0; font-size:0.84rem; color:var(--text-muted);">Scan the official hostel QR code below, complete your payment, and upload the payment screenshot/PDF for admin verification.</p>
+          </div>
+          <span id="studentQrAvailabilityBadge" class="status-badge inactive">CHECKING QR...</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:24px; align-items:start;">
+          <!-- Active QR Display Box -->
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:18px; text-align:center;">
+            <div id="studentQrImageWrapper" style="min-height:210px; display:flex; align-items:center; justify-content:center; background:#fff; border:1px dashed #cbd5e1; border-radius:10px; padding:12px; margin-bottom:14px;">
+              <img id="studentQrCodeImg" src="" alt="Hostel Payment QR Code" style="display:none; max-width:210px; max-height:210px; object-fit:contain; border-radius:6px; cursor:pointer;" onclick="window.open(this.src, '_blank')" title="Click to enlarge QR code">
+              <div id="studentQrEmptyMsg" style="color:var(--text-muted); font-size:0.86rem; padding:16px;">
+                Official payment QR code has not been published by admin yet.
+              </div>
+            </div>
+            <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:12px; text-align:left; font-size:0.84rem;">
+              <div style="margin-bottom:6px;"><strong>Payee:</strong> <span id="studentQrMerchantName">Akshaya Deluxe Boys Hostel</span></div>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+                <div><strong>UPI ID:</strong> <span id="studentQrUpiId" style="font-family:monospace; color:var(--primary-deep);">—</span></div>
+                <button type="button" id="copyUpiIdBtn" class="btn btn-outline" style="padding:3px 9px; font-size:0.74rem; display:none;" onclick="copyStudentUpiId()">Copy UPI</button>
+              </div>
+              <div style="font-size:0.8rem; color:var(--text-muted); line-height:1.45;" id="studentQrInstructionsText">Scan with PhonePe, Google Pay, Paytm, or BHIM and upload your screenshot below.</div>
+            </div>
+          </div>
+
+          <!-- Upload Payment Screenshot / Receipt Form + Automatic OCR UTR Detection -->
+          <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:18px;">
+            <h4 style="margin:0 0 10px 0; color:var(--primary-deep); font-size:0.98rem;">Submit Payment Screenshot / Receipt</h4>
+
+            <!-- Student & Invoice Summary Context Strip (Module 2) -->
+            <div id="studentQrContextStrip" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:8px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; margin-bottom:14px; font-size:0.78rem;">
+              <div><span style="color:var(--text-muted);">Student:</span><br><strong id="qrCtxStudentName">—</strong></div>
+              <div><span style="color:var(--text-muted);">Student ID:</span><br><strong id="qrCtxStudentId" style="font-family:monospace;">—</strong></div>
+              <div><span style="color:var(--text-muted);">Invoice / Month:</span><br><strong id="qrCtxInvoiceMonth">—</strong></div>
+              <div><span style="color:var(--text-muted);">Outstanding &amp; Status:</span><br><strong id="qrCtxOutstanding" style="color:#059669;">₹0</strong> <span id="qrCtxStatusBadge" style="font-size:0.7rem;"></span></div>
+            </div>
+
+            <div id="studentQrSubmitFeedback" style="display:none; padding:12px 14px; border-radius:8px; margin-bottom:14px; font-size:0.84rem; font-weight:600;"></div>
+
+            <form id="studentQrSubmitForm" onsubmit="submitStudentQrReceipt(event)">
+              <div style="margin-bottom:12px;">
+                <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--dark-slate); margin-bottom:5px;" for="qrSubmitFeeSelect">Paying For Fee / Invoice *</label>
+                <select id="qrSubmitFeeSelect" onchange="handleQrFeeSelectChange()" style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
+                  <option value="">Current Month Fee</option>
+                </select>
+              </div>
+
+              <div style="margin-bottom:12px;">
+                <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--dark-slate); margin-bottom:5px;" for="qrSubmitFileInput">1. Select Payment Screenshot / Receipt (Auto-scans UTR) *</label>
+                <input type="file" id="qrSubmitFileInput" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" required onchange="handleQrReceiptFileSelected(this)" style="width:100%; padding:7px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.82rem;">
+                <div id="qrOcrProgressBox" style="display:none; margin-top:7px; padding:8px 10px; border-radius:6px; background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; font-size:0.78rem; font-weight:600;"></div>
+              </div>
+
+              <div style="margin-bottom:12px;">
+                <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--dark-slate); margin-bottom:5px;" for="qrSubmitRefInput">
+                  2. UPI Transaction ID / UTR * <span id="qrOcrDetectedBadge" style="display:none; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; font-size:0.7rem; padding:2px 7px; border-radius:999px; margin-left:6px; font-weight:700;">Automatically detected from screenshot</span>
+                </label>
+                <input type="text" id="qrSubmitRefInput" required placeholder="Auto-filled via OCR or enter Transaction ID / UTR manually" style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.88rem; font-family:monospace; font-weight:600;">
+                <div id="qrOcrCandidatesBox" style="display:none; margin-top:6px; font-size:0.76rem; color:var(--dark-slate);"></div>
+                <div id="qrOcrManualHint" style="font-size:0.74rem; color:var(--text-muted); margin-top:4px;">Always verify or edit the detected UTR before submitting. OCR assists entry and does not verify payment.</div>
+              </div>
+
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+                <div>
+                  <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--dark-slate); margin-bottom:5px;" for="qrSubmitAmountInput">Amount Paid (₹) *</label>
+                  <input type="number" id="qrSubmitAmountInput" min="1" step="0.01" required style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
+                </div>
+                <div>
+                  <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--dark-slate); margin-bottom:5px;" for="qrSubmitDateInput">Payment Date *</label>
+                  <input type="date" id="qrSubmitDateInput" required style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
+                </div>
+              </div>
+
+              <div style="margin-bottom:12px;">
+                <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--dark-slate); margin-bottom:5px;" for="qrSubmitNotesInput">Notes (Optional)</label>
+                <input type="text" id="qrSubmitNotesInput" placeholder="e.g. Paid via PhonePe / Google Pay for monthly rent" style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
+              </div>
+
+              <label style="display:flex; align-items:flex-start; gap:8px; background:#fefce8; border:1px solid #fde047; padding:9px 11px; border-radius:8px; margin-bottom:14px; font-size:0.8rem; color:#713f12; cursor:pointer;">
+                <input type="checkbox" id="qrConfirmUtrCheckbox" required style="margin-top:3px; width:15px; height:15px;">
+                <span>I confirm the <strong>UPI Transaction ID / UTR</strong> and <strong>Amount</strong> entered above accurately match my payment receipt.</span>
+              </label>
+
+              <button type="submit" id="qrSubmitBtn" class="btn btn-primary" style="width:100%; padding:11px; font-weight:700; display:flex; justify-content:center; align-items:center; gap:8px;">
+                <i data-lucide="upload-cloud" style="width:18px; height:18px;"></i> Submit Payment Receipt for Admin Verification
+              </button>
+              <div style="font-size:0.75rem; color:var(--text-muted); margin-top:8px;">Accepted formats: JPG, PNG, PDF (max 5MB). Payment is marked verified &amp; official PDF receipt is generated ONLY after admin verification.</div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- My QR Payment Submissions & Verification Status -->
+      <div class="card-container" id="studentQrSubmissionsCard" style="margin-bottom:28px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div>
+            <h3 style="margin:0; font-size:1.05rem;">My Submitted QR Receipts &amp; Verification Status</h3>
+            <p style="margin:2px 0 0 0; font-size:0.8rem; color:var(--text-muted);">Track admin review status and download your official verified PDF receipt once approved.</p>
+          </div>
+          <button type="button" class="btn btn-outline" onclick="fetchStudentFees()" style="padding:6px 12px; font-size:0.8rem; display:flex; align-items:center; gap:6px;">
+            <i data-lucide="refresh-cw" style="width:14px; height:14px;"></i> Refresh Status
+          </button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="data-table" id="studentQrSubmissionsTable">
+            <thead>
+              <tr>
+                <th>Submission #</th>
+                <th>Month / Invoice</th>
+                <th>Amount Paid</th>
+                <th>Payment &amp; Submit Date</th>
+                <th>Uploaded Proof</th>
+                <th>Verification Status</th>
+                <th>Admin Remarks</th>
+                <th style="text-align:center;">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td colspan="8" style="text-align:center; padding:18px; color:var(--text-muted);">Loading receipt submissions...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Unpaid / Overdue Invoices Banner Container -->
       <div class="card-container" id="previousDuesCard" style="display:none; margin-bottom: 28px; border-left: 5px solid #ef4444;">
         <h3 style="color:#ef4444;">⚠️ Previous Outstanding Dues</h3>
         <p style="margin-bottom:16px; font-size:0.9rem;">You have previous unpaid monthly fees. Please settle your overdue invoices.</p>
@@ -593,18 +746,67 @@
           <table class="data-table" id="paymentsHistoryTable">
             <thead>
               <tr>
+                <th>Invoice #</th>
                 <th>Billing Cycle</th>
-                <th>Amount</th>
+                <th>Due Date</th>
+                <th>Amount (Due/Late)</th>
+                <th>Paid / Balance</th>
                 <th>Status</th>
-                <th>Payment Method</th>
-                <th>Payment ID</th>
                 <th>Receipt #</th>
                 <th>Paid Date</th>
                 <th style="text-align:center;">Actions</th>
               </tr>
             </thead>
             <tbody>
-              <tr><td colspan="8" style="text-align:center;">Loading fee records...</td></tr>
+              <tr><td colspan="9" style="text-align:center;">Loading fee records...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Phase 4: Student Security Deposit Escrow Card -->
+      <div class="card-container" style="margin-top:28px; border-left: 5px solid #10b981;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:12px;">
+          <div>
+            <h3 style="margin:0; border:none; padding:0; font-size:1.1rem; color:var(--dark-slate);">🛡️ Security Deposit Escrow</h3>
+            <p style="margin:4px 0 0 0; font-size:0.8rem; color:var(--text-muted);">Your security deposit is held safely in escrow and is refundable upon room clearance during checkout.</p>
+          </div>
+          <div>
+            <span id="studentDepositStatusBadge" class="status-badge active" style="font-size:0.75rem;">HELD</span>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:16px; margin-bottom:18px;">
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px;">
+            <div style="font-size:0.75rem; color:var(--text-muted); text-transform:uppercase;">Deposit Held Balance</div>
+            <div style="font-size:1.35rem; font-weight:800; color:#10b981;" id="studentDepositHeldDisplay">₹0</div>
+          </div>
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px;">
+            <div style="font-size:0.75rem; color:var(--text-muted); text-transform:uppercase;">Approved Deductions</div>
+            <div style="font-size:1.35rem; font-weight:800; color:#ef4444;" id="studentDepositDeductionsDisplay">₹0</div>
+          </div>
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px;">
+            <div style="font-size:0.75rem; color:var(--text-muted); text-transform:uppercase;">Total Refunded</div>
+            <div style="font-size:1.35rem; font-weight:800; color:#2563eb;" id="studentDepositRefundedDisplay">₹0</div>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="data-table" id="studentDepositTable">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Deposit Ref #</th>
+                <th>Type</th>
+                <th>Category / Notes</th>
+                <th style="text-align:right;">Amount</th>
+                <th style="text-align:right;">Balance</th>
+                <th>Mode</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td colspan="8" style="text-align:center; padding:18px; color:var(--text-muted);">Loading deposit transactions...</td></tr>
             </tbody>
           </table>
         </div>
@@ -661,83 +863,162 @@
     <!-- 3. ANNOUNCEMENTS PANEL -->
     <div class="panel-view" id="announcementsPanel">
       <div class="card-container">
-        <h3>Hostel Board Announcements</h3>
-        
-        <div class="activity-list" style="margin-top:20px;">
-          <div class="activity-item">
-            <div class="act-dot maintenance" style="background:#ef4444;"></div>
-            <div class="act-info">
-              <p>🍳 Sunday Special Biryani Timing Updated</p>
-              <span style="display:block; margin: 4px 0; font-size:0.85rem; color:var(--dark-slate-light);">Sunday Chicken Biryani lunch will be served from 12:30 PM to 2:30 PM. Please arrive on time in the dining block.</span>
-              <span style="font-size:0.75rem; color:var(--text-muted);">Posted: 2 days ago</span>
-            </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+          <div>
+            <h3 style="margin:0;">Hostel Board Announcements</h3>
+            <p style="margin:4px 0 0 0; font-size:0.85rem; color:var(--text-muted);">Stay updated with meal alerts, notices, and utilities maintenance.</p>
           </div>
-          <div class="activity-item">
-            <div class="act-dot payment" style="background:#3b82f6;"></div>
-            <div class="act-info">
-              <p>💧 Water Supply Pipeline Repair</p>
-              <span style="display:block; margin: 4px 0; font-size:0.85rem; color:var(--dark-slate-light);">Maintenance checks for Block B water storage are scheduled tomorrow from 10:00 AM to 11:30 AM. Kindly plan water usage accordingly.</span>
-              <span style="font-size:0.75rem; color:var(--text-muted);">Posted: 5 days ago</span>
-            </div>
+          <!-- Filter tags -->
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="ann-filter-btn" onclick="filterAnnouncements('ALL', this)" style="padding:4px 12px; font-size:0.8rem; border-radius:20px; border:1px solid #004D47; background:#004D47; color:white; cursor:pointer; font-weight:600;">All</button>
+            <button class="ann-filter-btn" onclick="filterAnnouncements('DINING', this)" style="padding:4px 12px; font-size:0.8rem; border-radius:20px; border:1px solid #cbd5e1; background:white; color:#475569; cursor:pointer; font-weight:600;">🍳 Dining</button>
+            <button class="ann-filter-btn" onclick="filterAnnouncements('MAINTENANCE', this)" style="padding:4px 12px; font-size:0.8rem; border-radius:20px; border:1px solid #cbd5e1; background:white; color:#475569; cursor:pointer; font-weight:600;">💧 Maintenance</button>
+            <button class="ann-filter-btn" onclick="filterAnnouncements('HOSTEL', this)" style="padding:4px 12px; font-size:0.8rem; border-radius:20px; border:1px solid #cbd5e1; background:white; color:#475569; cursor:pointer; font-weight:600;">🏨 Hostel</button>
           </div>
-          <div class="activity-item">
-            <div class="act-dot admission" style="background:#10b981;"></div>
-            <div class="act-info">
-              <p>📶 High-speed WiFi Upgraded</p>
-              <span style="display:block; margin: 4px 0; font-size:0.85rem; color:var(--dark-slate-light);">The local hostel broadband connection has been upgraded to a 200Mbps fiber line. Connect using the credentials printed near Block C lobbies.</span>
-              <span style="font-size:0.75rem; color:var(--text-muted);">Posted: 1 week ago</span>
-            </div>
-          </div>
+        </div>
+
+        <div id="announcementsContainer" class="activity-list" style="margin-top:20px;">
+          <div style="text-align:center; padding:24px; color:#64748B;">Loading announcements...</div>
         </div>
       </div>
     </div>
 
     <!-- 4. COMPLAINTS TICKETING DESK PANEL -->
     <div class="panel-view" id="complaintsPanel">
-      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:24px; align-items:start;">
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:24px; align-items:start;">
         <!-- Raise Ticket Card -->
         <div class="card-container">
-          <h3>Raise Maintenance Ticket</h3>
-          <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:16px;">Submit repair requests for dining hall, electricity, plumbing, or internet problems.</p>
-          <form id="complaintForm">
-            <div class="form-group" style="margin-bottom:16px;">
-              <label class="form-label" for="complaintCategory">Issue Category</label>
-              <select id="complaintCategory" class="form-input" required>
-                <option value="Electricity">Electricity & Fan</option>
-                <option value="Plumbing">Water & Plumbing</option>
-                <option value="Internet">High-speed Internet/Wi-Fi</option>
-                <option value="Food">Mess & Food issues</option>
-                <option value="Others">Others</option>
-              </select>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h3 style="margin:0;">Raise Maintenance Ticket</h3>
+            <span style="font-size:0.75rem; background:#eff6ff; color:#2563eb; font-weight:700; padding:3px 8px; border-radius:4px; border:1px solid #bfdbfe;">Quick Support</span>
+          </div>
+          <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:16px;">Submit repair requests for electrical, plumbing, Wi-Fi, food, or furniture issues with photo attachments.</p>
+          <form id="complaintForm" enctype="multipart/form-data">
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom:14px;">
+              <div class="form-group">
+                <label class="form-label" for="complaintCategory">Issue Category *</label>
+                <select id="complaintCategory" class="form-input" required>
+                  <option value="" disabled selected>-- Select Category --</option>
+                  <option value="Electrical & Fans">⚡ Electrical & Fans</option>
+                  <option value="Water & Plumbing">🚰 Water & Plumbing</option>
+                  <option value="Cleaning & Housekeeping">🧹 Cleaning & Housekeeping</option>
+                  <option value="Carpentry & Furniture">🪑 Carpentry & Furniture</option>
+                  <option value="Internet & Wi-Fi">📶 Internet & Wi-Fi</option>
+                  <option value="Food & Dining">🍲 Food & Dining</option>
+                  <option value="Room & Appliances">🚪 Room & Appliances</option>
+                  <option value="Other">📝 Other Complaints</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="complaintPriority">Priority</label>
+                <select id="complaintPriority" class="form-input">
+                  <option value="Low">🟢 Low (Routine)</option>
+                  <option value="Medium" selected>🟡 Medium (Normal)</option>
+                  <option value="High">🟠 High (Urgent)</option>
+                  <option value="Emergency">🔴 Emergency (Immediate)</option>
+                </select>
+              </div>
             </div>
-            <div class="form-group" style="margin-bottom:20px;">
-              <label class="form-label" for="complaintDesc">Detailed Description</label>
-              <textarea id="complaintDesc" class="form-input" style="height:120px; resize:none;" placeholder="Describe the problem, specifying room details if needed..." required></textarea>
+
+            <div class="form-group" style="margin-bottom:14px;">
+              <label class="form-label" for="complaintTitle">Subject / Title</label>
+              <input type="text" id="complaintTitle" class="form-input" placeholder="e.g. Ceiling fan regulator not working / Tap leaking">
             </div>
-            <button type="submit" class="btn btn-primary" style="width:100%;">Submit Complaint</button>
+
+            <div class="form-group" style="margin-bottom:14px;">
+              <label class="form-label" for="complaintDesc">Detailed Description *</label>
+              <textarea id="complaintDesc" class="form-input" style="height:100px; resize:none;" placeholder="Describe the problem, location in room, and when it started..." required></textarea>
+            </div>
+
+            <div class="form-group" style="margin-bottom:18px;">
+              <label class="form-label" for="complaintImageInput">Attach Photo (Optional)</label>
+              <input type="file" id="complaintImageInput" class="form-input" accept="image/jpeg,image/png,image/jpg" style="padding:6px;">
+              <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">Upload JPG or PNG photo (Max 5MB). Stored safely via Cloudinary.</span>
+              <div id="complaintImagePreviewContainer" style="display:none; margin-top:8px; position:relative; width:max-content;">
+                <img id="complaintImagePreview" src="" alt="Photo preview" style="max-width:140px; max-height:100px; border-radius:6px; border:1px solid #e2e8f0; object-fit:cover;">
+                <button type="button" id="complaintRemoveImageBtn" style="position:absolute; top:-6px; right:-6px; background:#ef4444; color:white; border:none; border-radius:50%; width:20px; height:20px; font-size:12px; cursor:pointer; line-height:1;">&times;</button>
+              </div>
+            </div>
+
+            <button type="submit" id="complaintSubmitBtn" class="btn btn-primary" style="width:100%; padding:12px; font-weight:700; display:flex; justify-content:center; align-items:center; gap:8px;">
+              <i data-lucide="send" style="width:16px; height:16px;"></i> Submit Complaint
+            </button>
           </form>
         </div>
 
         <!-- Raised Tickets List Card -->
         <div class="card-container">
-          <h3>My Maintenance Tickets</h3>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h3 style="margin:0;">My Maintenance Tickets</h3>
+            <button class="btn btn-outline" onclick="fetchMyComplaints()" style="padding:4px 10px; font-size:0.8rem; display:flex; align-items:center; gap:4px;">
+              <i data-lucide="refresh-cw" style="width:14px; height:14px;"></i> Refresh
+            </button>
+          </div>
           <div class="table-responsive">
             <table class="data-table" id="studentComplaintsTable">
               <thead>
                 <tr>
+                  <th>Ticket #</th>
                   <th>Category</th>
                   <th>Description</th>
                   <th>Submitted</th>
                   <th>Status</th>
-                  <th>Admin Reply</th>
+                  <th>Resolution / Remarks</th>
+                  <th>Action</th>
                 </tr>
               </thead>
               <tbody>
-                <!-- Populated dynamically -->
-                <tr><td colspan="5" style="text-align:center;">No tickets raised yet.</td></tr>
+                <tr><td colspan="7" style="text-align:center;">Loading complaints...</td></tr>
               </tbody>
             </table>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STUDENT COMPLAINT DETAIL MODAL -->
+    <div class="modal-overlay" id="studentComplaintDetailModal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center;">
+      <div class="card-container" style="width:100%; max-width:540px; background:white; padding:28px; border-radius:16px; position:relative; box-shadow:var(--shadow-lg); max-height:90vh; overflow-y:auto;">
+        <button onclick="closeModal('studentComplaintDetailModal')" style="position:absolute; top:18px; right:18px; background:none; border:none; font-size:1.4rem; cursor:pointer; color:#94a3b8;">&times;</button>
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:16px; border-bottom:1px solid #e2e8f0; padding-bottom:12px;">
+          <h3 id="scModalTicketNumber" style="margin:0;">CMP-00000</h3>
+          <span id="scModalStatusBadge" class="status-badge active">Open</span>
+        </div>
+
+        <div class="info-list" style="margin-bottom:20px;">
+          <div class="info-item"><span class="info-label">Category:</span><span class="info-value" id="scModalCategory">--</span></div>
+          <div class="info-item"><span class="info-label">Priority:</span><span class="info-value" id="scModalPriority">--</span></div>
+          <div class="info-item"><span class="info-label">Room / Bed:</span><span class="info-value" id="scModalRoom">--</span></div>
+          <div class="info-item"><span class="info-label">Raised Date:</span><span class="info-value" id="scModalDate">--</span></div>
+          <div class="info-item"><span class="info-label">Subject:</span><span class="info-value" id="scModalTitle">--</span></div>
+        </div>
+
+        <div style="margin-bottom:18px;">
+          <label style="font-size:0.8rem; font-weight:700; color:var(--dark-slate); text-transform:uppercase; letter-spacing:0.5px; display:block; margin-bottom:6px;">Description</label>
+          <div id="scModalDescription" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px; font-size:0.88rem; color:#334155; line-height:1.5;">--</div>
+        </div>
+
+        <div id="scModalImageWrapper" style="display:none; margin-bottom:18px;">
+          <label style="font-size:0.8rem; font-weight:700; color:var(--dark-slate); text-transform:uppercase; letter-spacing:0.5px; display:block; margin-bottom:6px;">Attached Photo</label>
+          <a id="scModalImageLink" href="#" target="_blank" style="display:inline-block;">
+            <img id="scModalImage" src="" alt="Complaint image" style="max-width:100%; max-height:220px; border-radius:8px; border:1px solid #e2e8f0; object-fit:contain; background:#f1f5f9;">
+          </a>
+        </div>
+
+        <!-- Assigned Staff / Resolution Section -->
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:14px; margin-bottom:18px;">
+          <h4 style="margin:0 0 10px 0; font-size:0.9rem; font-weight:700; color:var(--primary-deep);">Resolution & Technician Update</h4>
+          <div class="info-list" style="margin-bottom:0;">
+            <div class="info-item"><span class="info-label">Assigned Technician:</span><span class="info-value" id="scModalAssigned">Not yet assigned</span></div>
+            <div class="info-item"><span class="info-label">Technician Phone:</span><span class="info-value" id="scModalPhone">--</span></div>
+            <div class="info-item"><span class="info-label">Admin Remarks:</span><span class="info-value" id="scModalAdminRemarks">None</span></div>
+            <div class="info-item"><span class="info-label">Resolution Notes:</span><span class="info-value" id="scModalResolutionNotes">Pending resolution</span></div>
+            <div class="info-item" id="scModalRepairCostRow" style="display:none;"><span class="info-label">Maintenance Cost:</span><span class="info-value" id="scModalRepairCost">₹0</span></div>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end;">
+          <button onclick="closeModal('studentComplaintDetailModal')" class="btn btn-secondary" style="padding:8px 18px;">Close</button>
         </div>
       </div>
     </div>
@@ -785,17 +1066,34 @@
       </div>
     </div>
 
-    <!-- 5. WEEKLY FOOD MENU PANEL -->
+    <!-- 5. WEEKLY FOOD MENU & MESS MANAGEMENT PANEL (PHASE 9) -->
     <div class="panel-view" id="foodMenuPanel">
-      <div class="card-container">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
+      <div class="card-container" style="margin-bottom:24px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:12px;">
           <div>
-            <h3 style="margin:0; border:none; padding:0; font-size:1.3rem; color:var(--primary-deep);">Weekly Food Menu</h3>
-            <p style="margin:4px 0 0 0; font-size:0.85rem; color:var(--text-muted);">Freshly prepared 3-course South Indian meals served daily.</p>
+            <h3 style="margin:0; border:none; padding:0; font-size:1.3rem; color:var(--primary-deep);">Weekly Food Menu & Mess Schedule</h3>
+            <p style="margin:4px 0 0 0; font-size:0.85rem; color:var(--text-muted);">Freshly prepared, balanced 3-course South Indian meals served daily in the dining hall.</p>
           </div>
-          <span id="currentDayBadge" style="background:var(--primary-brand); color:white; font-size:0.8rem; font-weight:700; padding:6px 14px; border-radius:20px;">
-            Today: Monday
-          </span>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span id="currentDayBadge" style="background:var(--primary-brand); color:white; font-size:0.8rem; font-weight:700; padding:6px 14px; border-radius:20px;">
+              Today: Loading...
+            </span>
+            <button class="btn btn-outline btn-sm" onclick="fetchLiveFoodMenu()" style="padding:6px 10px; font-size:0.8rem; display:flex; align-items:center; gap:4px;">
+              <i data-lucide="refresh-cw" style="width:13px; height:13px;"></i> Refresh
+            </button>
+          </div>
+        </div>
+
+        <!-- Today's Live Meal Banner -->
+        <div id="todayLiveMealBanner" style="background:#eff6ff; border:1px solid #bfdbfe; border-left:5px solid #2563eb; border-radius:10px; padding:16px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+          <div>
+            <div style="font-size:0.75rem; font-weight:800; color:#1e40af; text-transform:uppercase; letter-spacing:0.5px;">Currently Serving / Up Next</div>
+            <h4 id="todayLiveMealTitle" style="margin:4px 0 2px 0; font-size:1.15rem; color:#1e3a8a; font-weight:800;">Lunch</h4>
+            <div id="todayLiveMealItems" style="font-size:0.9rem; color:#334155;">Steamed Rice, Dal, Curry, Curd</div>
+          </div>
+          <div style="text-align:right;">
+            <span id="todayLiveMealTimings" style="font-size:0.8rem; background:white; color:#1e40af; border:1px solid #93c5fd; padding:4px 10px; border-radius:6px; font-weight:700;">12:30 PM - 2:30 PM</span>
+          </div>
         </div>
 
         <!-- Days Selector Tabs -->
@@ -810,8 +1108,81 @@
         </div>
 
         <!-- Meals Display Grid -->
-        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:20px;" id="foodMenuContent">
-          <!-- Populated dynamically based on selected day -->
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:20px;" id="foodMenuContent">
+          <!-- Populated dynamically from PostgreSQL database -->
+          <div style="grid-column: 1/-1; text-align:center; padding:30px; color:var(--text-muted);">Loading live food menu...</div>
+        </div>
+      </div>
+
+      <!-- Food Preferences & Mess Options Grid -->
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:24px; align-items:start;">
+        <!-- Dietary Preferences Card -->
+        <div class="card-container">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h3 style="margin:0;">Dietary Preferences & Mess Opt-In</h3>
+            <span style="font-size:0.75rem; background:#ecfdf5; color:#047857; font-weight:700; padding:3px 8px; border-radius:4px; border:1px solid #a7f3d0;">Preferences</span>
+          </div>
+          <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:18px;">Customize your dietary preference and report allergies so the kitchen staff can cater to your needs.</p>
+          
+          <form id="studentDietaryPrefForm" onsubmit="event.preventDefault(); saveStudentDietaryPreferences();">
+            <div class="form-group" style="margin-bottom:16px;">
+              <label class="form-label" for="dietaryTypeSelect">Dietary Type *</label>
+              <select id="dietaryTypeSelect" class="form-input" required>
+                <option value="NON_VEG">🍗 Non-Vegetarian (Vegetarian + Chicken / Egg meals)</option>
+                <option value="VEG">🥗 Pure Vegetarian (Exclusively vegetarian dishes & Paneer)</option>
+                <option value="EGGITARIAN">🥚 Eggetarian (Vegetarian + Egg dishes)</option>
+              </select>
+            </div>
+
+            <div class="form-group" style="margin-bottom:16px;">
+              <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-size:0.9rem; font-weight:600; color:var(--dark-slate);">
+                <input type="checkbox" id="messOptedCheckbox" checked style="width:18px; height:18px; accent-color:var(--primary-brand);">
+                <span>Enrolled in Hostel Mess Service</span>
+              </label>
+              <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px; margin-left:28px;" id="messFeeNoticeText">
+                Hostel meal service covers 3 daily meals.
+              </span>
+            </div>
+
+            <div class="form-group" style="margin-bottom:16px;">
+              <label class="form-label" for="allergiesInput">Allergies / Dietary Restrictions (Optional)</label>
+              <input type="text" id="allergiesInput" class="form-input" placeholder="e.g. Peanut allergy, Lactose intolerant, Low spice">
+            </div>
+
+            <div class="form-group" style="margin-bottom:18px;">
+              <label class="form-label" for="specialInstructionsInput">Kitchen Special Instructions</label>
+              <textarea id="specialInstructionsInput" class="form-input" rows="2" placeholder="e.g. Please avoid oily curries if possible..."></textarea>
+            </div>
+
+            <button type="submit" id="saveDietaryPrefBtn" class="btn btn-primary" style="width:100%; padding:10px; font-weight:700;">
+              Save Dietary Preferences
+            </button>
+          </form>
+        </div>
+
+        <!-- Food-Related Complaints & Mess Feedback Card -->
+        <div class="card-container">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h3 style="margin:0;">Mess Feedback & Food Complaints</h3>
+            <span style="font-size:0.75rem; background:#fff7ed; color:#c2410c; font-weight:700; padding:3px 8px; border-radius:4px; border:1px solid #fed7aa;">Kitchen Desk</span>
+          </div>
+          <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:18px;">Have feedback on food taste, dining hall hygiene, or meal timings? Report directly to the hostel management.</p>
+          
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px; margin-bottom:16px;">
+            <div style="font-size:0.85rem; font-weight:700; color:var(--primary-deep); margin-bottom:4px;">🍲 Quality & Hygiene Standards</div>
+            <p style="font-size:0.8rem; color:#64748b; line-height:1.5; margin:0;">
+              Our hostel kitchen is inspected regularly. If you ever experience food quality issues, temperature concerns, or missing items, raise an immediate ticket below.
+            </p>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <button class="btn btn-secondary" onclick="quickFoodComplaint()" style="background:#ea580c; border-color:#ea580c; color:white; padding:12px; font-weight:700; display:flex; justify-content:center; align-items:center; gap:8px;">
+              <i data-lucide="message-square-warning" style="width:16px; height:16px;"></i> Raise Food / Mess Complaint
+            </button>
+            <button class="btn btn-outline" onclick="switchPanel('complaintsPanel')" style="padding:10px; font-weight:600; display:flex; justify-content:center; align-items:center; gap:6px;">
+              <i data-lucide="clipboard-list" style="width:15px; height:15px;"></i> View My Complaints & Tickets
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -1207,43 +1578,10 @@
       }
     }
 
-    const foodSchedule = {
-      Monday: {
-        breakfast: 'Idli & Vada with Sambhar & Coconut Chutney',
-        lunch: 'Steamed Rice, Tomato Dal, Potato Fry, Curd & Papad',
-        dinner: 'Rice, Sambhar, Mixed Veg Curry, Curd & Pickle'
-      },
-      Tuesday: {
-        breakfast: 'Puri & Potato Bhaji with Chutney',
-        lunch: 'Steamed Rice, Sambhar, Bhendi Fry, Curd & Pickle',
-        dinner: 'Hot Chapatis, Special Chicken Curry / Paneer Curry, Steamed Rice, Curd'
-      },
-      Wednesday: {
-        breakfast: 'Crispy Dosa with Allam Chutney & Sambhar',
-        lunch: 'Steamed Rice, Leafy Veg Pappu, Brinjal Curry, Curd',
-        dinner: 'Steamed Rice, Egg Curry / Veg Curry, Pepper Rasam, Curd'
-      },
-      Thursday: {
-        breakfast: 'Mysore Bonda with Ginger Chutney',
-        lunch: 'Steamed Rice, Tomato Pappu, Beerakaya Fry, Curd',
-        dinner: 'Steamed Rice, Sambhar, Potato Kurma, Curd & Papad'
-      },
-      Friday: {
-        breakfast: 'Uggani / Upma with Chutney',
-        lunch: 'Steamed Rice, Pappu Charu, Aratikaya Fry, Curd',
-        dinner: 'Chapatis, Egg Masala / Veg Kurma, Steamed Rice, Curd'
-      },
-      Saturday: {
-        breakfast: 'Hot Poha / Chapatis with Curry',
-        lunch: 'Steamed Rice, Mudda Pappu, Avakaya Mango Pickle, Ghee & Curd',
-        dinner: 'Steamed Rice, Sambhar, Meal Maker Curry, Curd'
-      },
-      Sunday: {
-        breakfast: 'Onion Dosa with Sambhar & Chutney',
-        lunch: 'Special Chicken Biryani / Veg Paneer Biryani, Raitha & Salan',
-        dinner: 'Steamed Rice, Pepper Rasam, Aloo Fry, Curd'
-      }
-    };
+    // Live Weekly Food Menu & Mess Management (Phase 9)
+    let liveWeeklyMenuData = {};
+    let liveMessConfig = {};
+    let currentSelectedDay = 'Monday';
 
     function getCurrentISTDay() {
       try {
@@ -1254,14 +1592,87 @@
       }
     }
 
-    function initFoodMenu() {
+    async function initFoodMenu() {
       const istDay = getCurrentISTDay();
       const badge = document.getElementById('currentDayBadge');
       if (badge) badge.innerText = `Today: ${istDay}`;
-      selectFoodMenuDay(istDay);
+      currentSelectedDay = istDay;
+
+      await fetchLiveFoodMenu();
+      await fetchStudentDietaryPreferences();
+    }
+
+    function escapeStudentFoodHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    async function fetchLiveFoodMenu(silent = false) {
+      const container = document.getElementById('foodMenuContent');
+      if (container && !silent) {
+        container.innerHTML = '<div style="grid-column: 1/-1; text-align:center; padding:30px; color:var(--text-muted);">Loading live food menu...</div>';
+      }
+      try {
+        const res = await fetch('/api/food/weekly');
+        const data = await res.json();
+
+        if (data.success) {
+          liveWeeklyMenuData = data.weeklySchedule || {};
+          liveMessConfig = data.config || {};
+
+          // Update notice if mess is included or separate
+          const feeNotice = document.getElementById('messFeeNoticeText');
+          if (feeNotice) {
+            if (liveMessConfig.messIncludedInRent) {
+              feeNotice.innerText = 'Mess meals are included in your standard monthly hostel rent.';
+            } else {
+              feeNotice.innerText = `Separate mess fee: ₹${Number(liveMessConfig.messMonthlyFee || 2500).toLocaleString('en-IN')}/month.`;
+            }
+          }
+
+          // Update active meal highlight banner
+          updateTodayLiveMealBanner(data.today, data.activeMeal);
+
+          // Render selected day's meals
+          selectFoodMenuDay(currentSelectedDay || data.today || 'Monday');
+        } else if (!silent) {
+          if (container) container.innerHTML = '<div style="grid-column: 1/-1; color:#ef4444; padding:20px; text-align:center;">Failed to load live menu: ' + escapeStudentFoodHtml(data.message || 'Server error') + '</div>';
+        }
+      } catch (err) {
+        console.error('Fetch food menu error:', err);
+        if (container && !silent) {
+          container.innerHTML = '<div style="grid-column: 1/-1; color:#ef4444; padding:20px; text-align:center;">Error connecting to food menu server.</div>';
+        }
+      }
+    }
+
+    function updateTodayLiveMealBanner(todayDay, activeMealInfo) {
+      const titleEl = document.getElementById('todayLiveMealTitle');
+      const itemsEl = document.getElementById('todayLiveMealItems');
+      const timingsEl = document.getElementById('todayLiveMealTimings');
+      if (!titleEl || !itemsEl || !timingsEl) return;
+
+      const activeMeal = activeMealInfo ? activeMealInfo.current : 'Lunch';
+      titleEl.innerText = `${todayDay} • ${activeMeal}`;
+
+      const todaySchedule = liveWeeklyMenuData[todayDay];
+      if (todaySchedule && todaySchedule[activeMeal]) {
+        const m = todaySchedule[activeMeal];
+        itemsEl.innerText = m.items + (m.specialitem ? ` (Special: ${m.specialitem})` : '');
+        timingsEl.innerText = m.timings || 'Standard Meal Hours';
+      } else {
+        itemsEl.innerText = 'Menu not published yet for this meal.';
+        timingsEl.innerText = 'Standard Meal Hours';
+      }
     }
 
     function selectFoodMenuDay(dayName) {
+      currentSelectedDay = dayName;
+
       document.querySelectorAll('.day-tab-btn').forEach(btn => {
         btn.style.background = 'white';
         btn.style.color = 'var(--primary-brand)';
@@ -1274,29 +1685,163 @@
         activeTab.style.color = 'white';
       }
 
-      const menu = foodSchedule[dayName] || foodSchedule['Monday'];
+      const dayMeals = liveWeeklyMenuData[dayName] || {};
       const container = document.getElementById('foodMenuContent');
-      if (container) {
-        container.innerHTML = `
-          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
-            <div style="font-size:0.75rem; font-weight:700; color:var(--primary-brand); text-transform:uppercase; margin-bottom:8px;">Breakfast (7:30 AM - 9:30 AM)</div>
-            <h4 style="margin:0 0 8px 0; font-size:1.1rem; color:var(--dark-slate); font-weight:800;">${menu.breakfast}</h4>
-            <p style="margin:0; font-size:0.8rem; color:var(--text-muted);">Freshly prepared hot breakfast served with tea & coffee.</p>
-          </div>
+      if (!container) return;
 
-          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
-            <div style="font-size:0.75rem; font-weight:700; color:var(--primary-brand); text-transform:uppercase; margin-bottom:8px;">Lunch (12:30 PM - 2:30 PM)</div>
-            <h4 style="margin:0 0 8px 0; font-size:1.1rem; color:var(--dark-slate); font-weight:800;">${menu.lunch}</h4>
-            <p style="margin:0; font-size:0.8rem; color:var(--text-muted);">Unlimited steamed rice, dal fry, curry & fresh curd.</p>
-          </div>
+      const breakfast = dayMeals['Breakfast'];
+      const lunch = dayMeals['Lunch'];
+      const dinner = dayMeals['Dinner'];
 
-          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
-            <div style="font-size:0.75rem; font-weight:700; color:var(--primary-brand); text-transform:uppercase; margin-bottom:8px;">Dinner (7:30 PM - 9:30 PM)</div>
-            <h4 style="margin:0 0 8px 0; font-size:1.1rem; color:var(--dark-slate); font-weight:800;">${menu.dinner}</h4>
-            <p style="margin:0; font-size:0.8rem; color:var(--text-muted);">Delicious dinner served hot with curd & rasam.</p>
+      function renderMealCard(type, mealData, defaultTimings, defaultNote) {
+        const timings = (mealData && mealData.timings) ? mealData.timings : defaultTimings;
+        const special = (mealData && mealData.specialitem) ? mealData.specialitem : null;
+        const isVeg = mealData ? mealData.isvegetarian : true;
+        const foodItems = (mealData && Array.isArray(mealData.foodItems)) ? mealData.foodItems : [];
+        const isDateOverride = !!(mealData && mealData.isDateOverride && mealData.applicabledate);
+
+        const vegBadge = isVeg 
+          ? '<span style="font-size:0.7rem; font-weight:700; color:#059669; background:#ecfdf5; border:1px solid #a7f3d0; padding:2px 6px; border-radius:4px;">🟢 Vegetarian</span>'
+          : '<span style="font-size:0.7rem; font-weight:700; color:#dc2626; background:#fef2f2; border:1px solid #fecaca; padding:2px 6px; border-radius:4px;">🔴 Non-Veg Included</span>';
+
+        const overrideBadge = isDateOverride
+          ? `<div style="margin-bottom:8px;"><span style="font-size:0.7rem; font-weight:700; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; padding:2px 8px; border-radius:10px;">📅 Special Menu for ${escapeStudentFoodHtml(mealData.applicabledate)}</span></div>`
+          : '';
+
+        let bodyHtml = '';
+        if (foodItems.length > 0) {
+          bodyHtml = `<ul style="list-style:none; padding:0; margin:0 0 8px 0; display:flex; flex-direction:column; gap:8px;">` +
+            foodItems.map(it => {
+              const name = escapeStudentFoodHtml(it.itemName || it.itemname || '');
+              const desc = escapeStudentFoodHtml(it.description || '');
+              const imgUrl = it.imageUrl || it.imageurl;
+              return `
+                <li style="display:flex; gap:8px; align-items:flex-start;">
+                  ${imgUrl ? `<img src="${escapeStudentFoodHtml(imgUrl)}" alt="${name}" style="width:36px; height:36px; border-radius:6px; object-fit:cover; border:1px solid #e2e8f0; flex-shrink:0;">` : ''}
+                  <div>
+                    <div style="font-size:0.94rem; color:var(--dark-slate); font-weight:700; line-height:1.3;">
+                      ${it.isVegetarian === false ? '🔴' : '🟢'} ${name}
+                      ${it.isSpecial ? '<span style="font-size:0.68rem; background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; padding:1px 5px; border-radius:4px; margin-left:4px;">Special</span>' : ''}
+                    </div>
+                    ${desc ? `<div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">${desc}</div>` : ''}
+                  </div>
+                </li>
+              `;
+            }).join('') +
+          `</ul>`;
+        } else if (mealData && mealData.items) {
+          bodyHtml = `<h4 style="margin:0 0 8px 0; font-size:1.1rem; color:var(--dark-slate); font-weight:800; line-height:1.4;">${escapeStudentFoodHtml(mealData.items)}</h4>`;
+        } else {
+          bodyHtml = `<div style="font-size:0.88rem; color:var(--text-muted); padding:8px 0;">Menu has not been published yet for this meal.</div>`;
+        }
+
+        const specialBadge = special 
+          ? `<div style="margin-top:8px; background:#fff7ed; border:1px solid #fed7aa; padding:6px 10px; border-radius:6px; font-size:0.8rem; color:#9a3412; font-weight:700;">✨ Special: ${escapeStudentFoodHtml(special)}</div>`
+          : '';
+
+        return `
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:20px; display:flex; flex-direction:column; justify-content:space-between;">
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <span style="font-size:0.75rem; font-weight:800; color:var(--primary-brand); text-transform:uppercase; letter-spacing:0.5px;">${type}</span>
+                ${vegBadge}
+              </div>
+              ${overrideBadge}
+              ${bodyHtml}
+              ${specialBadge}
+            </div>
+            <div style="margin-top:16px; border-top:1px dashed #cbd5e1; padding-top:10px; display:flex; justify-content:space-between; align-items:center; font-size:0.75rem; color:var(--text-muted);">
+              <span>⏰ ${escapeStudentFoodHtml(timings)}</span>
+              <span style="color:#64748b;">${defaultNote}</span>
+            </div>
           </div>
         `;
       }
+
+      container.innerHTML = `
+        ${renderMealCard('Breakfast', breakfast, liveMessConfig.breakfastTimings || '7:30 AM - 9:30 AM', 'Served with hot tea & coffee')}
+        ${renderMealCard('Lunch', lunch, liveMessConfig.lunchTimings || '12:30 PM - 2:30 PM', 'Unlimited rice, dal & fresh curd')}
+        ${renderMealCard('Dinner', dinner, liveMessConfig.dinnerTimings || '7:30 PM - 9:30 PM', 'Served hot with rasam & pickle')}
+      `;
+
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    async function fetchStudentDietaryPreferences() {
+      const token = localStorage.getItem('token');
+      try {
+        const res = await fetch('/api/food/preferences', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        if (data.success && data.preference) {
+          const p = data.preference;
+          const dietSelect = document.getElementById('dietaryTypeSelect');
+          const messOpt = document.getElementById('messOptedCheckbox');
+          const allergies = document.getElementById('allergiesInput');
+          const instructions = document.getElementById('specialInstructionsInput');
+
+          if (dietSelect) dietSelect.value = p.dietarytype || p.dietaryType || 'NON_VEG';
+          if (messOpt) messOpt.checked = (p.ismessopted !== false && p.isMessOpted !== false);
+          if (allergies) allergies.value = p.allergies || '';
+          if (instructions) instructions.value = p.specialinstructions || p.specialInstructions || '';
+        }
+      } catch (err) {
+        console.warn('Dietary preferences fetch error:', err.message);
+      }
+    }
+
+    async function saveStudentDietaryPreferences() {
+      const token = localStorage.getItem('token');
+      const submitBtn = document.getElementById('saveDietaryPrefBtn');
+      const dietaryType = document.getElementById('dietaryTypeSelect').value;
+      const isMessOpted = document.getElementById('messOptedCheckbox').checked;
+      const allergies = document.getElementById('allergiesInput').value.trim();
+      const specialInstructions = document.getElementById('specialInstructionsInput').value.trim();
+
+      try {
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.innerText = 'Saving...'; }
+
+        const res = await fetch('/api/food/preferences', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            dietaryType,
+            isMessOpted,
+            allergies,
+            specialInstructions
+          })
+        });
+
+        const data = await res.json();
+        if (data.success) {
+          alert('Dietary preferences and mess settings saved successfully!');
+        } else {
+          alert('Failed to save preferences: ' + (data.message || 'Server error'));
+        }
+      } catch (err) {
+        alert('Error connecting to server.');
+      } finally {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = 'Save Dietary Preferences'; }
+      }
+    }
+
+    function quickFoodComplaint() {
+      switchPanel('complaintsPanel');
+      setTimeout(() => {
+        const catSelect = document.getElementById('complaintCategory');
+        if (catSelect) catSelect.value = 'Food & Dining';
+        const titleInput = document.getElementById('complaintTitle');
+        if (titleInput) titleInput.value = 'Mess / Food Quality Concern';
+        const descInput = document.getElementById('complaintDesc');
+        if (descInput) {
+          descInput.placeholder = 'Please specify the meal (Breakfast/Lunch/Dinner), date, and your concern regarding taste, hygiene, or quantity...';
+          descInput.focus();
+        }
+      }, 150);
     }
 
     // Settings Profile Photo upload
@@ -1480,73 +2025,255 @@ Thank you for staying with us!
       }
     }
 
-    // Complaints ticket functions
-    async function fetchMyComplaints() {
+    // Complaints & Maintenance ticketing functions (Phase 6)
+    let myComplaintsCache = [];
+
+    // Image preview handler
+    const complaintImageInput = document.getElementById('complaintImageInput');
+    const complaintImagePreviewContainer = document.getElementById('complaintImagePreviewContainer');
+    const complaintImagePreview = document.getElementById('complaintImagePreview');
+    const complaintRemoveImageBtn = document.getElementById('complaintRemoveImageBtn');
+
+    if (complaintImageInput) {
+      complaintImageInput.addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+          if (file.size > 5 * 1024 * 1024) {
+            alert('File exceeds 5MB limit. Please choose a smaller image.');
+            complaintImageInput.value = '';
+            complaintImagePreviewContainer.style.display = 'none';
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = function(evt) {
+            complaintImagePreview.src = evt.target.result;
+            complaintImagePreviewContainer.style.display = 'block';
+          };
+          reader.readAsDataURL(file);
+        } else {
+          complaintImagePreviewContainer.style.display = 'none';
+        }
+      });
+    }
+
+    if (complaintRemoveImageBtn) {
+      complaintRemoveImageBtn.addEventListener('click', function() {
+        if (complaintImageInput) complaintImageInput.value = '';
+        if (complaintImagePreviewContainer) complaintImagePreviewContainer.style.display = 'none';
+      });
+    }
+
+    async function fetchMyComplaints(silent = false) {
       const token = localStorage.getItem('token');
       const tableBody = document.querySelector('#studentComplaintsTable tbody');
       if (!tableBody) return;
-      tableBody.innerHTML = '<tr><td colspan="5" style="text-align:center;">Loading complaints...</td></tr>';
+      if (!silent) {
+        tableBody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:18px;">Loading complaints...</td></tr>';
+      }
       
       try {
-        const res = await fetch('/api/notifications/complaints/my', {
+        const res = await fetch('/api/complaints/my', {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         const data = await res.json();
         
         if (data.success) {
+          myComplaintsCache = data.complaints || [];
           tableBody.innerHTML = '';
-          if (data.complaints.length === 0) {
-            tableBody.innerHTML = '<tr><td colspan="5" style="text-align:center;">No tickets raised yet.</td></tr>';
+          if (myComplaintsCache.length === 0) {
+            tableBody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px; color:var(--text-muted);">No maintenance tickets raised yet.</td></tr>';
             return;
           }
           
-          data.complaints.forEach(c => {
-            const isResolved = c.status === 'resolved';
-            const statusBadge = `<span class="status-badge ${isResolved ? 'active' : 'inactive'}">${c.status}</span>`;
-            
+          myComplaintsCache.forEach(c => {
+            const statusLower = (c.status || 'open').toLowerCase();
+            let statusBadge = '<span class="status-badge inactive" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a;">Open</span>';
+            if (statusLower === 'assigned') {
+              statusBadge = '<span class="status-badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;">Assigned</span>';
+            } else if (statusLower === 'in progress' || statusLower === 'in_progress') {
+              statusBadge = '<span class="status-badge" style="background:#f5f3ff; color:#6d28d9; border:1px solid #ddd6fe;">In Progress</span>';
+            } else if (statusLower === 'resolved') {
+              statusBadge = '<span class="status-badge active" style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;">Resolved</span>';
+            } else if (statusLower === 'rejected') {
+              statusBadge = '<span class="status-badge" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca;">Rejected</span>';
+            }
+
+            const priorityBadge = c.priority === 'Emergency' 
+              ? '<span style="color:#ef4444; font-weight:700;">🔴 Emergency</span>'
+              : c.priority === 'High' 
+              ? '<span style="color:#f97316; font-weight:700;">🟠 High</span>'
+              : c.priority === 'Low'
+              ? '<span style="color:#10b981; font-weight:600;">🟢 Low</span>'
+              : '<span style="color:#f59e0b; font-weight:600;">🟡 Medium</span>';
+
+            const imgUrl = c.imageurl || c.imageUrl;
+            const photoThumbnail = imgUrl 
+              ? `<div style="margin-top:4px;"><a href="${imgUrl}" target="_blank" style="font-size:0.75rem; color:#2563eb; text-decoration:none; display:inline-flex; align-items:center; gap:4px;"><i data-lucide="image" style="width:12px; height:12px;"></i> View Photo</a></div>` 
+              : '';
+
+            const rawDate = c.createdat || c.createdAt;
+            const dateStr = rawDate ? new Date(rawDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '--';
+
+            const resNotes = c.resolutionnotes || c.resolutionNotes;
+            const admRemarks = c.adminremarks || c.adminRemarks;
+            const assTo = c.assignedto || c.assignedTo;
+            const remarkSnippet = resNotes || admRemarks || (assTo ? `Assigned: ${assTo}` : '<span style="color:var(--text-muted);">Awaiting response</span>');
+
             const row = document.createElement('tr');
             row.innerHTML = `
-              <td><strong>${c.category}</strong></td>
-              <td>${c.description}</td>
-              <td>${c.createdAt.split(' ')[0]}</td>
+              <td><strong>${c.complaintnumber || c.complaintNumber || 'CMP-' + c.id}</strong></td>
+              <td>
+                <div style="font-weight:700; color:var(--dark-slate);">${c.category}</div>
+                <div style="font-size:0.75rem; margin-top:2px;">${priorityBadge}</div>
+              </td>
+              <td>
+                <div style="font-weight:600; font-size:0.85rem; color:var(--primary-deep);">${c.title || c.category}</div>
+                <div style="font-size:0.8rem; color:#475569; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${c.description}</div>
+                ${photoThumbnail}
+              </td>
+              <td style="font-size:0.85rem;">${dateStr}</td>
               <td>${statusBadge}</td>
-              <td>${c.adminRemarks || '<span style="color:var(--text-muted);">Awaiting response</span>'}</td>
+              <td style="font-size:0.82rem; max-width:200px;">${remarkSnippet}</td>
+              <td>
+                <button class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem;" onclick="viewStudentComplaintDetails(${c.id})">Details</button>
+              </td>
             `;
             tableBody.appendChild(row);
           });
+          if (window.lucide) window.lucide.createIcons();
+        } else if (!silent) {
+          tableBody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px; color:#ef4444;">${data.message || 'Unable to load complaints.'}</td></tr>`;
         }
       } catch (err) {
         console.error('Fetch complaints error:', err);
+        if (!silent) {
+          tableBody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px; color:#ef4444;">Failed to load complaints from server.</td></tr>';
+        }
       }
+    }
+
+    function viewStudentComplaintDetails(id) {
+      const c = myComplaintsCache.find(x => x.id === id);
+      if (!c) return;
+
+      document.getElementById('scModalTicketNumber').innerText = c.complaintnumber || ('CMP-' + c.id);
+      
+      const badge = document.getElementById('scModalStatusBadge');
+      badge.innerText = c.status;
+      const statusLower = (c.status || '').toLowerCase();
+      if (statusLower === 'resolved') {
+        badge.className = 'status-badge active';
+        badge.style.cssText = 'background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;';
+      } else if (statusLower === 'rejected') {
+        badge.className = 'status-badge';
+        badge.style.cssText = 'background:#fef2f2; color:#b91c1c; border:1px solid #fecaca;';
+      } else if (statusLower === 'in progress' || statusLower === 'in_progress') {
+        badge.className = 'status-badge';
+        badge.style.cssText = 'background:#f5f3ff; color:#6d28d9; border:1px solid #ddd6fe;';
+      } else if (statusLower === 'assigned') {
+        badge.className = 'status-badge';
+        badge.style.cssText = 'background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;';
+      } else {
+        badge.className = 'status-badge inactive';
+        badge.style.cssText = 'background:#fef3c7; color:#b45309; border:1px solid #fde68a;';
+      }
+
+      document.getElementById('scModalCategory').innerText = c.category;
+      document.getElementById('scModalPriority').innerText = c.priority || 'Medium';
+      
+      const roomStr = c.roomnumber ? `Room ${c.roomnumber}${c.bedlabel ? ' (' + c.bedlabel + ')' : ''}` : 'Not assigned';
+      document.getElementById('scModalRoom').innerText = roomStr;
+      
+      const dateStr = c.createdat ? new Date(c.createdat).toLocaleString('en-IN') : '--';
+      document.getElementById('scModalDate').innerText = dateStr;
+      document.getElementById('scModalTitle').innerText = c.title || c.category;
+      document.getElementById('scModalDescription').innerText = c.description;
+
+      const imgWrapper = document.getElementById('scModalImageWrapper');
+      if (c.imageurl) {
+        document.getElementById('scModalImage').src = c.imageurl;
+        document.getElementById('scModalImageLink').href = c.imageurl;
+        imgWrapper.style.display = 'block';
+      } else {
+        imgWrapper.style.display = 'none';
+      }
+
+      document.getElementById('scModalAssigned').innerText = c.assignedto || 'Not yet assigned';
+      document.getElementById('scModalPhone').innerText = c.assignedphone || 'None provided';
+      document.getElementById('scModalAdminRemarks').innerText = c.adminremarks || 'None';
+      document.getElementById('scModalResolutionNotes').innerText = c.resolutionnotes || (statusLower === 'resolved' ? 'Issue resolved' : 'Pending resolution');
+
+      const repairCost = parseFloat(c.repaircost || 0);
+      const repairCostRow = document.getElementById('scModalRepairCostRow');
+      if (repairCost > 0) {
+        document.getElementById('scModalRepairCost').innerText = `₹${repairCost.toLocaleString('en-IN')} (Paid by: ${c.costpaidby || 'Hostel'})`;
+        repairCostRow.style.display = 'flex';
+      } else {
+        repairCostRow.style.display = 'none';
+      }
+
+      openModal('studentComplaintDetailModal');
     }
 
     const complaintForm = document.getElementById('complaintForm');
     if (complaintForm) {
       complaintForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const submitBtn = document.getElementById('complaintSubmitBtn');
         const category = document.getElementById('complaintCategory').value;
+        const priority = document.getElementById('complaintPriority').value;
+        const title = document.getElementById('complaintTitle').value;
         const description = document.getElementById('complaintDesc').value;
+        const imageFile = complaintImageInput ? complaintImageInput.files[0] : null;
         const token = localStorage.getItem('token');
         
+        if (!category) {
+          alert('Please select an issue category.');
+          return;
+        }
+        if (!description.trim()) {
+          alert('Please describe the problem.');
+          return;
+        }
+
         try {
-          const res = await fetch('/api/notifications/complaints', {
+          submitBtn.disabled = true;
+          submitBtn.innerHTML = '<i data-lucide="loader" style="width:16px; height:16px; animation:spin 1s linear infinite;"></i> Submitting...';
+          if (window.lucide) window.lucide.createIcons();
+
+          const formData = new FormData();
+          formData.append('category', category);
+          formData.append('priority', priority);
+          formData.append('title', title);
+          formData.append('description', description);
+          if (imageFile) {
+            formData.append('image', imageFile);
+          }
+
+          const res = await fetch('/api/complaints', {
             method: 'POST',
             headers: {
-              'Content-Type': 'application/json',
               'Authorization': `Bearer ${token}`
             },
-            body: JSON.stringify({ category, description })
+            body: formData
           });
+
           const data = await res.json();
           if (data.success) {
-            alert('Complaint raised successfully!');
+            alert('Maintenance ticket raised successfully! Ticket #: ' + (data.complaint ? data.complaint.complaintnumber : 'Created'));
             complaintForm.reset();
+            if (complaintImagePreviewContainer) complaintImagePreviewContainer.style.display = 'none';
             fetchMyComplaints();
           } else {
-            alert('Failed: ' + data.message);
+            alert('Failed: ' + (data.message || 'Error occurred'));
           }
         } catch (err) {
-          alert('Server connection error.');
+          console.error('Complaint submit error:', err);
+          alert('Server connection error. Please try again.');
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = '<i data-lucide="send" style="width:16px; height:16px;"></i> Submit Complaint';
+          if (window.lucide) window.lucide.createIcons();
         }
       });
     }
@@ -1643,7 +2370,7 @@ Thank you for staying with us!
       const token = localStorage.getItem('token');
       const tableBody = document.querySelector('#paymentsHistoryTable tbody');
       if (tableBody) {
-        tableBody.innerHTML = '<tr><td colspan="8" style="text-align:center;">Fetching live fee ledger...</td></tr>';
+        tableBody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:20px;">Fetching live fee ledger...</td></tr>';
       }
 
       try {
@@ -1654,7 +2381,10 @@ Thank you for staying with us!
 
         if (data.success) {
           currentStudentProfile = data.studentInfo;
-          const { currentFee, previousDues, history } = data;
+          const { currentFee, previousDues, history, activeQr, qrSubmissions } = data;
+          renderStudentActiveQr(activeQr);
+          populateQrFeeOptions(currentFee, previousDues);
+          renderStudentQrSubmissions(qrSubmissions || []);
 
           // 1. Render Current Month Card
           const currentMonthBadge = document.getElementById('currentMonthBadge');
@@ -1662,27 +2392,77 @@ Thank you for staying with us!
           const currentFeeAmount = document.getElementById('currentFeeAmount');
           const payNowBtn = document.getElementById('payNowBtn');
 
-          if (currentFeeMonthLabel) currentFeeMonthLabel.innerText = currentFee.billingMonth || 'Current Month';
-          if (currentFeeAmount) currentFeeAmount.innerText = `₹${Number(currentFee.amountDue || 8500).toLocaleString('en-IN')}`;
+          const dueAmt = parseFloat(currentFee.amountDue || 8500);
+          const lateAmt = parseFloat(currentFee.lateFee || 0);
+          const paidAmt = parseFloat(currentFee.amountPaid || 0);
+          const pendingAmt = parseFloat(currentFee.pendingBalance ?? Math.max(0, (dueAmt + lateAmt) - paidAmt));
 
-          const isPaid = currentFee.status === 'paid';
+          if (currentFeeMonthLabel) {
+            const cycleText = currentFee.billingMonth || 'Current Month';
+            const invText = currentFee.invoiceNumber ? ` (${currentFee.invoiceNumber})` : '';
+            currentFeeMonthLabel.innerText = `${cycleText}${invText}`;
+          }
+
+          if (currentFeeAmount) {
+            currentFeeAmount.innerText = `₹${pendingAmt.toLocaleString('en-IN')}`;
+            const dueLabelSpan = currentFeeAmount.nextElementSibling;
+            if (dueLabelSpan) {
+              const dueStr = currentFee.dueDate ? new Date(currentFee.dueDate).toLocaleDateString('en-IN') : '05th';
+              dueLabelSpan.innerText = `Due: ${dueStr}${lateAmt > 0 ? ` (+₹${lateAmt} Late Fee)` : ''}`;
+            }
+          }
+
+          const curStatus = (currentFee.status || 'unpaid').toLowerCase();
+          const isPaid = curStatus === 'paid';
+          const isOverdue = curStatus === 'overdue';
+          const isPartial = curStatus === 'partial';
+
           if (currentMonthBadge) {
-            currentMonthBadge.innerText = isPaid ? 'PAID' : 'UNPAID';
-            currentMonthBadge.className = `status-badge ${isPaid ? 'active' : 'inactive'}`;
+            if (isPaid) {
+              currentMonthBadge.innerText = 'PAID';
+              currentMonthBadge.className = 'status-badge active';
+              currentMonthBadge.style.cssText = '';
+            } else if (isOverdue) {
+              currentMonthBadge.innerText = 'OVERDUE';
+              currentMonthBadge.className = 'status-badge inactive';
+              currentMonthBadge.style.cssText = 'background:#fee2e2; color:#b91c1c; border-color:#fca5a5;';
+            } else if (isPartial) {
+              currentMonthBadge.innerText = 'PARTIALLY PAID';
+              currentMonthBadge.className = 'status-badge partially';
+              currentMonthBadge.style.cssText = '';
+            } else {
+              currentMonthBadge.innerText = 'UNPAID';
+              currentMonthBadge.className = 'status-badge inactive';
+              currentMonthBadge.style.cssText = '';
+            }
           }
 
           if (payNowBtn) {
+            const curQr = currentFee.latestQrSubmission;
             if (isPaid) {
               payNowBtn.disabled = true;
               payNowBtn.style.opacity = '0.6';
               payNowBtn.style.cursor = 'not-allowed';
               payNowBtn.innerHTML = '<i data-lucide="check-circle" style="width:18px; height:18px;"></i> Paid for Current Month';
+            } else if (curQr && curQr.status === 'UNDER_REVIEW') {
+              payNowBtn.disabled = true;
+              payNowBtn.style.opacity = '0.85';
+              payNowBtn.style.cursor = 'not-allowed';
+              payNowBtn.innerHTML = '<i data-lucide="clock" style="width:18px; height:18px;"></i> Receipt Submitted – Under Admin Review';
             } else {
               payNowBtn.disabled = false;
               payNowBtn.style.opacity = '1';
               payNowBtn.style.cursor = 'pointer';
-              payNowBtn.innerHTML = '<i data-lucide="shield-check" style="width:18px; height:18px;"></i> Pay Now (Razorpay UPI / Cards)';
-              payNowBtn.onclick = () => openPaymentConfirmModal(currentFee);
+              payNowBtn.innerHTML = activeQr && activeQr.hasQr
+                ? '<i data-lucide="qr-code" style="width:18px; height:18px;"></i> Pay via Hostel QR &amp; Upload Receipt'
+                : '<i data-lucide="shield-check" style="width:18px; height:18px;"></i> Pay Now (Razorpay UPI / Cards)';
+              payNowBtn.onclick = () => {
+                if (activeQr && activeQr.hasQr) {
+                  scrollToQrUploadForFee(currentFee);
+                } else {
+                  openPaymentConfirmModal(currentFee);
+                }
+              };
             }
           }
 
@@ -1691,7 +2471,7 @@ Thank you for staying with us!
           const duesBadge2 = document.getElementById('duesBadge2');
           [duesBadge, duesBadge2].forEach(badge => {
             if (badge) {
-              badge.innerText = isPaid ? 'Paid' : 'Unpaid';
+              badge.innerText = isPaid ? 'Paid' : (isOverdue ? 'Overdue' : 'Unpaid');
               badge.className = `status-badge ${isPaid ? 'active' : 'inactive'}`;
             }
           });
@@ -1707,12 +2487,20 @@ Thank you for staying with us!
               previousDues.forEach(due => {
                 const item = document.createElement('div');
                 item.style.cssText = 'display:flex; justify-content:space-between; align-items:center; background:#fef2f2; padding:12px 16px; border-radius:8px; border:1px solid #fecaca;';
+                const bal = due.pendingBalance || due.amountDue;
+                const dStr = due.dueDate ? new Date(due.dueDate).toLocaleDateString('en-IN') : 'N/A';
                 item.innerHTML = `
                   <div>
-                    <h4 style="margin:0; font-size:0.95rem; color:#991b1b;">${due.billingMonth} Fee</h4>
-                    <span style="font-size:0.8rem; color:#b91c1c; font-weight:700;">₹${Number(due.amountDue).toLocaleString('en-IN')} • OVERDUE</span>
+                    <h4 style="margin:0; font-size:0.95rem; color:#991b1b;">${due.billingMonth} Fee ${due.invoiceNumber ? `(${due.invoiceNumber})` : ''}</h4>
+                    <span style="font-size:0.8rem; color:#b91c1c; font-weight:700;">₹${Number(bal).toLocaleString('en-IN')} &bull; ${due.status.toUpperCase()} &bull; Due: ${dStr}</span>
                   </div>
-                  <button class="btn btn-primary" style="background:#ef4444; border-color:#ef4444; padding:6px 14px; font-size:0.85rem;" onclick='openPaymentConfirmModal(${JSON.stringify(due)})'>Pay Due</button>
+                  <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                    ${due.latestQrSubmission && (due.latestQrSubmission.status === 'UNDER_REVIEW' || due.latestQrSubmission.status === 'VERIFICATION_REQUIRED')
+                      ? `<span class="status-badge partially" style="background:#fef3c7; color:#92400e; border-color:#fcd34d;">${escapeStudentQrHtml(due.latestQrSubmission.statusLabel || 'Receipt Submitted – Under Admin Review')}</span>`
+                      : `<button type="button" class="btn btn-primary" style="background:#004D47; border-color:#004D47; padding:6px 12px; font-size:0.8rem;" onclick='scrollToQrUploadForFee(${JSON.stringify(due)})'>Upload QR Receipt</button>
+                         <button type="button" class="btn btn-outline" style="color:#ef4444; border-color:#fecaca; padding:6px 12px; font-size:0.8rem;" onclick='openPaymentConfirmModal(${JSON.stringify(due)})'>Pay Online</button>`
+                    }
+                  </div>
                 `;
                 previousDuesContainer.appendChild(item);
               });
@@ -1725,32 +2513,108 @@ Thank you for staying with us!
           if (tableBody) {
             tableBody.innerHTML = '';
             if (history.length === 0) {
-              tableBody.innerHTML = '<tr><td colspan="8" style="text-align:center;">No payment records found.</td></tr>';
+              tableBody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:20px;">No payment records found.</td></tr>';
             } else {
               history.forEach(h => {
                 const isPaidStatus = h.status === 'paid';
+                const isOverdueStatus = h.status === 'overdue';
+                const isPartialStatus = h.status === 'partial';
+
+                const dueVal = parseFloat(h.amountDue || 0);
+                const lateVal = parseFloat(h.lateFee || 0);
+                const paidVal = parseFloat(h.amountPaid || 0);
+                const balVal = parseFloat(h.pendingBalance ?? Math.max(0, (dueVal + lateVal) - paidVal));
+                const dStr = h.dueDate ? new Date(h.dueDate).toLocaleDateString('en-IN') : '—';
+                const pDateStr = h.paidAt ? new Date(h.paidAt).toLocaleDateString('en-IN') : '—';
+                const invNo = h.invoiceNumber || `INV-${h.id}`;
+
                 const row = document.createElement('tr');
                 row.innerHTML = `
+                  <td style="font-family:monospace; font-weight:700; color:var(--primary-deep);">${invNo}</td>
                   <td><strong>${h.billingMonth}</strong></td>
-                  <td>₹${Number(h.amountPaid || h.amountDue).toLocaleString('en-IN')}</td>
-                  <td><span class="status-badge ${isPaidStatus ? 'active' : 'inactive'}">${h.status.toUpperCase()}</span></td>
-                  <td>${h.paymentMethod || 'Online Gateway'}</td>
-                  <td><code style="font-size:0.8rem; background:#f1f5f9; padding:2px 6px; border-radius:4px;">${h.gatewayPaymentId || 'N/A'}</code></td>
-                  <td>${h.receiptNumber ? `<strong style="color:var(--primary-brand);">${h.receiptNumber}</strong>` : '--'}</td>
-                  <td>${h.paidAt ? h.paidAt.split(' ')[0] : '--'}</td>
+                  <td style="font-size:0.8rem; color:${isOverdueStatus ? '#dc2626' : 'inherit'}; font-weight:${isOverdueStatus ? '700' : 'normal'};">${dStr}</td>
+                  <td>₹${dueVal.toLocaleString('en-IN')}${lateVal > 0 ? ` <span style="color:#ef4444; font-size:0.75rem;">(+₹${lateVal})</span>` : ''}</td>
+                  <td>
+                    <span style="color:#10b981; font-weight:700;">₹${paidVal.toLocaleString('en-IN')}</span>
+                    ${balVal > 0 ? `<div style="font-size:0.75rem; color:#ef4444;">Due: ₹${balVal.toLocaleString('en-IN')}</div>` : ''}
+                  </td>
+                  <td>
+                    <span class="status-badge ${isPaidStatus ? 'active' : (isPartialStatus ? 'partially' : 'inactive')}" style="${isOverdueStatus ? 'background:#fee2e2; color:#b91c1c; border-color:#fca5a5;' : ''}">
+                      ${h.status.toUpperCase()}
+                    </span>
+                  </td>
+                  <td>${h.receiptNumber ? `<strong style="color:var(--primary-brand); font-size:0.8rem;">${h.receiptNumber}</strong>` : '--'}</td>
+                  <td style="font-size:0.8rem;">${pDateStr}</td>
                   <td style="text-align:center;">
-                    ${isPaidStatus ? `
-                      <button class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem;" onclick="downloadReceiptPdf('${h.receiptNumber || h.id}')">
-                        <i data-lucide="download" style="width:12px; height:12px; display:inline-block; vertical-align:middle; margin-right:2px;"></i> Receipt PDF
-                      </button>
-                    ` : `
-                      <button class="btn btn-primary" style="padding:4px 8px; font-size:0.75rem;" onclick='openPaymentConfirmModal(${JSON.stringify(h)})'>
-                        Pay Now
-                      </button>
-                    `}
+                    <div style="display:flex; gap:6px; justify-content:center;">
+                      ${h.receiptNumber ? `
+                        <button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem; color:#2563eb; border-color:#93c5fd;" onclick="downloadReceiptPdf('${h.receiptNumber}')" title="Download Official Receipt PDF">
+                          <i data-lucide="download" style="width:13px; height:13px; margin-right:3px;"></i> Receipt PDF
+                        </button>
+                      ` : ''}
+                      ${!isPaidStatus && h.latestQrSubmission && h.latestQrSubmission.status === 'UNDER_REVIEW' ? `
+                        <span class="status-badge partially" style="background:#fef3c7; color:#92400e; border-color:#fcd34d; font-size:0.7rem;">Under Review</span>
+                      ` : ''}
+                      ${!isPaidStatus && (!h.latestQrSubmission || h.latestQrSubmission.status !== 'UNDER_REVIEW') ? `
+                        <button type="button" class="btn btn-primary" style="padding:4px 8px; font-size:0.75rem; background:#004D47; border-color:#004D47;" onclick='scrollToQrUploadForFee(${JSON.stringify(h)})'>
+                          QR Pay
+                        </button>
+                        <button type="button" class="btn btn-primary" style="padding:4px 8px; font-size:0.75rem; background:#16a34a; border-color:#16a34a;" onclick='openPaymentConfirmModal(${JSON.stringify(h)})'>
+                          Pay
+                        </button>
+                      ` : ''}
+                    </div>
                   </td>
                 `;
                 tableBody.appendChild(row);
+              });
+            }
+          }
+
+          // Render Phase 4 Security Deposit Escrow & Table
+          const info = data.studentInfo || {};
+          const depHeld = parseFloat(info.depositAmount || 0);
+          const depDed = parseFloat(info.depositDeductionsAmount || 0);
+          const depRef = parseFloat(info.depositRefundedAmount || 0);
+          const depStatus = info.depositStatus || 'HELD';
+
+          const depHeldEl = document.getElementById('studentDepositHeldDisplay');
+          const depDedEl = document.getElementById('studentDepositDeductionsDisplay');
+          const depRefEl = document.getElementById('studentDepositRefundedDisplay');
+          const depBadgeEl = document.getElementById('studentDepositStatusBadge');
+
+          if (depHeldEl) depHeldEl.innerText = `₹${depHeld.toLocaleString('en-IN')}`;
+          if (depDedEl) depDedEl.innerText = `₹${depDed.toLocaleString('en-IN')}`;
+          if (depRefEl) depRefEl.innerText = `₹${depRef.toLocaleString('en-IN')}`;
+          if (depBadgeEl) {
+            depBadgeEl.innerText = depStatus;
+            depBadgeEl.className = `status-badge ${depStatus === 'HELD' ? 'active' : (depStatus === 'REFUNDED' ? 'active' : 'partially')}`;
+          }
+
+          const depTableBody = document.querySelector('#studentDepositTable tbody');
+          if (depTableBody) {
+            depTableBody.innerHTML = '';
+            const depList = data.securityDeposits || [];
+            if (depList.length === 0) {
+              depTableBody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:18px; color:var(--text-muted);">No security deposit transactions on record.</td></tr>';
+            } else {
+              depList.forEach(d => {
+                const row = document.createElement('tr');
+                const dtStr = d.transactionDate || d.transactiondate || d.createdAt ? new Date(d.transactionDate || d.transactiondate || d.createdAt).toLocaleDateString('en-IN') : '—';
+                const typeColor = d.transactionType === 'COLLECTION' ? '#059669' : (d.transactionType === 'REFUND' ? '#2563eb' : '#dc2626');
+                const prefix = d.transactionType === 'COLLECTION' ? '+' : '-';
+
+                row.innerHTML = `
+                  <td style="font-size:0.8rem; white-space:nowrap;">${dtStr}</td>
+                  <td style="font-family:monospace; font-weight:700; color:var(--primary-deep); font-size:0.8rem;">${d.depositNumber || d.depositnumber}</td>
+                  <td><span style="font-weight:700; font-size:0.7rem; color:${typeColor};">${d.transactionType || d.transactiontype}</span></td>
+                  <td>${(d.category || '').replace(/_/g, ' ')}${d.reason ? ' • ' + d.reason : ''}</td>
+                  <td style="text-align:right; font-weight:700; color:${typeColor};">${prefix}₹${Number(d.amount).toLocaleString('en-IN')}</td>
+                  <td style="text-align:right; font-weight:600;">₹${Number(d.balanceAfter || d.balanceafter || 0).toLocaleString('en-IN')}</td>
+                  <td style="font-size:0.8rem;">${d.paymentMode || d.paymentmode || '—'}</td>
+                  <td><span class="status-badge ${d.status === 'COMPLETED' ? 'active' : 'partially'}" style="font-size:0.65rem;">${d.status}</span></td>
+                `;
+                depTableBody.appendChild(row);
               });
             }
           }
@@ -1762,7 +2626,7 @@ Thank you for staying with us!
       }
     }
 
-    // Open Payment Confirmation Modal
+        // Open Payment Confirmation Modal
     function openPaymentConfirmModal(feeObj) {
       if (!feeObj || !feeObj.id) {
         alert('Fee invoice record not found. Generating invoice...');
@@ -1900,8 +2764,480 @@ Thank you for staying with us!
 
     // Download PDF Receipt Helper
     function downloadReceiptPdf(receiptNo) {
+      const token = localStorage.getItem('token') || '';
+      window.open(`/api/payments/receipt/${encodeURIComponent(receiptNo)}/pdf?token=${encodeURIComponent(token)}`, '_blank');
+    }
+
+    let studentQrFeeOptionsMap = {};
+    let currentActiveQrData = null;
+    let lastOcrExtractedUtr = null;
+    let lastOcrCandidates = [];
+
+    function parseUtrFromOcrText(rawText) {
+      if (!rawText || typeof rawText !== 'string') return { primary: null, candidates: [], hasAmbiguity: false };
+      const text = rawText.replace(/\r/g, '');
+      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+      const candidatesMap = new Map();
+
+      const addCandidate = (value, score, source) => {
+        const clean = String(value || '').trim().replace(/[^A-Za-z0-9]/g, '');
+        if (clean.length < 8 || clean.length > 35) return;
+        if (!/\d/.test(clean)) return;
+        if (/^(19|20)\d{6}$/.test(clean) || /^\d{2}(0[1-9]|1[0-2])(19|20)\d{2}$/.test(clean)) return;
+        if (/^[6-9]\d{9}$/.test(clean) || /^91[6-9]\d{9}$/.test(clean)) return;
+        const key = clean.toUpperCase();
+        const existing = candidatesMap.get(key);
+        if (!existing || score > existing.score) {
+          candidatesMap.set(key, { value: key, score, source });
+        }
+      };
+
+      const labelPattern = /(?:UPI\s*(?:Transaction|Txn)\s*ID|UPI\s*Ref(?:erence)?\s*(?:No|Number|ID)?|Transaction\s*(?:ID|Reference)|Txn\s*(?:ID|Ref)|Reference\s*(?:No|Number|ID)|UTR\s*(?:No|Number)?)\s*[:\-#=]?\s*([A-Za-z0-9][A-Za-z0-9\-]{6,34})/gi;
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        labelPattern.lastIndex = 0;
+        let m;
+        while ((m = labelPattern.exec(line)) !== null) {
+          const tok = (m[1] || '').trim();
+          const fixedOi = tok.replace(/[Oo]/g, '0').replace(/[Il]/g, '1');
+          if (fixedOi !== tok && /^\d{12}$/.test(fixedOi)) {
+            addCandidate(tok, 85, 'label_raw');
+            addCandidate(fixedOi, 95, 'label_ocr_fix');
+          } else {
+            addCandidate(tok, 100, 'label_match');
+          }
+        }
+        if (/(?:upi\s*transaction\s*id|upi\s*ref|utr|transaction\s*id|reference\s*number)/i.test(line) && i + 1 < lines.length) {
+          const nextTok = lines[i + 1].trim();
+          if (/^[A-Za-z0-9\-]{8,35}$/.test(nextTok) && !/account|a\/c|mobile|phone|rs|inr/i.test(nextTok)) {
+            const fixedOi = nextTok.replace(/[Oo]/g, '0').replace(/[Il]/g, '1');
+            if (fixedOi !== nextTok && /^\d{12}$/.test(fixedOi)) {
+              addCandidate(nextTok, 80, 'next_raw');
+              addCandidate(fixedOi, 90, 'next_fix');
+            } else {
+              addCandidate(nextTok, 92, 'next_label');
+            }
+          }
+        }
+      }
+
+      for (const line of lines) {
+        const isPhoneOrAcctLine = /(?:mobile|phone|call|\+91|a\/c|account\s*no|ifsc|₹|rs\.?|inr\s*\d)/i.test(line);
+        const cleanedLine = line.replace(/(?:₹|rs\.?|inr)\s*[\d,]+(?:\.\d{1,2})?/gi, ' ');
+        const twelveMatches = cleanedLine.match(/\b\d{12}\b/g) || [];
+        for (const num of twelveMatches) {
+          if (isPhoneOrAcctLine && /^91[6-9]\d{9}$/.test(num)) continue;
+          addCandidate(num, isPhoneOrAcctLine ? 55 : 75, 'regex_12');
+        }
+      }
+
+      const candidates = Array.from(candidatesMap.values()).sort((a, b) => b.score - a.score).map(c => c.value);
+      return { primary: candidates[0] || null, candidates, hasAmbiguity: candidates.length > 1 };
+    }
+
+    function applyOcrCandidate(utrValue) {
+      const refInput = document.getElementById('qrSubmitRefInput');
+      if (refInput) {
+        refInput.value = utrValue;
+        refInput.focus();
+      }
+    }
+
+    async function handleQrReceiptFileSelected(fileInput) {
+      const file = fileInput && fileInput.files && fileInput.files[0];
+      const progressBox = document.getElementById('qrOcrProgressBox');
+      const detectedBadge = document.getElementById('qrOcrDetectedBadge');
+      const candBox = document.getElementById('qrOcrCandidatesBox');
+      const refInput = document.getElementById('qrSubmitRefInput');
+      const hintEl = document.getElementById('qrOcrManualHint');
+
+      lastOcrExtractedUtr = null;
+      lastOcrCandidates = [];
+      if (detectedBadge) detectedBadge.style.display = 'none';
+      if (candBox) { candBox.style.display = 'none'; candBox.innerHTML = ''; }
+
+      if (!file) {
+        if (progressBox) progressBox.style.display = 'none';
+        return;
+      }
+
+      if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+        if (progressBox) {
+          progressBox.style.display = 'block';
+          progressBox.style.background = '#fefce8';
+          progressBox.style.borderColor = '#fde047';
+          progressBox.style.color = '#854d0e';
+          progressBox.innerText = 'PDF receipt selected — please enter or confirm the UPI Transaction ID / UTR manually below.';
+        }
+        return;
+      }
+
+      if (typeof Tesseract === 'undefined') {
+        if (progressBox) {
+          progressBox.style.display = 'block';
+          progressBox.style.background = '#fefce8';
+          progressBox.style.borderColor = '#fde047';
+          progressBox.style.color = '#854d0e';
+          progressBox.innerText = 'OCR service unavailable offline — please enter your Transaction ID / UTR manually.';
+        }
+        return;
+      }
+
+      try {
+        if (progressBox) {
+          progressBox.style.display = 'block';
+          progressBox.style.background = '#eff6ff';
+          progressBox.style.borderColor = '#bfdbfe';
+          progressBox.style.color = '#1d4ed8';
+          progressBox.innerText = 'Scanning payment screenshot with OCR to detect Transaction ID / UTR...';
+        }
+
+        const result = await Tesseract.recognize(file, 'eng', {
+          logger: (m) => {
+            if (m && m.status === 'recognizing text' && progressBox) {
+              const pct = Math.round((m.progress || 0) * 100);
+              progressBox.innerText = `Scanning payment screenshot for UTR... ${pct}%`;
+            }
+          }
+        });
+
+        const text = result && result.data && result.data.text ? result.data.text : '';
+        const parsed = parseUtrFromOcrText(text);
+        lastOcrExtractedUtr = parsed.primary || null;
+        lastOcrCandidates = parsed.candidates || [];
+
+        if (parsed.primary) {
+          if (refInput && !refInput.value.trim()) {
+            refInput.value = parsed.primary;
+          } else if (refInput) {
+            refInput.value = parsed.primary;
+          }
+          if (detectedBadge) detectedBadge.style.display = 'inline-block';
+          if (progressBox) {
+            progressBox.style.background = '#ecfdf5';
+            progressBox.style.borderColor = '#a7f3d0';
+            progressBox.style.color = '#065f46';
+            progressBox.innerText = parsed.hasAmbiguity
+              ? `Detected ${parsed.candidates.length} possible transaction references. Please confirm or edit the correct one below.`
+              : `UTR automatically detected from screenshot: ${parsed.primary}. Please review & confirm.`;
+          }
+          if (parsed.candidates.length > 1 && candBox) {
+            candBox.style.display = 'block';
+            candBox.innerHTML = '<strong>Multiple IDs found — click to select:</strong> ' + parsed.candidates.map(c =>
+              `<button type="button" class="btn btn-outline" style="padding:2px 8px; font-size:0.74rem; margin:2px; font-family:monospace;" onclick="applyOcrCandidate('${escapeStudentQrHtml(c)}')">${escapeStudentQrHtml(c)}</button>`
+            ).join('');
+          }
+        } else {
+          if (progressBox) {
+            progressBox.style.background = '#fef3c7';
+            progressBox.style.borderColor = '#fcd34d';
+            progressBox.style.color = '#92400e';
+            progressBox.innerText = 'Could not automatically extract a UTR from this image. Please type the Transaction ID / UTR manually.';
+          }
+        }
+      } catch (ocrErr) {
+        console.warn('OCR warning:', ocrErr);
+        if (progressBox) {
+          progressBox.style.background = '#fef3c7';
+          progressBox.style.borderColor = '#fcd34d';
+          progressBox.style.color = '#92400e';
+          progressBox.innerText = 'Auto-OCR could not read image cleanly — please enter the Transaction ID / UTR manually.';
+        }
+      }
+      if (hintEl) hintEl.style.display = 'block';
+    }
+
+    function escapeStudentQrHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function renderStudentActiveQr(qr) {
+      currentActiveQrData = qr || null;
+      const img = document.getElementById('studentQrCodeImg');
+      const empty = document.getElementById('studentQrEmptyMsg');
+      const badge = document.getElementById('studentQrAvailabilityBadge');
+      const merch = document.getElementById('studentQrMerchantName');
+      const upi = document.getElementById('studentQrUpiId');
+      const copyBtn = document.getElementById('copyUpiIdBtn');
+      const inst = document.getElementById('studentQrInstructionsText');
+
+      if (qr && qr.hasQr && qr.qrImageUrl) {
+        if (img) {
+          img.src = qr.qrImageUrl;
+          img.style.display = 'block';
+        }
+        if (empty) empty.style.display = 'none';
+        if (badge) {
+          badge.className = 'status-badge active';
+          badge.innerText = 'ACTIVE PAYMENT QR';
+        }
+      } else {
+        if (img) {
+          img.src = '';
+          img.style.display = 'none';
+        }
+        if (empty) empty.style.display = 'block';
+        if (badge) {
+          badge.className = 'status-badge inactive';
+          badge.innerText = 'QR NOT SET BY ADMIN';
+        }
+      }
+
+      if (merch) merch.innerText = (qr && qr.merchantName) || 'Akshaya Deluxe Boys Hostel';
+      if (upi) upi.innerText = (qr && qr.upiId) ? qr.upiId : 'Scan QR above';
+      if (copyBtn) copyBtn.style.display = (qr && qr.upiId) ? 'inline-block' : 'none';
+      if (inst && qr && qr.instructions) inst.innerText = qr.instructions;
+    }
+
+    function copyStudentUpiId() {
+      const upi = currentActiveQrData && currentActiveQrData.upiId;
+      if (!upi) return;
+      navigator.clipboard.writeText(upi).then(() => {
+        alert('UPI ID copied: ' + upi);
+      }).catch(() => {
+        alert('UPI ID: ' + upi);
+      });
+    }
+
+    function populateQrFeeOptions(currentFee, previousDues) {
+      const sel = document.getElementById('qrSubmitFeeSelect');
+      const dateIn = document.getElementById('qrSubmitDateInput');
+      if (dateIn && !dateIn.value) {
+        dateIn.value = new Date().toISOString().split('T')[0];
+      }
+      if (!sel) return;
+
+      studentQrFeeOptionsMap = {};
+      const opts = [];
+
+      if (currentFee && (currentFee.status || '').toLowerCase() !== 'paid') {
+        const key = currentFee.id ? String(currentFee.id) : `month:${currentFee.billingMonth || ''}`;
+        const bal = Number(currentFee.pendingBalance ?? currentFee.amountDue ?? 0);
+        studentQrFeeOptionsMap[key] = {
+          feeId: currentFee.id || null,
+          invoiceNumber: currentFee.invoiceNumber || 'Pending Invoice',
+          billingMonth: currentFee.billingMonth || '',
+          status: currentFee.status || 'pending',
+          amount: bal
+        };
+        opts.push(`<option value="${escapeStudentQrHtml(key)}">${escapeStudentQrHtml(currentFee.billingMonth || 'Current Month')} — ₹${bal.toLocaleString('en-IN')} (${escapeStudentQrHtml(currentFee.invoiceNumber || 'Current Due')})</option>`);
+      }
+
+      (previousDues || []).forEach(due => {
+        if ((due.status || '').toLowerCase() === 'paid') return;
+        const key = String(due.id);
+        if (studentQrFeeOptionsMap[key]) return;
+        const bal = Number(due.pendingBalance ?? due.amountDue ?? 0);
+        studentQrFeeOptionsMap[key] = {
+          feeId: due.id,
+          invoiceNumber: due.invoiceNumber || `INV-${due.id}`,
+          billingMonth: due.billingMonth || '',
+          status: due.status || 'overdue',
+          amount: bal
+        };
+        opts.push(`<option value="${escapeStudentQrHtml(key)}">${escapeStudentQrHtml(due.billingMonth)} — ₹${bal.toLocaleString('en-IN')} (${escapeStudentQrHtml(due.invoiceNumber || 'Due')})</option>`);
+      });
+
+      const currentMonthFallback = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+      studentQrFeeOptionsMap['custom'] = {
+        feeId: null,
+        billingMonth: (currentFee && currentFee.billingMonth) || currentMonthFallback,
+        amount: Number((currentFee && currentFee.amountDue) || 8500)
+      };
+      opts.push('<option value="custom">Other / General Hostel Payment</option>');
+
+      const prevSelected = sel.value;
+      sel.innerHTML = opts.join('');
+      if (prevSelected && studentQrFeeOptionsMap[prevSelected]) {
+        sel.value = prevSelected;
+      }
+      handleQrFeeSelectChange();
+    }
+
+    function handleQrFeeSelectChange() {
+      const sel = document.getElementById('qrSubmitFeeSelect');
+      const amtEl = document.getElementById('qrSubmitAmountInput');
+      if (!sel || !amtEl) return;
+      const meta = studentQrFeeOptionsMap[sel.value];
+      if (meta && meta.amount > 0) {
+        amtEl.value = meta.amount;
+      }
+      const ctxName = document.getElementById('qrCtxStudentName');
+      const ctxId = document.getElementById('qrCtxStudentId');
+      const ctxInv = document.getElementById('qrCtxInvoiceMonth');
+      const ctxOut = document.getElementById('qrCtxOutstanding');
+      const ctxStat = document.getElementById('qrCtxStatusBadge');
+      if (ctxName && currentStudentProfile) ctxName.innerText = currentStudentProfile.name || 'Student';
+      if (ctxId && currentStudentProfile) ctxId.innerText = currentStudentProfile.applicationId || `STU-${currentStudentProfile.id}`;
+      if (ctxInv) ctxInv.innerText = meta ? `${meta.invoiceNumber || 'Current'} (${meta.billingMonth || 'Current'})` : '—';
+      if (ctxOut) ctxOut.innerText = meta ? `₹${Number(meta.amount || 0).toLocaleString('en-IN')}` : '—';
+      if (ctxStat && meta) ctxStat.innerText = (meta.status || 'pending').toUpperCase();
+    }
+
+    function scrollToQrUploadForFee(feeObj) {
+      const sel = document.getElementById('qrSubmitFeeSelect');
+      const sec = document.getElementById('studentQrPaymentSection');
+      if (sel && feeObj) {
+        const key = feeObj.id ? String(feeObj.id) : `month:${feeObj.billingMonth || ''}`;
+        if (studentQrFeeOptionsMap[key]) {
+          sel.value = key;
+          handleQrFeeSelectChange();
+        } else if (feeObj.pendingBalance || feeObj.amountDue) {
+          document.getElementById('qrSubmitAmountInput').value = feeObj.pendingBalance ?? feeObj.amountDue;
+        }
+      }
+      if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function renderStudentQrSubmissions(list) {
+      const tbody = document.querySelector('#studentQrSubmissionsTable tbody');
+      if (!tbody) return;
+      if (!list || list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:18px; color:var(--text-muted);">No QR payment receipts submitted yet.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = list.map(sub => {
+        const pDt = sub.paymentDate ? new Date(sub.paymentDate).toLocaleDateString('en-IN') : '—';
+        const sDt = sub.submittedAt ? new Date(sub.submittedAt).toLocaleString('en-IN') : '—';
+        let badgeHtml = `<span class="status-badge partially" style="background:#fef3c7; color:#92400e; border-color:#fcd34d;">${escapeStudentQrHtml(sub.statusLabel)}</span>`;
+        if (sub.status === 'APPROVED') {
+          badgeHtml = `<span class="status-badge active">${escapeStudentQrHtml(sub.statusLabel)}</span>`;
+        } else if (sub.status === 'REJECTED') {
+          badgeHtml = `<span class="status-badge inactive" style="background:#fee2e2; color:#b91c1c; border-color:#fca5a5;">${escapeStudentQrHtml(sub.statusLabel)}</span>`;
+        } else if (sub.status === 'REUPLOAD_REQUIRED' || sub.status === 'VERIFICATION_REQUIRED') {
+          badgeHtml = `<span class="status-badge partially" style="background:#ffedd5; color:#c2410c; border-color:#fdba74;">${escapeStudentQrHtml(sub.statusLabel)}</span>`;
+        }
+
+        const canReupload = sub.status === 'REJECTED' || sub.status === 'REUPLOAD_REQUIRED' || sub.status === 'VERIFICATION_REQUIRED';
+        const isApproved = sub.status === 'APPROVED';
+
+        return `
+          <tr>
+            <td style="font-family:monospace; font-weight:700; color:var(--primary-deep); font-size:0.8rem;">${escapeStudentQrHtml(sub.submissionNumber)}</td>
+            <td>
+              <strong>${escapeStudentQrHtml(sub.billingMonth || 'Hostel Fee')}</strong>
+              ${sub.invoiceNumber ? `<div style="font-size:0.74rem; color:var(--text-muted); font-family:monospace;">${escapeStudentQrHtml(sub.invoiceNumber)}</div>` : ''}
+            </td>
+            <td style="font-weight:700; color:#059669;">₹${Number(sub.amount || 0).toLocaleString('en-IN')}</td>
+            <td style="font-size:0.78rem;">
+              <div>Paid: ${pDt}</div>
+              <div style="color:var(--text-muted);">Sub: ${sDt}</div>
+            </td>
+            <td>
+              <a href="${escapeStudentQrHtml(sub.receiptUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="padding:4px 9px; font-size:0.74rem; text-decoration:none;">
+                View Uploaded Proof
+              </a>
+            </td>
+            <td>${badgeHtml}</td>
+            <td style="font-size:0.8rem; max-width:200px;">${escapeStudentQrHtml(sub.adminRemarks || (isApproved ? 'Verified by ' + (sub.reviewedBy || 'Admin') : 'Waiting admin review'))}</td>
+            <td style="text-align:center;">
+              ${isApproved && sub.officialReceiptNumber ? `
+                <button type="button" class="btn btn-outline" style="padding:4px 9px; font-size:0.75rem; color:#2563eb; border-color:#93c5fd;" onclick="downloadReceiptPdf('${escapeStudentQrHtml(sub.officialReceiptNumber)}')">
+                  <i data-lucide="download" style="width:13px; height:13px;"></i> Official PDF
+                </button>
+              ` : ''}
+              ${canReupload ? `
+                <button type="button" class="btn btn-primary" style="padding:4px 9px; font-size:0.75rem; background:#ea580c; border-color:#ea580c;" onclick='scrollToQrUploadForFee(${JSON.stringify({ id: sub.feeId, billingMonth: sub.billingMonth, amountDue: sub.amount })})'>
+                  Upload New Receipt
+                </button>
+              ` : ''}
+              ${sub.status === 'UNDER_REVIEW' ? '<span style="font-size:0.74rem; color:#92400e; font-weight:600;">Waiting Verification</span>' : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function submitStudentQrReceipt(e) {
+      e.preventDefault();
       const token = localStorage.getItem('token');
-      window.open(`/api/payments/receipt/${receiptNo}/pdf?token=${token}`, '_blank');
+      const sel = document.getElementById('qrSubmitFeeSelect');
+      const amtEl = document.getElementById('qrSubmitAmountInput');
+      const dtEl = document.getElementById('qrSubmitDateInput');
+      const refEl = document.getElementById('qrSubmitRefInput');
+      const fileEl = document.getElementById('qrSubmitFileInput');
+      const notesEl = document.getElementById('qrSubmitNotesInput');
+      const confirmChk = document.getElementById('qrConfirmUtrCheckbox');
+      const btn = document.getElementById('qrSubmitBtn');
+      const fb = document.getElementById('studentQrSubmitFeedback');
+
+      if (!fileEl || !fileEl.files || !fileEl.files[0]) {
+        alert('Please select your payment screenshot or PDF receipt file.');
+        return;
+      }
+      if (!refEl || !refEl.value.trim() || refEl.value.trim().length < 6) {
+        alert('Please verify or enter a valid UPI Transaction ID / UTR (at least 6 characters).');
+        if (refEl) refEl.focus();
+        return;
+      }
+      if (confirmChk && !confirmChk.checked) {
+        alert('Please confirm that the Transaction ID / UTR and Amount match your receipt before submitting.');
+        confirmChk.focus();
+        return;
+      }
+
+      const meta = (sel && studentQrFeeOptionsMap[sel.value]) || {};
+      const formData = new FormData();
+      if (meta.feeId) formData.append('feeId', String(meta.feeId));
+      if (meta.billingMonth) formData.append('billingMonth', meta.billingMonth);
+      formData.append('amount', amtEl.value);
+      formData.append('paymentDate', dtEl.value);
+      formData.append('referenceNumber', refEl.value.trim());
+      formData.append('utrConfirmed', 'true');
+      if (lastOcrExtractedUtr) formData.append('ocrExtractedUtr', lastOcrExtractedUtr);
+      if (lastOcrCandidates && lastOcrCandidates.length > 0) formData.append('ocrCandidates', JSON.stringify(lastOcrCandidates));
+      if (notesEl && notesEl.value.trim()) formData.append('notes', notesEl.value.trim());
+      formData.append('receipt', fileEl.files[0]);
+
+      try {
+        if (btn) {
+          btn.disabled = true;
+          btn.innerText = 'Uploading Receipt...';
+        }
+        const res = await fetch('/api/payments/qr/submit', {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` },
+          body: formData
+        });
+        const data = await res.json();
+        if (data.success) {
+          if (fb) {
+            fb.style.display = 'block';
+            fb.style.background = '#fef3c7';
+            fb.style.color = '#92400e';
+            fb.style.border = '1px solid #fcd34d';
+            fb.innerText = data.message || 'Your payment receipt has been submitted successfully and is waiting for admin verification.';
+          }
+          document.getElementById('studentQrSubmitForm').reset();
+          if (dtEl) dtEl.value = new Date().toISOString().split('T')[0];
+          await fetchStudentFees();
+        } else {
+          if (fb) {
+            fb.style.display = 'block';
+            fb.style.background = '#fee2e2';
+            fb.style.color = '#b91c1c';
+            fb.style.border = '1px solid #fca5a5';
+            fb.innerText = data.message || 'Failed to upload receipt.';
+          }
+          alert(data.message || 'Failed to upload receipt.');
+        }
+      } catch (err) {
+        alert('Error submitting payment receipt: ' + err.message);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i data-lucide="upload-cloud" style="width:18px; height:18px;"></i> Submit Payment Receipt for Admin Verification';
+          if (window.lucide) lucide.createIcons();
+        }
+      }
     }
 
     // Wire fetchStudentFees into menu tab switching
@@ -1917,6 +3253,39 @@ Thank you for staying with us!
     // Trigger initial load
     loadStudentProfile();
     fetchStudentFees();
+
+    // Auto-sync complaint and live food menu updates when panels are open or tab becomes visible
+    setInterval(() => {
+      const cp = document.getElementById('complaintsPanel');
+      if (cp && cp.classList.contains('active')) {
+        fetchMyComplaints(true);
+      }
+      const fp = document.getElementById('foodMenuPanel');
+      if (fp && fp.classList.contains('active')) {
+        fetchLiveFoodMenu(true);
+      }
+      const pp = document.getElementById('paymentsPanel');
+      if (pp && pp.classList.contains('active')) {
+        fetchStudentFees();
+      }
+    }, 15000);
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        const cp = document.getElementById('complaintsPanel');
+        if (cp && cp.classList.contains('active')) {
+          fetchMyComplaints(true);
+        }
+        const fp = document.getElementById('foodMenuPanel');
+        if (fp && fp.classList.contains('active')) {
+          fetchLiveFoodMenu(true);
+        }
+        const pp = document.getElementById('paymentsPanel');
+        if (pp && pp.classList.contains('active')) {
+          fetchStudentFees();
+        }
+      }
+    });
   </script>
 </body>
 </html>

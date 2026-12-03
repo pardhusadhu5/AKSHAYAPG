@@ -86,6 +86,7 @@ async function initializeDatabase(db) {
     ALTER TABLE rooms ADD COLUMN IF NOT EXISTS floor VARCHAR(255) NOT NULL DEFAULT 'Ground Floor';
     ALTER TABLE rooms ADD COLUMN IF NOT EXISTS block VARCHAR(255) NOT NULL DEFAULT 'Block A';
     ALTER TABLE rooms ADD COLUMN IF NOT EXISTS roomType VARCHAR(255) NOT NULL DEFAULT 'Triple Sharing';
+    ALTER TABLE rooms ADD COLUMN IF NOT EXISTS status VARCHAR(255) NOT NULL DEFAULT 'active';
   `).catch(() => {});
 
   // 3. Beds Table
@@ -103,7 +104,11 @@ async function initializeDatabase(db) {
     )
   `);
 
-  await db.query(`ALTER TABLE beds ADD COLUMN IF NOT EXISTS bedLabel VARCHAR(255)`).catch(() => {});
+  await db.query(`
+    ALTER TABLE beds ADD COLUMN IF NOT EXISTS bedLabel VARCHAR(255);
+    ALTER TABLE beds ADD COLUMN IF NOT EXISTS blockedReason TEXT;
+    ALTER TABLE beds ADD COLUMN IF NOT EXISTS reservedFor VARCHAR(255);
+  `).catch(() => {});
 
   // 4. Students Table
   await db.query(`
@@ -144,13 +149,15 @@ async function initializeDatabase(db) {
       roomId INTEGER REFERENCES rooms(id) ON DELETE SET NULL,
       bedId INTEGER REFERENCES beds(id) ON DELETE SET NULL,
       paymentStatus VARCHAR(255) NOT NULL DEFAULT 'paid',
+      submittedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
   `);
 
   await db.query(`
-    ALTER TABLE students 
+    ALTER TABLE students
+      ADD COLUMN IF NOT EXISTS submittedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       ADD COLUMN IF NOT EXISTS studentCustomId VARCHAR(255),
       ADD COLUMN IF NOT EXISTS applicationId VARCHAR(255),
       ADD COLUMN IF NOT EXISTS applicationStatus VARCHAR(255) NOT NULL DEFAULT 'PENDING',
@@ -183,7 +190,19 @@ async function initializeDatabase(db) {
       ADD COLUMN IF NOT EXISTS whatsappSentAt TIMESTAMP,
       ADD COLUMN IF NOT EXISTS whatsappMessageId VARCHAR(255),
       ADD COLUMN IF NOT EXISTS whatsappError TEXT,
+      ADD COLUMN IF NOT EXISTS checkInDate TIMESTAMP,
+      ADD COLUMN IF NOT EXISTS checkOutDate TIMESTAMP,
+      ADD COLUMN IF NOT EXISTS stayStatus VARCHAR(50) DEFAULT 'NOT_CHECKED_IN',
+      ADD COLUMN IF NOT EXISTS expectedCheckOutDate DATE,
+      ADD COLUMN IF NOT EXISTS checkInRemarks TEXT,
+      ADD COLUMN IF NOT EXISTS checkOutReason TEXT,
+      ADD COLUMN IF NOT EXISTS checkOutRemarks TEXT,
       DROP CONSTRAINT IF EXISTS students_status_check;
+    UPDATE students SET submittedAt = createdAt WHERE submittedAt IS NULL;
+    UPDATE students 
+    SET stayStatus = 'CHECKED_IN',
+        checkInDate = COALESCE(checkInDate, joinDate, createdAt)
+    WHERE roomId IS NOT NULL AND (stayStatus IS NULL OR stayStatus = 'NOT_CHECKED_IN') AND status = 'active';
   `).catch((err) => { console.error('Migration notice:', err.message); });
 
   // 5. Documents Table
@@ -220,6 +239,8 @@ async function initializeDatabase(db) {
 
   await db.query(`ALTER TABLE documents ALTER COLUMN name DROP NOT NULL;`).catch(() => {});
 
+  await db.query(`CREATE TABLE IF NOT EXISTS password_resets (id SERIAL PRIMARY KEY, userId INTEGER REFERENCES users(id) ON DELETE CASCADE, token VARCHAR(255) NOT NULL, expiresAt TIMESTAMP NOT NULL, isUsed BOOLEAN DEFAULT false, createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`).catch(() => {});
+  
   // 6. Password Reset Requests Table (Non-OTP)
   await db.query(`
     CREATE TABLE IF NOT EXISTS password_reset_requests (
@@ -261,6 +282,19 @@ async function initializeDatabase(db) {
     )
   `);
 
+  await db.query(`
+    ALTER TABLE allocations
+      ADD COLUMN IF NOT EXISTS fromRoomId INTEGER REFERENCES rooms(id) ON DELETE SET NULL,
+      ADD COLUMN IF NOT EXISTS fromBedId INTEGER REFERENCES beds(id) ON DELETE SET NULL,
+      ADD COLUMN IF NOT EXISTS reason TEXT,
+      ADD COLUMN IF NOT EXISTS notes TEXT,
+      ADD COLUMN IF NOT EXISTS paymentMode VARCHAR(50) DEFAULT 'Cash';
+    CREATE INDEX IF NOT EXISTS idx_allocations_student ON allocations(studentId);
+    CREATE INDEX IF NOT EXISTS idx_allocations_room ON allocations(roomId);
+    CREATE INDEX IF NOT EXISTS idx_allocations_bed ON allocations(bedId);
+    CREATE INDEX IF NOT EXISTS idx_allocations_status ON allocations(status);
+  `).catch(() => {});
+
   // 6. Payments Table
   await db.query(`
     CREATE TABLE IF NOT EXISTS payments (
@@ -276,8 +310,75 @@ async function initializeDatabase(db) {
     )
   `);
 
-  try { await db.query("ALTER TABLE payments ADD COLUMN dueDate TIMESTAMP"); } catch (_) {}
-  try { await db.query("ALTER TABLE payments ADD COLUMN paidAt TIMESTAMP"); } catch (_) {}
+  // Phase 3: Monthly Rent Management schema enhancements
+  await db.query(`
+    ALTER TABLE payments DROP CONSTRAINT IF EXISTS payments_status_check;
+    ALTER TABLE payments ADD CONSTRAINT payments_status_check CHECK (status IN ('paid', 'pending', 'partial', 'late', 'overdue'));
+  `);
+
+  await db.query(`
+    ALTER TABLE paymenthistory DROP CONSTRAINT IF EXISTS paymenthistory_paymentmode_check;
+    ALTER TABLE paymenthistory ADD CONSTRAINT paymenthistory_paymentmode_check 
+      CHECK (LOWER(paymentmode) IN ('cash', 'upi', 'online', 'bank transfer', 'card', 'debit/credit card', 'cheque'));
+  `);
+
+  await db.query(`
+    ALTER TABLE payments
+      ADD COLUMN IF NOT EXISTS invoiceNumber VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS dueDate TIMESTAMP,
+      ADD COLUMN IF NOT EXISTS paidAt TIMESTAMP,
+      ADD COLUMN IF NOT EXISTS lateFee NUMERIC NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS lateFeeApplied BOOLEAN NOT NULL DEFAULT FALSE,
+      ADD COLUMN IF NOT EXISTS billingCycleType VARCHAR(50) NOT NULL DEFAULT 'CALENDAR_MONTH',
+      ADD COLUMN IF NOT EXISTS cycleStartDate DATE,
+      ADD COLUMN IF NOT EXISTS cycleEndDate DATE,
+      ADD COLUMN IF NOT EXISTS advancePaid NUMERIC NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS notes TEXT
+  `);
+
+  await db.query(`
+    CREATE INDEX IF NOT EXISTS idx_payments_student ON payments(studentId);
+    CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status);
+    CREATE INDEX IF NOT EXISTS idx_payments_month ON payments(billingMonth);
+  `);
+
+  // Backfill invoice numbers for existing payments where missing
+  await db.query(`
+    UPDATE payments 
+    SET invoiceNumber = CASE 
+      WHEN billingMonth = 'ADMISSION' THEN 'INV-ADM-' || LPAD(id::text, 5, '0')
+      ELSE 'INV-' || REPLACE(billingMonth, '-', '') || '-' || LPAD(studentId::text, 4, '0') || '-' || LPAD(id::text, 4, '0')
+    END
+    WHERE invoiceNumber IS NULL
+  `);
+
+  // Ensure unique index on invoiceNumber
+  await db.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_invoicenumber ON payments(invoiceNumber);
+  `);
+
+  // Phase 3: Seed default billing settings if not present
+  const defaultBillingSettings = [
+    { key: 'billingCycleType', value: 'CALENDAR_MONTH' }, // 'CALENDAR_MONTH' or 'JOINING_DATE'
+    { key: 'rentDueDay', value: '5' },                    // 5th of each month
+    { key: 'lateFeeType', value: 'FIXED' },               // 'FIXED' or 'PERCENTAGE'
+    { key: 'lateFeeAmount', value: '200' },               // ₹200 or 5%
+    { key: 'gracePeriodDays', value: '3' },               // Grace days past due date before late fee applies
+    { key: 'autoReminderEnabled', value: 'true' },        // Automatic reminders enabled
+    { key: 'autoReminderDaysBeforeDue', value: '2' },     // Days before due date to remind
+    { key: 'paymentQrUrl', value: '' },                   // Admin uploaded payment QR code image URL
+    { key: 'paymentQrUpiId', value: '' },                 // Optional UPI ID / VPA for QR payments
+    { key: 'paymentQrMerchantName', value: 'Akshaya Deluxe Boys Hostel' },
+    { key: 'paymentQrInstructions', value: 'Scan the QR code using any UPI app, complete the payment, and upload your screenshot or PDF receipt below for admin verification.' },
+    { key: 'paymentQrUpdatedAt', value: '' }
+  ];
+  for (const bs of defaultBillingSettings) {
+    await db.query(`
+      INSERT INTO hostelSettings (key, value)
+      VALUES ($1, $2)
+      ON CONFLICT (key) DO NOTHING
+    `, [bs.key, bs.value]);
+  }
 
   // 7. Payment History Table
   await db.query(`
@@ -291,6 +392,161 @@ async function initializeDatabase(db) {
       notes TEXT
     )
   `);
+
+  // 7b. Payment Transactions Table
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS paymentTransactions (
+      id SERIAL PRIMARY KEY,
+      feeId INTEGER REFERENCES payments(id) ON DELETE SET NULL,
+      studentId INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      amount NUMERIC NOT NULL,
+      currency VARCHAR(20) NOT NULL DEFAULT 'INR',
+      gatewayOrderId VARCHAR(255),
+      gatewayPaymentId VARCHAR(255),
+      gatewaySignature VARCHAR(255),
+      paymentMethod VARCHAR(100) DEFAULT 'razorpay',
+      status VARCHAR(50) NOT NULL DEFAULT 'created',
+      createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  // 7c. Admin-Controlled QR Payment Submissions Table
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS qr_payment_submissions (
+      id SERIAL PRIMARY KEY,
+      submissionNumber VARCHAR(100) UNIQUE NOT NULL,
+      studentId INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      feeId INTEGER REFERENCES payments(id) ON DELETE SET NULL,
+      billingMonth VARCHAR(50),
+      amount NUMERIC NOT NULL,
+      paymentDate DATE NOT NULL,
+      referenceNumber VARCHAR(255),
+      notes TEXT,
+      receiptUrl TEXT NOT NULL,
+      status VARCHAR(50) NOT NULL DEFAULT 'UNDER_REVIEW',
+      statusLabel VARCHAR(120) NOT NULL DEFAULT 'Receipt Submitted – Under Admin Review',
+      adminRemarks TEXT,
+      reviewedBy VARCHAR(255),
+      reviewedById INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      reviewedAt TIMESTAMP,
+      officialReceiptNumber VARCHAR(100),
+      submittedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await db.query(`
+    CREATE INDEX IF NOT EXISTS idx_qr_sub_student ON qr_payment_submissions(studentId);
+    CREATE INDEX IF NOT EXISTS idx_qr_sub_fee ON qr_payment_submissions(feeId);
+    CREATE INDEX IF NOT EXISTS idx_qr_sub_status ON qr_payment_submissions(status);
+  `);
+
+  // 7d. Official Payment Receipts Table (generated ONLY for verified/approved payments)
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS receipts (
+      id SERIAL PRIMARY KEY,
+      receiptNumber VARCHAR(100) UNIQUE NOT NULL,
+      transactionId INTEGER REFERENCES paymentTransactions(id) ON DELETE SET NULL,
+      submissionId INTEGER REFERENCES qr_payment_submissions(id) ON DELETE SET NULL,
+      feeId INTEGER NOT NULL REFERENCES payments(id) ON DELETE CASCADE,
+      studentId INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      amount NUMERIC NOT NULL,
+      generatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await db.query(`ALTER TABLE receipts ALTER COLUMN transactionId DROP NOT NULL`).catch(() => {});
+  await db.query(`ALTER TABLE receipts ADD COLUMN IF NOT EXISTS submissionId INTEGER REFERENCES qr_payment_submissions(id) ON DELETE SET NULL`).catch(() => {});
+
+  // 7e. Payment QR Version History Table (Module 1 Audit & Active/Inactive Management)
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS payment_qr_configs (
+      id SERIAL PRIMARY KEY,
+      versionNumber INTEGER NOT NULL DEFAULT 1,
+      qrImageUrl TEXT NOT NULL,
+      upiId VARCHAR(255),
+      merchantName VARCHAR(255),
+      instructions TEXT,
+      isActive BOOLEAN NOT NULL DEFAULT TRUE,
+      activatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      deactivatedAt TIMESTAMP,
+      createdBy INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      createdByName VARCHAR(255),
+      createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  // Extend qr_payment_submissions for OCR extraction, UTR normalization, file hashing & verification metadata
+  await db.query(`
+    ALTER TABLE qr_payment_submissions
+      ADD COLUMN IF NOT EXISTS qrConfigId INTEGER REFERENCES payment_qr_configs(id) ON DELETE SET NULL,
+      ADD COLUMN IF NOT EXISTS expectedAmount NUMERIC,
+      ADD COLUMN IF NOT EXISTS amountStatus VARCHAR(40) DEFAULT 'EXACT',
+      ADD COLUMN IF NOT EXISTS ocrExtractedUtr VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS ocrCandidates TEXT,
+      ADD COLUMN IF NOT EXISTS utrConfirmedByStudent BOOLEAN NOT NULL DEFAULT FALSE,
+      ADD COLUMN IF NOT EXISTS normalizedUtr VARCHAR(120),
+      ADD COLUMN IF NOT EXISTS receiptFileHash VARCHAR(64),
+      ADD COLUMN IF NOT EXISTS bankVerified BOOLEAN NOT NULL DEFAULT FALSE,
+      ADD COLUMN IF NOT EXISTS fraudFlags TEXT
+  `).catch(() => {});
+
+  await db.query(`
+    UPDATE qr_payment_submissions
+    SET normalizedUtr = UPPER(REGEXP_REPLACE(TRIM(referenceNumber), '\\s+', '', 'g'))
+    WHERE normalizedUtr IS NULL AND referenceNumber IS NOT NULL AND TRIM(referenceNumber) <> ''
+  `).catch(() => {});
+
+  await db.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_qr_unique_active_utr
+    ON qr_payment_submissions (normalizedUtr)
+    WHERE normalizedUtr IS NOT NULL AND normalizedUtr <> '' AND status IN ('UNDER_REVIEW', 'VERIFICATION_REQUIRED', 'APPROVED');
+  `).catch(() => {});
+
+  await db.query(`
+    CREATE INDEX IF NOT EXISTS idx_qr_sub_filehash ON qr_payment_submissions(receiptFileHash);
+  `).catch(() => {});
+
+  // Extend receipts table for official metadata & one-receipt-per-submission guarantee
+  await db.query(`
+    ALTER TABLE receipts
+      ADD COLUMN IF NOT EXISTS receiptUrl TEXT,
+      ADD COLUMN IF NOT EXISTS utrNumber VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS paymentMethod VARCHAR(100),
+      ADD COLUMN IF NOT EXISTS approvedBy VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS approvedById INTEGER REFERENCES users(id) ON DELETE SET NULL
+  `).catch(() => {});
+
+  await db.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_receipts_unique_submission
+    ON receipts (submissionId)
+    WHERE submissionId IS NOT NULL;
+  `).catch(() => {});
+
+  // 7f. Admin Verification Audit Trail Table
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS payment_verification_logs (
+      id SERIAL PRIMARY KEY,
+      submissionId INTEGER NOT NULL REFERENCES qr_payment_submissions(id) ON DELETE CASCADE,
+      feeId INTEGER REFERENCES payments(id) ON DELETE SET NULL,
+      studentId INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      previousStatus VARCHAR(50),
+      newStatus VARCHAR(50) NOT NULL,
+      action VARCHAR(50) NOT NULL,
+      adminId INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      adminName VARCHAR(255),
+      bankVerified BOOLEAN NOT NULL DEFAULT FALSE,
+      remarks TEXT,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await db.query(`
+    CREATE INDEX IF NOT EXISTS idx_pay_ver_logs_sub ON payment_verification_logs(submissionId);
+  `).catch(() => {});
 
   // 8. Reminders Table
   await db.query(`
@@ -318,6 +574,24 @@ async function initializeDatabase(db) {
 
   await db.query(`ALTER TABLE notifications DROP CONSTRAINT IF EXISTS notifications_type_check`).catch(() => {});
 
+  // Phase 10: Notifications table upgrade
+  await db.query(`
+    ALTER TABLE notifications
+      ADD COLUMN IF NOT EXISTS userId INTEGER REFERENCES users(id) ON DELETE CASCADE,
+      ADD COLUMN IF NOT EXISTS studentId INTEGER REFERENCES students(id) ON DELETE CASCADE,
+      ADD COLUMN IF NOT EXISTS title VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS category VARCHAR(100) DEFAULT 'GENERAL',
+      ADD COLUMN IF NOT EXISTS channel VARCHAR(50) DEFAULT 'IN_APP',
+      ADD COLUMN IF NOT EXISTS metadata JSONB,
+      ADD COLUMN IF NOT EXISTS readAt TIMESTAMP;
+
+    CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(userId);
+    CREATE INDEX IF NOT EXISTS idx_notifications_student ON notifications(studentId);
+    CREATE INDEX IF NOT EXISTS idx_notifications_category ON notifications(category);
+    CREATE INDEX IF NOT EXISTS idx_notifications_isread ON notifications(isRead);
+    CREATE INDEX IF NOT EXISTS idx_notifications_created ON notifications(createdAt DESC);
+  `).catch((err) => { console.error('Notifications migration notice:', err.message); });
+
   // 10. Hostel Settings Table
   await db.query(`
     CREATE TABLE IF NOT EXISTS hostelSettings (
@@ -341,28 +615,649 @@ async function initializeDatabase(db) {
     )
   `);
 
-  // 12. Expenses Table (Phase 5: Hostel Expenses & Accounting)
+  // 12. Student Stay History Table (Phase 2)
   await db.query(`
-    CREATE TABLE IF NOT EXISTS expenses (
+    CREATE TABLE IF NOT EXISTS stay_history (
       id SERIAL PRIMARY KEY,
-      title VARCHAR(255) NOT NULL,
-      category VARCHAR(100) NOT NULL,
-      amount NUMERIC(12, 2) NOT NULL,
-      expenseDate DATE NOT NULL DEFAULT CURRENT_DATE,
-      vendorName VARCHAR(255),
-      paymentMode VARCHAR(100) NOT NULL DEFAULT 'Cash',
-      referenceNumber VARCHAR(255),
-      paymentStatus VARCHAR(50) NOT NULL DEFAULT 'paid',
-      billUrl TEXT,
-      billPublicId VARCHAR(255),
-      notes TEXT,
-      createdBy INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      studentId INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      roomId INTEGER REFERENCES rooms(id) ON DELETE SET NULL,
+      bedId INTEGER REFERENCES beds(id) ON DELETE SET NULL,
+      checkInDate TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      checkOutDate TIMESTAMP,
+      expectedCheckOutDate DATE,
+      stayDurationMonths INTEGER,
+      status VARCHAR(50) NOT NULL DEFAULT 'ACTIVE',
+      checkInRemarks TEXT,
+      checkOutReason TEXT,
+      checkOutRemarks TEXT,
+      noticePeriodServed BOOLEAN DEFAULT TRUE,
       createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
   `);
 
-  // Create Performance Indexes
+  await db.query(`
+    CREATE INDEX IF NOT EXISTS idx_stay_history_student ON stay_history(studentId);
+    CREATE INDEX IF NOT EXISTS idx_stay_history_status ON stay_history(status);
+  `).catch(() => {});
+
+  // 13. Checkout Settlements Table (Phase 2)
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS settlements (
+      id SERIAL PRIMARY KEY,
+      settlementNumber VARCHAR(100) UNIQUE NOT NULL,
+      studentId INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      stayId INTEGER REFERENCES stay_history(id) ON DELETE SET NULL,
+      checkOutDate TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      securityDepositHeld NUMERIC NOT NULL DEFAULT 0,
+      pendingRentAmount NUMERIC NOT NULL DEFAULT 0,
+      maintenanceCharges NUMERIC NOT NULL DEFAULT 0,
+      damageCharges NUMERIC NOT NULL DEFAULT 0,
+      otherCharges NUMERIC NOT NULL DEFAULT 0,
+      totalDeductions NUMERIC NOT NULL DEFAULT 0,
+      netPayableAmount NUMERIC NOT NULL DEFAULT 0,
+      refundAmount NUMERIC NOT NULL DEFAULT 0,
+      amountCollected NUMERIC NOT NULL DEFAULT 0,
+      refundMode VARCHAR(50),
+      paymentReference VARCHAR(255),
+      status VARCHAR(50) NOT NULL DEFAULT 'COMPLETED',
+      notes TEXT,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await db.query(`
+    CREATE INDEX IF NOT EXISTS idx_settlements_student ON settlements(studentId);
+  `).catch(() => {});
+
+  // 14. Security Deposits Table (Phase 4)
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS security_deposits (
+      id SERIAL PRIMARY KEY,
+      depositNumber VARCHAR(100) UNIQUE NOT NULL,
+      studentId INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      transactionType VARCHAR(50) NOT NULL CHECK (transactionType IN ('COLLECTION', 'REFUND', 'DEDUCTION', 'ADJUSTMENT')),
+      category VARCHAR(100) NOT NULL DEFAULT 'ADMISSION_DEPOSIT',
+      amount NUMERIC NOT NULL,
+      balanceAfter NUMERIC NOT NULL DEFAULT 0,
+      paymentMode VARCHAR(50) NOT NULL DEFAULT 'UPI',
+      referenceNumber VARCHAR(255),
+      reason TEXT,
+      status VARCHAR(50) NOT NULL DEFAULT 'COMPLETED' CHECK (status IN ('COMPLETED', 'PENDING', 'CANCELLED')),
+      settlementId INTEGER REFERENCES settlements(id) ON DELETE SET NULL,
+      recordedBy VARCHAR(255) DEFAULT 'Hostel Management',
+      transactionDate TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await db.query(`
+    ALTER TABLE students
+      ADD COLUMN IF NOT EXISTS depositStatus VARCHAR(50) NOT NULL DEFAULT 'HELD',
+      ADD COLUMN IF NOT EXISTS depositRefundedAmount NUMERIC NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS depositDeductionsAmount NUMERIC NOT NULL DEFAULT 0;
+
+    CREATE INDEX IF NOT EXISTS idx_security_deposits_student ON security_deposits(studentId);
+    CREATE INDEX IF NOT EXISTS idx_security_deposits_type ON security_deposits(transactionType);
+    CREATE INDEX IF NOT EXISTS idx_security_deposits_status ON security_deposits(status);
+    CREATE INDEX IF NOT EXISTS idx_security_deposits_date ON security_deposits(transactionDate DESC);
+  `).catch((err) => { console.error('Deposit migration notice:', err.message); });
+
+  // Backfill initial deposit collection records for active students with depositAmount > 0 if not present
+  await db.query(`
+    INSERT INTO security_deposits (depositNumber, studentId, transactionType, category, amount, balanceAfter, paymentMode, reason, status, transactionDate)
+    SELECT 
+      'DEP-COL-' || LPAD(s.id::text, 4, '0') || '-INIT',
+      s.id,
+      'COLLECTION',
+      'ADMISSION_DEPOSIT',
+      COALESCE(s.depositAmount, 3000),
+      COALESCE(s.depositAmount, 3000),
+      'Online/Admission',
+      'Initial admission security deposit',
+      'COMPLETED',
+      COALESCE(s.joinDate, s.createdAt)
+    FROM students s
+    WHERE COALESCE(s.depositAmount, 0) > 0
+    AND NOT EXISTS (SELECT 1 FROM security_deposits sd WHERE sd.studentId = s.id)
+    ON CONFLICT (depositNumber) DO NOTHING;
+  `).catch((err) => { console.error('Deposit backfill notice:', err.message); });
+
+  // Phase 4: Seed default deposit settings if not present
+  const defaultDepositSettings = [
+    { key: 'depositAmount', value: '3000' },
+    { key: 'depositRefundPolicy', value: 'Security deposits are fully refundable within 3-5 business days of checkout after room inspection and clearance of pending dues.' }
+  ];
+  for (const ds of defaultDepositSettings) {
+    await db.query(`
+      INSERT INTO hostelSettings (key, value)
+      VALUES ($1, $2)
+      ON CONFLICT (key) DO NOTHING
+    `, [ds.key, ds.value]);
+  }
+
+  // Backfill initial active stay record for current residents if not yet tracked
+  await db.query(`
+    INSERT INTO stay_history (studentId, roomId, bedId, checkInDate, status, checkInRemarks)
+    SELECT s.id, s.roomId, s.bedId, COALESCE(s.checkInDate, s.joinDate, s.createdAt), 'ACTIVE', 'Initial stay record'
+    FROM students s
+    WHERE s.roomId IS NOT NULL AND s.status = 'active'
+    AND NOT EXISTS (SELECT 1 FROM stay_history sh WHERE sh.studentId = s.id AND sh.status = 'ACTIVE')
+  `).catch(() => {});
+
+  // 11. Create Performance Indexes
+  // 15. Complaints & Maintenance Table (Phase 6)
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS complaints (
+      id SERIAL PRIMARY KEY,
+      complaintNumber VARCHAR(100) UNIQUE NOT NULL,
+      studentId INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      roomId INTEGER REFERENCES rooms(id) ON DELETE SET NULL,
+      bedId INTEGER REFERENCES beds(id) ON DELETE SET NULL,
+      category VARCHAR(100) NOT NULL,
+      title VARCHAR(255),
+      description TEXT NOT NULL,
+      imageUrl TEXT,
+      priority VARCHAR(50) NOT NULL DEFAULT 'Medium',
+      status VARCHAR(50) NOT NULL DEFAULT 'Open',
+      assignedTo VARCHAR(255),
+      assignedPhone VARCHAR(50),
+      assignedAt TIMESTAMP,
+      adminRemarks TEXT,
+      resolutionNotes TEXT,
+      resolvedAt TIMESTAMP,
+      repairCost NUMERIC NOT NULL DEFAULT 0,
+      costPaidBy VARCHAR(50) DEFAULT 'Hostel',
+      invoiceRef VARCHAR(255),
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await db.query(`
+    ALTER TABLE complaints DROP CONSTRAINT IF EXISTS complaints_status_check;
+    ALTER TABLE complaints
+      ADD COLUMN IF NOT EXISTS complaintNumber VARCHAR(100),
+      ADD COLUMN IF NOT EXISTS roomId INTEGER REFERENCES rooms(id) ON DELETE SET NULL,
+      ADD COLUMN IF NOT EXISTS bedId INTEGER REFERENCES beds(id) ON DELETE SET NULL,
+      ADD COLUMN IF NOT EXISTS title VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS imageUrl TEXT,
+      ADD COLUMN IF NOT EXISTS priority VARCHAR(50) NOT NULL DEFAULT 'Medium',
+      ADD COLUMN IF NOT EXISTS assignedTo VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS assignedPhone VARCHAR(50),
+      ADD COLUMN IF NOT EXISTS assignedAt TIMESTAMP,
+      ADD COLUMN IF NOT EXISTS adminRemarks TEXT,
+      ADD COLUMN IF NOT EXISTS resolutionNotes TEXT,
+      ADD COLUMN IF NOT EXISTS resolvedAt TIMESTAMP,
+      ADD COLUMN IF NOT EXISTS repairCost NUMERIC NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS costPaidBy VARCHAR(50) DEFAULT 'Hostel',
+      ADD COLUMN IF NOT EXISTS invoiceRef VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      ADD COLUMN IF NOT EXISTS updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+
+    UPDATE complaints 
+    SET complaintNumber = 'CMP-' || TO_CHAR(COALESCE(createdAt, CURRENT_TIMESTAMP), 'YYYY') || '-' || LPAD(id::text, 5, '0')
+    WHERE complaintNumber IS NULL;
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_complaints_number ON complaints(complaintNumber);
+    CREATE INDEX IF NOT EXISTS idx_complaints_student ON complaints(studentId);
+    CREATE INDEX IF NOT EXISTS idx_complaints_status ON complaints(status);
+    CREATE INDEX IF NOT EXISTS idx_complaints_category ON complaints(category);
+    CREATE INDEX IF NOT EXISTS idx_complaints_created ON complaints(createdAt DESC);
+  `).catch((err) => { console.error('Complaints migration notice:', err.message); });
+
+  // 16. Food & Mess Management Tables (Phase 9)
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS food_menu (
+      id SERIAL PRIMARY KEY,
+      dayOfWeek VARCHAR(20) NOT NULL,
+      mealType VARCHAR(50) NOT NULL,
+      items TEXT NOT NULL,
+      specialItem VARCHAR(255),
+      timings VARCHAR(100) NOT NULL,
+      isVegetarian BOOLEAN DEFAULT TRUE,
+      status VARCHAR(50) NOT NULL DEFAULT 'PUBLISHED',
+      updatedBy VARCHAR(255) DEFAULT 'Hostel Administration',
+      createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE (dayOfWeek, mealType)
+    );
+
+    CREATE TABLE IF NOT EXISTS student_food_preferences (
+      id SERIAL PRIMARY KEY,
+      studentId INTEGER NOT NULL UNIQUE REFERENCES students(id) ON DELETE CASCADE,
+      dietaryType VARCHAR(50) NOT NULL DEFAULT 'NON_VEG',
+      isMessOpted BOOLEAN NOT NULL DEFAULT TRUE,
+      monthlyMessFee NUMERIC NOT NULL DEFAULT 0,
+      allergies TEXT,
+      specialInstructions TEXT,
+      updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_food_menu_day ON food_menu(dayOfWeek);
+    CREATE INDEX IF NOT EXISTS idx_food_menu_status ON food_menu(status);
+    CREATE INDEX IF NOT EXISTS idx_food_pref_student ON student_food_preferences(studentId);
+    CREATE INDEX IF NOT EXISTS idx_food_pref_diet ON student_food_preferences(dietaryType);
+
+    ALTER TABLE food_menu
+      ADD COLUMN IF NOT EXISTS applicableDate DATE,
+      ADD COLUMN IF NOT EXISTS imageUrl TEXT;
+
+    CREATE TABLE IF NOT EXISTS food_menu_items (
+      id SERIAL PRIMARY KEY,
+      dayOfWeek VARCHAR(20) NOT NULL,
+      mealType VARCHAR(50) NOT NULL,
+      itemName VARCHAR(255) NOT NULL,
+      description TEXT,
+      applicableDate DATE,
+      displayOrder INTEGER NOT NULL DEFAULT 1,
+      imageUrl TEXT,
+      isVegetarian BOOLEAN DEFAULT TRUE,
+      isSpecial BOOLEAN DEFAULT FALSE,
+      timings VARCHAR(100),
+      status VARCHAR(50) NOT NULL DEFAULT 'PUBLISHED',
+      createdBy VARCHAR(255) DEFAULT 'Hostel Administration',
+      updatedBy VARCHAR(255) DEFAULT 'Hostel Administration',
+      createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_food_items_day_meal ON food_menu_items(dayOfWeek, mealType);
+    CREATE INDEX IF NOT EXISTS idx_food_items_date ON food_menu_items(applicableDate);
+    CREATE INDEX IF NOT EXISTS idx_food_items_status ON food_menu_items(status);
+    CREATE INDEX IF NOT EXISTS idx_food_items_order ON food_menu_items(displayOrder ASC, id ASC);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_food_items_unique
+      ON food_menu_items (LOWER(dayOfWeek), LOWER(mealType), LOWER(itemName), COALESCE(applicableDate, DATE '1970-01-01'));
+  `).catch((err) => { console.error('Food tables creation notice:', err.message); });
+
+  // Seed default 7-day food menu if empty
+  const { rows: menuCountRows } = await db.query('SELECT COUNT(*) as count FROM food_menu');
+  if (parseInt(menuCountRows[0].count) === 0) {
+    const defaultWeeklyMenu = [
+      // Monday
+      { dayOfWeek: 'Monday', mealType: 'Breakfast', items: 'Idli, Medu Vada, Coconut Chutney & Hot Sambhar', specialItem: null, timings: '7:30 AM - 9:30 AM', isVegetarian: true },
+      { dayOfWeek: 'Monday', mealType: 'Lunch', items: 'Steamed Rice, Tomato Dal, Bhendi Fry, Rasam & Curd', specialItem: null, timings: '12:30 PM - 2:30 PM', isVegetarian: true },
+      { dayOfWeek: 'Monday', mealType: 'Dinner', items: 'Hot Chapatis, Mix Veg Kurma, Steamed Rice, Dal & Curd', specialItem: null, timings: '7:30 PM - 9:30 PM', isVegetarian: true },
+
+      // Tuesday
+      { dayOfWeek: 'Tuesday', mealType: 'Breakfast', items: 'Mysore Bonda / Puri Bhaji with Chutney', specialItem: null, timings: '7:30 AM - 9:30 AM', isVegetarian: true },
+      { dayOfWeek: 'Tuesday', mealType: 'Lunch', items: 'Steamed Rice, Dosakaya Pappu, Aloo Fry, Sambar & Curd', specialItem: null, timings: '12:30 PM - 2:30 PM', isVegetarian: true },
+      { dayOfWeek: 'Tuesday', mealType: 'Dinner', items: 'Steamed Rice, Palak Dal, Rasam, Boiled Eggs / Paneer Curry & Curd', specialItem: 'Boiled Eggs / Paneer Curry', timings: '7:30 PM - 9:30 PM', isVegetarian: false },
+
+      // Wednesday
+      { dayOfWeek: 'Wednesday', mealType: 'Breakfast', items: 'Upma / Semiya with Peanut Chutney & Tea/Coffee', specialItem: null, timings: '7:30 AM - 9:30 AM', isVegetarian: true },
+      { dayOfWeek: 'Wednesday', mealType: 'Lunch', items: 'Steamed Rice, Majjiga Pulusu, Dondakaya Fry, Dal & Curd', specialItem: null, timings: '12:30 PM - 2:30 PM', isVegetarian: true },
+      { dayOfWeek: 'Wednesday', mealType: 'Dinner', items: 'Special Chicken Curry / Paneer Butter Masala, Chapatis, Steamed Rice & Curd', specialItem: 'Special Chicken Curry / Paneer Butter Masala', timings: '7:30 PM - 9:30 PM', isVegetarian: false },
+
+      // Thursday
+      { dayOfWeek: 'Thursday', mealType: 'Breakfast', items: 'Masala Dosa, Karam Dosa with Sambhar & Chutney', specialItem: null, timings: '7:30 AM - 9:30 AM', isVegetarian: true },
+      { dayOfWeek: 'Thursday', mealType: 'Lunch', items: 'Steamed Rice, Palakura Pappu, Gobi Fry, Rasam & Curd', specialItem: null, timings: '12:30 PM - 2:30 PM', isVegetarian: true },
+      { dayOfWeek: 'Thursday', mealType: 'Dinner', items: 'Bagara Rice, Veg Korma / Egg Masala, Chapatis & Curd', specialItem: 'Bagara Rice & Egg Masala', timings: '7:30 PM - 9:30 PM', isVegetarian: true },
+
+      // Friday
+      { dayOfWeek: 'Friday', mealType: 'Breakfast', items: 'Uggani / Upma with Mirchi Bajji & Chutney', specialItem: null, timings: '7:30 AM - 9:30 AM', isVegetarian: true },
+      { dayOfWeek: 'Friday', mealType: 'Lunch', items: 'Steamed Rice, Pappu Charu, Aratikaya Fry, Papad & Curd', specialItem: null, timings: '12:30 PM - 2:30 PM', isVegetarian: true },
+      { dayOfWeek: 'Friday', mealType: 'Dinner', items: 'Chapatis, Egg Masala / Veg Kurma, Steamed Rice, Rasam & Curd', specialItem: 'Egg Masala / Veg Kurma', timings: '7:30 PM - 9:30 PM', isVegetarian: false },
+
+      // Saturday
+      { dayOfWeek: 'Saturday', mealType: 'Breakfast', items: 'Hot Poha / Chapatis with Aloo Kurma', specialItem: null, timings: '7:30 AM - 9:30 AM', isVegetarian: true },
+      { dayOfWeek: 'Saturday', mealType: 'Lunch', items: 'Steamed Rice, Mudda Pappu, Avakaya Mango Pickle, Pure Ghee, Rasam & Curd', specialItem: 'Mudda Pappu & Avakaya with Ghee', timings: '12:30 PM - 2:30 PM', isVegetarian: true },
+      { dayOfWeek: 'Saturday', mealType: 'Dinner', items: 'Steamed Rice, Sambhar, Meal Maker Curry, Papad & Curd', specialItem: null, timings: '7:30 PM - 9:30 PM', isVegetarian: true },
+
+      // Sunday
+      { dayOfWeek: 'Sunday', mealType: 'Breakfast', items: 'Onion Dosa with Hot Sambhar & Ginger Chutney', specialItem: null, timings: '7:30 AM - 9:30 AM', isVegetarian: true },
+      { dayOfWeek: 'Sunday', mealType: 'Lunch', items: 'Special Chicken Dum Biryani / Veg Paneer Biryani, Mirchi Ka Salan, Onion Raitha & Sweet', specialItem: 'Special Sunday Biryani Feast', timings: '12:30 PM - 2:30 PM', isVegetarian: false },
+      { dayOfWeek: 'Sunday', mealType: 'Dinner', items: 'Steamed Rice, Pepper Rasam, Aloo Fry & Curd', specialItem: null, timings: '7:30 PM - 9:30 PM', isVegetarian: true }
+    ];
+
+    for (const item of defaultWeeklyMenu) {
+      await db.query(`
+        INSERT INTO food_menu (dayOfWeek, mealType, items, specialItem, timings, isVegetarian, status)
+        VALUES ($1, $2, $3, $4, $5, $6, 'PUBLISHED')
+        ON CONFLICT (dayOfWeek, mealType) DO NOTHING
+      `, [item.dayOfWeek, item.mealType, item.items, item.specialItem, item.timings, item.isVegetarian]);
+    }
+    console.log('Seeded standard 7-day South Indian weekly food menu.');
+  }
+
+  // Backfill structured individual items from food_menu if food_menu_items is empty
+  try {
+    const { rows: itemCntRows } = await db.query('SELECT COUNT(*)::int as count FROM food_menu_items');
+    if (parseInt(itemCntRows[0]?.count || 0, 10) === 0) {
+      const { rows: existingMenuRows } = await db.query('SELECT * FROM food_menu ORDER BY id ASC');
+      for (const fm of existingMenuRows) {
+        const day = fm.dayofweek || fm.dayOfWeek;
+        const meal = fm.mealtype || fm.mealType;
+        const rawItems = String(fm.items || '');
+        const parts = rawItems
+          .split(/,|\s+&\s+/)
+          .map(s => s.trim())
+          .filter(Boolean);
+        let order = 1;
+        for (const name of parts) {
+          const specialTxt = (fm.specialitem || fm.specialItem || '').toLowerCase();
+          const isSpec = specialTxt ? name.toLowerCase().includes(specialTxt.split('/')[0].trim()) : false;
+          await db.query(`
+            INSERT INTO food_menu_items (
+              dayOfWeek, mealType, itemName, description, applicableDate,
+              displayOrder, imageUrl, isVegetarian, isSpecial, timings, status, updatedBy
+            ) VALUES ($1, $2, $3, NULL, NULL, $4, $5, $6, $7, $8, $9, $10)
+            ON CONFLICT DO NOTHING
+          `, [
+            day,
+            meal,
+            name,
+            order++,
+            fm.imageurl || fm.imageUrl || null,
+            fm.isvegetarian !== false,
+            isSpec,
+            fm.timings || null,
+            fm.status || 'PUBLISHED',
+            fm.updatedby || fm.updatedBy || 'Hostel Administration'
+          ]);
+        }
+      }
+      console.log('Backfilled food_menu_items from weekly food_menu.');
+    }
+  } catch (err) {
+    console.error('Food items backfill notice:', err.message);
+  }
+
+  // Seed default mess configuration settings
+  const defaultMessSettings = [
+    { key: 'messEnabled', value: 'true' },
+    { key: 'messIncludedInRent', value: 'true' },
+    { key: 'messMonthlyFee', value: '2500' },
+    { key: 'breakfastTimings', value: '7:30 AM - 9:30 AM' },
+    { key: 'lunchTimings', value: '12:30 PM - 2:30 PM' },
+    { key: 'dinnerTimings', value: '7:30 PM - 9:30 PM' }
+  ];
+  for (const ms of defaultMessSettings) {
+    await db.query(`
+      INSERT INTO hostelSettings (key, value)
+      VALUES ($1, $2)
+      ON CONFLICT (key) DO NOTHING
+    `, [ms.key, ms.value]).catch(() => {});
+  }
+
+  // 18. Announcements Table (Phase 10)
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS announcements (
+      id SERIAL PRIMARY KEY,
+      title VARCHAR(255) NOT NULL,
+      content TEXT NOT NULL,
+      category VARCHAR(100) NOT NULL DEFAULT 'HOSTEL',
+      priority VARCHAR(50) NOT NULL DEFAULT 'Normal',
+      targetAudience VARCHAR(50) NOT NULL DEFAULT 'ALL',
+      isActive BOOLEAN NOT NULL DEFAULT TRUE,
+      postedBy VARCHAR(255) DEFAULT 'Hostel Administration',
+      startsAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      expiresAt TIMESTAMP,
+      createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_announcements_active ON announcements(isActive);
+    CREATE INDEX IF NOT EXISTS idx_announcements_category ON announcements(category);
+    CREATE INDEX IF NOT EXISTS idx_announcements_priority ON announcements(priority);
+    CREATE INDEX IF NOT EXISTS idx_announcements_created ON announcements(createdAt DESC);
+  `).catch((err) => { console.error('Announcements migration notice:', err.message); });
+
+  // Seed default announcements if empty
+  const { rows: annCountRows } = await db.query('SELECT COUNT(*) as count FROM announcements');
+  if (parseInt(annCountRows[0].count) === 0) {
+    const defaultAnnouncements = [
+      {
+        title: '🍳 Sunday Special Biryani Timing Updated',
+        content: 'Sunday Chicken Dum Biryani & Paneer Biryani lunch will be served from 12:30 PM to 2:30 PM. Please arrive on time in the dining block.',
+        category: 'DINING',
+        priority: 'Normal',
+        targetAudience: 'ALL',
+        postedBy: 'Mess Committee'
+      },
+      {
+        title: '💧 Water Supply & Overhead Pipeline Maintenance',
+        content: 'Scheduled overhead tank cleaning and pipeline maintenance this Saturday from 10:00 AM to 1:00 PM. Kindly plan your water usage accordingly.',
+        category: 'MAINTENANCE',
+        priority: 'Important',
+        targetAudience: 'ALL',
+        postedBy: 'Hostel Maintenance'
+      },
+      {
+        title: '📶 High-Speed 300 Mbps Wi-Fi Upgraded',
+        content: 'Local hostel optical fiber broadband has been upgraded to 300 Mbps across Floor 1, Floor 2, and Penthouse. Connect with the credentials posted in the block corridors.',
+        category: 'HOSTEL',
+        priority: 'Normal',
+        targetAudience: 'ALL',
+        postedBy: 'Hostel Administration'
+      }
+    ];
+
+    for (const ann of defaultAnnouncements) {
+      await db.query(`
+        INSERT INTO announcements (title, content, category, priority, targetAudience, postedBy, isActive)
+        VALUES ($1, $2, $3, $4, $5, $6, TRUE)
+      `, [ann.title, ann.content, ann.category, ann.priority, ann.targetAudience, ann.postedBy]);
+    }
+    console.log('Seeded default hostel announcements.');
+  }
+
+  // 19. Expenses Table (Phase 5 & Phase 11: Hostel Expenses, Accounting & Reports)
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS expenses (
+      id SERIAL PRIMARY KEY,
+      expenseNumber VARCHAR(100),
+      category VARCHAR(100) NOT NULL,
+      title VARCHAR(255) NOT NULL,
+      amount NUMERIC(12, 2) NOT NULL,
+      expenseDate DATE NOT NULL DEFAULT CURRENT_DATE,
+      billingMonth VARCHAR(50),
+      paymentMode VARCHAR(100) DEFAULT 'Cash',
+      paidTo VARCHAR(255),
+      vendorName VARCHAR(255),
+      invoiceRef VARCHAR(255),
+      referenceNumber VARCHAR(255),
+      paymentStatus VARCHAR(50) NOT NULL DEFAULT 'paid',
+      billUrl TEXT,
+      billPublicId VARCHAR(255),
+      notes TEXT,
+      recordedBy VARCHAR(255) DEFAULT 'Hostel Administration',
+      createdBy INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(expenseDate DESC);
+    CREATE INDEX IF NOT EXISTS idx_expenses_month ON expenses(billingMonth);
+    CREATE INDEX IF NOT EXISTS idx_expenses_category ON expenses(category);
+    ALTER TABLE expenses
+      ADD COLUMN IF NOT EXISTS expenseNumber VARCHAR(100),
+      ADD COLUMN IF NOT EXISTS billingMonth VARCHAR(50),
+      ADD COLUMN IF NOT EXISTS paidTo VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS vendorName VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS invoiceRef VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS referenceNumber VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS paymentStatus VARCHAR(50) DEFAULT 'paid',
+      ADD COLUMN IF NOT EXISTS billUrl TEXT,
+      ADD COLUMN IF NOT EXISTS billPublicId VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS recordedBy VARCHAR(255) DEFAULT 'Hostel Administration',
+      ADD COLUMN IF NOT EXISTS createdBy INTEGER REFERENCES users(id) ON DELETE SET NULL;
+    CREATE INDEX IF NOT EXISTS idx_expenses_status ON expenses(paymentStatus);
+  `).catch((err) => { console.error('Expenses table migration notice:', err.message); });
+
+  // Seed default operating expenses if empty
+  const { rows: expCountRows } = await db.query('SELECT COUNT(*) as count FROM expenses');
+  if (parseInt(expCountRows[0].count) === 0) {
+    const defaultExpenses = [
+      {
+        expenseNumber: 'EXP-2026-001',
+        category: 'Electricity & Utilities',
+        title: 'TSSPDCL Commercial Electricity Bill - Oct 2026',
+        amount: 14850,
+        expenseDate: '2026-10-10',
+        billingMonth: '2026-10',
+        paymentMode: 'NetBanking / UPI',
+        paidTo: 'Telangana Southern Power Distribution Co Ltd',
+        invoiceRef: 'TSSPDCL-OCT-8842',
+        notes: 'Monthly power consumption for Block A, B and Penthouse.'
+      },
+      {
+        expenseNumber: 'EXP-2026-002',
+        category: 'Water Supply & Tankers',
+        title: 'HMWSSB Water Tankers Refill (3 Loads)',
+        amount: 3600,
+        expenseDate: '2026-10-15',
+        billingMonth: '2026-10',
+        paymentMode: 'Cash / UPI',
+        paidTo: 'Sri Laxmi Water Tanker Services',
+        invoiceRef: 'SLW-412',
+        notes: 'Overhead tank refilling during pipeline maintenance.'
+      },
+      {
+        expenseNumber: 'EXP-2026-003',
+        category: 'Food & Provisions',
+        title: 'Wholesale Grocery & Rice Bags Supply',
+        amount: 32400,
+        expenseDate: '2026-10-02',
+        billingMonth: '2026-10',
+        paymentMode: 'Bank Transfer',
+        paidTo: 'Balaji Wholesale Kirana & General Stores',
+        invoiceRef: 'BWK-9921',
+        notes: 'Sonamasuri raw rice 5 bags, dal, edible oil tins & spices for mess.'
+      },
+      {
+        expenseNumber: 'EXP-2026-004',
+        category: 'Internet & Wi-Fi',
+        title: 'ACT Fibernet Commercial High-Speed 300 Mbps',
+        amount: 2850,
+        expenseDate: '2026-10-05',
+        billingMonth: '2026-10',
+        paymentMode: 'Auto-Debit',
+        paidTo: 'Atria Convergence Technologies Ltd',
+        invoiceRef: 'ACT-OCT-5510',
+        notes: 'Dedicated 300Mbps fiber internet connection for all resident floors.'
+      },
+      {
+        expenseNumber: 'EXP-2026-005',
+        category: 'Repairs & Maintenance',
+        title: 'Plumbing & Bathroom Fittings Repair',
+        amount: 2400,
+        expenseDate: '2026-10-18',
+        billingMonth: '2026-10',
+        paymentMode: 'UPI',
+        paidTo: 'Srinivas Sanitary Works',
+        invoiceRef: 'SAN-104',
+        notes: 'Replaced floor 2 flush valves and tap washers.'
+      },
+      {
+        expenseNumber: 'EXP-2026-006',
+        category: 'Staff Salaries & Wages',
+        title: 'Housekeeping Staff Monthly Wages',
+        amount: 18000,
+        expenseDate: '2026-10-05',
+        billingMonth: '2026-10',
+        paymentMode: 'Bank Transfer',
+        paidTo: 'Hostel Maintenance Staff',
+        invoiceRef: 'WAGE-OCT-26',
+        notes: 'Monthly cleaning, cooking assistance and floor maintenance.'
+      }
+    ];
+
+    for (const exp of defaultExpenses) {
+      await db.query(`
+        INSERT INTO expenses (expenseNumber, category, title, amount, expenseDate, billingMonth, paymentMode, paidTo, invoiceRef, notes)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      `, [exp.expenseNumber, exp.category, exp.title, exp.amount, exp.expenseDate, exp.billingMonth, exp.paymentMode, exp.paidTo, exp.invoiceRef, exp.notes]);
+    }
+    console.log('Seeded default hostel operating expenses.');
+  }
+
+  // 20. Visitors Table (Phase 11: Reports & Analytics)
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS visitors (
+      id SERIAL PRIMARY KEY,
+      studentId INTEGER REFERENCES students(id) ON DELETE SET NULL,
+      visitorName VARCHAR(255) NOT NULL,
+      phone VARCHAR(50) NOT NULL,
+      relation VARCHAR(100) NOT NULL DEFAULT 'Parent',
+      purpose VARCHAR(255) NOT NULL,
+      entryTime TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      exitTime TIMESTAMP,
+      idProofType VARCHAR(100) DEFAULT 'Aadhaar',
+      idProofNumber VARCHAR(100),
+      roomNumber VARCHAR(50),
+      gatePassNumber VARCHAR(100),
+      remarks TEXT,
+      recordedBy VARCHAR(255) DEFAULT 'Main Gate Security',
+      createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_visitors_entry ON visitors(entryTime DESC);
+    CREATE INDEX IF NOT EXISTS idx_visitors_student ON visitors(studentId);
+  `).catch((err) => { console.error('Visitors table migration notice:', err.message); });
+
+  // Seed default visitor logs if empty
+  const { rows: visCountRows } = await db.query('SELECT COUNT(*) as count FROM visitors');
+  if (parseInt(visCountRows[0].count) === 0) {
+    const { rows: firstStudent } = await db.query('SELECT s.id, r.roomNumber FROM students s LEFT JOIN rooms r ON s.roomId = r.id LIMIT 1');
+    const sId = firstStudent[0]?.id || null;
+    const rNo = firstStudent[0]?.roomnumber || '101';
+
+    const defaultVisitors = [
+      {
+        studentId: sId,
+        visitorName: 'M. Venkat Reddy',
+        phone: '9848012345',
+        relation: 'Father',
+        purpose: 'Semester college fee payment & meeting ward',
+        entryTime: '2026-10-18 10:15:00',
+        exitTime: '2026-10-18 12:45:00',
+        idProofType: 'Aadhaar Card',
+        idProofNumber: 'XXXX-XXXX-4589',
+        roomNumber: rNo,
+        gatePassNumber: 'GP-2026-001',
+        remarks: 'Allowed up to visitor lounge on Ground Floor.'
+      },
+      {
+        studentId: sId,
+        visitorName: 'R. Keshava Rao',
+        phone: '9701234567',
+        relation: 'Local Guardian',
+        purpose: 'Handover medicine and winter clothing',
+        entryTime: '2026-10-22 17:30:00',
+        exitTime: '2026-10-22 18:20:00',
+        idProofType: 'Driving License',
+        idProofNumber: 'TS-08-DL-9821',
+        roomNumber: rNo,
+        gatePassNumber: 'GP-2026-002',
+        remarks: 'Items verified at security desk.'
+      },
+      {
+        studentId: sId,
+        visitorName: 'S. Tarun Kumar',
+        phone: '9123456780',
+        relation: 'Friend / Classmate',
+        purpose: 'Engineering Group Study & Project work',
+        entryTime: '2026-10-25 14:00:00',
+        exitTime: '2026-10-25 17:00:00',
+        idProofType: 'College ID Card',
+        idProofNumber: 'AURORA-24-CS-042',
+        roomNumber: rNo,
+        gatePassNumber: 'GP-2026-003',
+        remarks: 'Study allowed in Library / Visitor Zone.'
+      }
+    ];
+
+    for (const vis of defaultVisitors) {
+      await db.query(`
+        INSERT INTO visitors (studentId, visitorName, phone, relation, purpose, entryTime, exitTime, idProofType, idProofNumber, roomNumber, gatePassNumber, remarks)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+      `, [vis.studentId, vis.visitorName, vis.phone, vis.relation, vis.purpose, vis.entryTime, vis.exitTime, vis.idProofType, vis.idProofNumber, vis.roomNumber, vis.gatePassNumber, vis.remarks]);
+    }
+    console.log('Seeded default visitor logs.');
+  }
+
+  // 21. Create Performance Indexes
   await db.query(`
     CREATE INDEX IF NOT EXISTS idx_beds_roomid ON beds(roomId);
     CREATE INDEX IF NOT EXISTS idx_beds_status ON beds(status);
@@ -370,6 +1265,8 @@ async function initializeDatabase(db) {
     CREATE INDEX IF NOT EXISTS idx_students_roomid ON students(roomId);
     CREATE INDEX IF NOT EXISTS idx_students_bedid ON students(bedId);
     CREATE INDEX IF NOT EXISTS idx_students_userid ON students(userId);
+    CREATE INDEX IF NOT EXISTS idx_students_submittedat ON students(submittedAt DESC);
+    CREATE INDEX IF NOT EXISTS idx_students_createdat ON students(createdAt DESC);
     CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(expenseDate);
     CREATE INDEX IF NOT EXISTS idx_expenses_category ON expenses(category);
     CREATE INDEX IF NOT EXISTS idx_expenses_status ON expenses(paymentStatus);
@@ -462,14 +1359,6 @@ async function initializeDatabase(db) {
     }
   }
 
-  // Seed sample students if empty (DISABLED to start with clean real admission workflow)
-  if (false) {
-    await db.query('BEGIN');
-    try {
-      const mockStudents = [];
-    } catch (_) {}
-  }
-
   // Seed default hostel settings if empty
   const { rows: settingsCounts } = await db.query('SELECT COUNT(*) as count FROM hostelSettings');
   if (parseInt(settingsCounts[0].count) === 0) {
@@ -488,103 +1377,6 @@ async function initializeDatabase(db) {
       console.log('Seeded default hostel settings.');
     } catch (err) {
       console.error('Settings Seeding Error:', err);
-    }
-  }
-
-  // Seed sample initial expenses if empty
-  const { rows: expenseCounts } = await db.query('SELECT COUNT(*) as count FROM expenses').catch(() => ({ rows: [{ count: 0 }] }));
-  if (expenseCounts && parseInt(expenseCounts[0].count) === 0) {
-    try {
-      const sampleExpenses = [
-        {
-          title: 'TSSPDCL Monthly Commercial Electricity Bill',
-          category: 'Electricity',
-          amount: 14850.00,
-          expenseDate: new Date().toISOString().slice(0, 10),
-          vendorName: 'Southern Power Distribution Co.',
-          paymentMode: 'UPI',
-          referenceNumber: 'TXN-ELEC-98201',
-          paymentStatus: 'paid',
-          notes: 'Hostel Main Block + Penthouse meters'
-        },
-        {
-          title: 'Drinking Water Tanker Delivery (4 Tankers)',
-          category: 'Water',
-          amount: 3600.00,
-          expenseDate: new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10),
-          vendorName: 'Sri Sai Water Supply',
-          paymentMode: 'Cash',
-          referenceNumber: 'REC-WAT-4410',
-          paymentStatus: 'paid',
-          notes: 'RO filtration tank refilling'
-        },
-        {
-          title: 'Weekly Vegetable & Grocery Provisioning',
-          category: 'Food',
-          amount: 22400.00,
-          expenseDate: new Date(Date.now() - 5 * 86400000).toISOString().slice(0, 10),
-          vendorName: 'Sri Venkateshwara Wholesale Traders',
-          paymentMode: 'Bank Transfer',
-          referenceNumber: 'NEFT-FOOD-87291',
-          paymentStatus: 'paid',
-          notes: 'Rice, dal, oil, cooking gas cylinders, fresh veggies'
-        },
-        {
-          title: 'Cook & Kitchen Assistant Monthly Wages',
-          category: 'Salaries',
-          amount: 28000.00,
-          expenseDate: new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10),
-          vendorName: 'Hostel Kitchen Staff',
-          paymentMode: 'Bank Transfer',
-          referenceNumber: 'SAL-OCT-01',
-          paymentStatus: 'paid',
-          notes: 'Head cook + 2 assistants'
-        },
-        {
-          title: 'Hostel Cleaning & Housekeeping Supplies',
-          category: 'Cleaning',
-          amount: 3250.00,
-          expenseDate: new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10),
-          vendorName: 'Balaji Supermart',
-          paymentMode: 'UPI',
-          referenceNumber: 'UPI-CLN-1029',
-          paymentStatus: 'paid',
-          notes: 'Disinfectants, mops, phenyl, dustbins'
-        },
-        {
-          title: 'Plumbing Repairs & Bathroom Tap Replacements',
-          category: 'Maintenance',
-          amount: 4500.00,
-          expenseDate: new Date(Date.now() - 12 * 86400000).toISOString().slice(0, 10),
-          vendorName: 'Ghatkesar Plumbing Works',
-          paymentMode: 'Cash',
-          referenceNumber: 'VOUCH-MNT-51',
-          paymentStatus: 'paid',
-          notes: 'Floor 1 & 2 washroom fixture maintenance'
-        },
-        {
-          title: 'ACT Fibernet Commercial High-Speed Wi-Fi',
-          category: 'Others',
-          amount: 2360.00,
-          expenseDate: new Date(Date.now() - 15 * 86400000).toISOString().slice(0, 10),
-          vendorName: 'ACT Fibernet Corp',
-          paymentMode: 'UPI',
-          referenceNumber: 'ACT-OCT-9902',
-          paymentStatus: 'paid',
-          notes: '300 Mbps unlimited plan with 4 mesh routers'
-        }
-      ];
-
-      for (const exp of sampleExpenses) {
-        await db.query(
-          `INSERT INTO expenses (title, category, amount, expenseDate, vendorName, paymentMode, referenceNumber, paymentStatus, notes)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-          [exp.title, exp.category, exp.amount, exp.expenseDate, exp.vendorName, exp.paymentMode, exp.referenceNumber, exp.paymentStatus, exp.notes]
-        );
-      }
-      console.log('Seeded sample hostel expenses across all operational categories.');
-    } catch (err) {
-      console.error('Expense Seeding Error:', err.message);
     }
   }
 }

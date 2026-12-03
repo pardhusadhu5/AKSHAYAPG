@@ -27,9 +27,9 @@ async function getExpenses(req, res) {
       const searchPattern = `%${search.trim()}%`;
       conditions.push(`(
         title ILIKE $${paramIndex} OR 
-        vendorName ILIKE $${paramIndex} OR 
-        referenceNumber ILIKE $${paramIndex} OR 
-        notes ILIKE $${paramIndex}
+        COALESCE(vendorName, paidTo, '') ILIKE $${paramIndex} OR 
+        COALESCE(referenceNumber, invoiceRef, '') ILIKE $${paramIndex} OR 
+        COALESCE(notes, '') ILIKE $${paramIndex}
       )`);
       params.push(searchPattern);
       paramIndex++;
@@ -78,15 +78,15 @@ async function getExpenses(req, res) {
         category,
         amount,
         TO_CHAR(expenseDate, 'YYYY-MM-DD') AS "expenseDate",
-        vendorName,
-        paymentMode,
-        referenceNumber,
-        paymentStatus,
-        billUrl,
-        billPublicId,
+        COALESCE(vendorName, paidTo) AS "vendorName",
+        paymentMode AS "paymentMode",
+        COALESCE(referenceNumber, invoiceRef) AS "referenceNumber",
+        COALESCE(paymentStatus, 'paid') AS "paymentStatus",
+        billUrl AS "billUrl",
+        billPublicId AS "billPublicId",
         notes,
-        createdAt,
-        updatedAt
+        createdAt AS "createdAt",
+        updatedAt AS "updatedAt"
       FROM expenses
       ${whereClause}
       ORDER BY expenseDate DESC, id DESC
@@ -324,6 +324,9 @@ async function addExpense(req, res) {
     }
 
     const createdBy = req.user && req.user.id ? req.user.id : null;
+    const cleanVendor = vendorName ? vendorName.trim() : null;
+    const cleanRef = referenceNumber ? referenceNumber.trim() : null;
+    const billingMonth = String(finalDate).slice(0, 7);
 
     const query = `
       INSERT INTO expenses (
@@ -331,30 +334,33 @@ async function addExpense(req, res) {
         category,
         amount,
         expenseDate,
+        billingMonth,
         vendorName,
+        paidTo,
         paymentMode,
         referenceNumber,
+        invoiceRef,
         paymentStatus,
         billUrl,
         billPublicId,
         notes,
         createdBy
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
       RETURNING 
         id,
         title,
         category,
         amount,
         TO_CHAR(expenseDate, 'YYYY-MM-DD') AS "expenseDate",
-        vendorName,
-        paymentMode,
-        referenceNumber,
-        paymentStatus,
-        billUrl,
-        billPublicId,
+        COALESCE(vendorName, paidTo) AS "vendorName",
+        paymentMode AS "paymentMode",
+        COALESCE(referenceNumber, invoiceRef) AS "referenceNumber",
+        COALESCE(paymentStatus, 'paid') AS "paymentStatus",
+        billUrl AS "billUrl",
+        billPublicId AS "billPublicId",
         notes,
-        createdAt,
-        updatedAt
+        createdAt AS "createdAt",
+        updatedAt AS "updatedAt"
     `;
 
     const { rows } = await db.query(query, [
@@ -362,9 +368,12 @@ async function addExpense(req, res) {
       finalCategory,
       numAmount,
       finalDate,
-      vendorName ? vendorName.trim() : null,
+      billingMonth,
+      cleanVendor,
+      cleanVendor,
       finalMode,
-      referenceNumber ? referenceNumber.trim() : null,
+      cleanRef,
+      cleanRef,
       finalStatus,
       billUrl,
       billPublicId,
@@ -424,13 +433,13 @@ async function updateExpense(req, res) {
     const currentExpenseDate = current.expensedate || current.expenseDate;
     const finalDate = (expenseDate !== undefined && expenseDate !== null && String(expenseDate).trim()) ? String(expenseDate).trim() : currentExpenseDate;
 
-    const currentVendor = current.vendorname || current.vendorName;
+    const currentVendor = current.vendorname || current.vendorName || current.paidto || current.paidTo;
     const finalVendor = vendorName !== undefined ? (vendorName ? vendorName.trim() : null) : currentVendor;
 
     const currentMode = current.paymentmode || current.paymentMode || 'Cash';
     const finalMode = (paymentMode !== undefined && paymentMode.trim()) ? paymentMode.trim() : currentMode;
 
-    const currentRef = current.referencenumber || current.referenceNumber;
+    const currentRef = current.referencenumber || current.referenceNumber || current.invoiceref || current.invoiceRef;
     const finalRef = referenceNumber !== undefined ? (referenceNumber ? referenceNumber.trim() : null) : currentRef;
 
     const currentStatus = current.paymentstatus || current.paymentStatus || 'paid';
@@ -456,36 +465,41 @@ async function updateExpense(req, res) {
       }
     }
 
+    const finalBillingMonth = String(finalDate).slice(0, 7);
+
     const query = `
       UPDATE expenses SET
         title = $1,
         category = $2,
         amount = $3,
         expenseDate = $4,
-        vendorName = $5,
-        paymentMode = $6,
-        referenceNumber = $7,
-        paymentStatus = $8,
-        billUrl = $9,
-        billPublicId = $10,
-        notes = $11,
+        billingMonth = $5,
+        vendorName = $6,
+        paidTo = $7,
+        paymentMode = $8,
+        referenceNumber = $9,
+        invoiceRef = $10,
+        paymentStatus = $11,
+        billUrl = $12,
+        billPublicId = $13,
+        notes = $14,
         updatedAt = CURRENT_TIMESTAMP
-      WHERE id = $12
+      WHERE id = $15
       RETURNING 
         id,
         title,
         category,
         amount,
         TO_CHAR(expenseDate, 'YYYY-MM-DD') AS "expenseDate",
-        vendorName,
-        paymentMode,
-        referenceNumber,
-        paymentStatus,
-        billUrl,
-        billPublicId,
+        COALESCE(vendorName, paidTo) AS "vendorName",
+        paymentMode AS "paymentMode",
+        COALESCE(referenceNumber, invoiceRef) AS "referenceNumber",
+        COALESCE(paymentStatus, 'paid') AS "paymentStatus",
+        billUrl AS "billUrl",
+        billPublicId AS "billPublicId",
         notes,
-        createdAt,
-        updatedAt
+        createdAt AS "createdAt",
+        updatedAt AS "updatedAt"
     `;
 
     const { rows } = await db.query(query, [
@@ -493,8 +507,11 @@ async function updateExpense(req, res) {
       finalCategory,
       numAmount,
       finalDate,
+      finalBillingMonth,
+      finalVendor,
       finalVendor,
       finalMode,
+      finalRef,
       finalRef,
       finalStatus,
       billUrl,
@@ -605,12 +622,12 @@ async function exportExpensesCsv(req, res) {
         TO_CHAR(expenseDate, 'YYYY-MM-DD') AS "expenseDate",
         title,
         category,
-        vendorName,
-        paymentMode,
-        referenceNumber,
-        paymentStatus,
+        COALESCE(vendorName, paidTo) AS "vendorName",
+        paymentMode AS "paymentMode",
+        COALESCE(referenceNumber, invoiceRef) AS "referenceNumber",
+        COALESCE(paymentStatus, 'paid') AS "paymentStatus",
         amount,
-        billUrl,
+        billUrl AS "billUrl",
         notes
       FROM expenses
       ${whereClause}

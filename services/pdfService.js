@@ -68,11 +68,12 @@ function generateReceiptPDF(data) {
         .font('Helvetica-Bold')
         .text(`STATUS: ${data.status ? data.status.toUpperCase() : 'PAID'}`, 65, statusY + 12);
 
+      const isGateway = Boolean(data.gatewayOrderId || data.gatewayPaymentId);
       doc
         .fillColor('#047857')
         .fontSize(10)
         .font('Helvetica')
-        .text(`Verified Gateway Payment`, 50, statusY + 13, { align: 'right', width: doc.page.width - 115 });
+        .text(isGateway ? 'Verified Gateway Payment' : 'Admin Verified Payment Receipt', 50, statusY + 13, { align: 'right', width: doc.page.width - 115 });
 
       // Student & Stay Details Section
       const studentY = 185;
@@ -90,7 +91,9 @@ function generateReceiptPDF(data) {
 
       const details = [
         { label: 'Student Name:', val: data.studentName || 'N/A' },
-        { label: 'Student ID / Reg No:', val: `STU-${data.studentId || 'N/A'}` },
+        { label: 'Student ID / Reg No:', val: `${data.studentId || 'N/A'}` },
+        { label: 'Invoice Number:', val: data.invoiceNumber || 'N/A' },
+        { label: 'Payment Date:', val: data.paymentDate || data.date || 'N/A' },
         { label: 'Mobile Number:', val: data.phone || 'N/A' },
         { label: 'Room & Bed:', val: `Room ${data.roomNumber || 'N/A'} (Bed ${data.bedNumber || 'N/A'})` },
         { label: 'Floor:', val: data.floor || 'Ground Floor' },
@@ -174,21 +177,23 @@ function generateReceiptPDF(data) {
       // Transaction Reference Box
       const refY = totalY + 40;
       doc
-        .rect(50, refY, doc.page.width - 100, 50)
+        .rect(50, refY, doc.page.width - 100, 62)
         .fill('#F1F5F9');
 
       doc
         .fillColor('#475569')
         .fontSize(8)
         .font('Helvetica-Bold')
-        .text('GATEWAY ORDER ID:', 65, refY + 12)
-        .text('GATEWAY PAYMENT ID:', 65, refY + 28);
+        .text(isGateway ? 'GATEWAY ORDER ID:' : 'UPI TRANSACTION ID / UTR:', 65, refY + 12)
+        .text(isGateway ? 'GATEWAY PAYMENT ID:' : 'ADMIN VERIFIED BY:', 65, refY + 28)
+        .text('RECEIPT GENERATED AT:', 65, refY + 44);
 
       doc
         .fillColor(darkSlate)
         .font('Helvetica')
-        .text(data.gatewayOrderId || 'order_N/A', 170, refY + 12)
-        .text(data.gatewayPaymentId || data.transactionId || 'pay_N/A', 170, refY + 28);
+        .text(isGateway ? (data.gatewayOrderId || 'order_N/A') : (data.referenceNumber || data.transactionId || 'Verified QR Payment'), 195, refY + 12)
+        .text(isGateway ? (data.gatewayPaymentId || data.transactionId || 'pay_N/A') : `${data.reviewedBy || 'Hostel Admin'}${data.reviewedAt ? ' on ' + data.reviewedAt : ''}`, 195, refY + 28)
+        .text(data.date || new Date().toISOString().split('T')[0], 195, refY + 44);
 
       // Authorized Seal / Sign Footer
       const footerY = doc.page.height - 130;
