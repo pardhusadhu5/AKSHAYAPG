@@ -1333,10 +1333,10 @@
     }
 
     /* ========================================================
-       ROOM SETUP MODAL (MODERN SAAS DESIGN)
+       ROOM SETUP MODAL (CLEAN SAAS MODAL LAYOUT)
        ======================================================== */
     #roomDetailsModal .rs-modal-card {
-      max-width: 1020px !important;
+      max-width: 960px !important;
       width: 96% !important;
       max-height: 92vh !important;
       padding: 0 !important;
@@ -1346,242 +1346,118 @@
       border-radius: 16px !important;
       border: 1px solid #e2e8f0;
       background: #ffffff;
-      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24);
     }
     .rs-modal-header {
-      padding: 18px 24px;
+      padding: 20px 26px 14px 26px;
       background: #ffffff;
-      border-bottom: 1px solid #e2e8f0;
+      border-bottom: 1px solid #f1f5f9;
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
       gap: 16px;
       flex-shrink: 0;
     }
-    .rs-header-left {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      min-width: 0;
-      flex: 1;
-    }
-    .rs-room-icon {
-      width: 48px;
-      height: 48px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, var(--primary-deep), var(--primary-brand));
-      color: #ffffff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      box-shadow: 0 6px 14px rgba(0, 77, 71, 0.18);
-    }
-    .rs-room-title-wrap {
-      min-width: 0;
-      flex: 1;
-    }
-    .rs-room-title-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .rs-room-title-row h3 {
+    .rs-modal-header h3 {
       margin: 0;
       font-size: 1.35rem;
       font-weight: 800;
-      color: var(--primary-deep);
+      color: var(--dark-slate);
       letter-spacing: -0.3px;
       line-height: 1.2;
     }
-    .rs-meta-pills {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-top: 6px;
-    }
-    .rs-meta-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 3px 10px;
-      border-radius: 999px;
-      background: #f1f5f9;
-      color: #334155;
-      border: 1px solid #e2e8f0;
-      font-size: 0.75rem;
-      font-weight: 600;
-      white-space: nowrap;
-    }
-    .rs-meta-chip i {
-      width: 13px;
-      height: 13px;
-      color: var(--primary-brand);
-    }
-    .rs-status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 3px 11px;
-      border-radius: 999px;
-      font-size: 0.74rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-      white-space: nowrap;
-    }
-    .rs-status-pill.Available { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
-    .rs-status-pill.Partially { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
-    .rs-status-pill.Full { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
-    .rs-status-pill.Maintenance { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
     .rs-close-btn {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      border: 1px solid #e2e8f0;
-      background: #f8fafc;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
       color: #64748b;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
       flex-shrink: 0;
+      font-size: 1.35rem;
       transition: all 0.15s ease;
     }
     .rs-close-btn:hover {
       background: #fef2f2;
       color: #dc2626;
-      border-color: #fecaca;
     }
 
     .rs-modal-body {
       flex: 1;
       overflow-y: auto;
-      padding: 20px 24px;
-      background: #f8fafc;
+      padding: 18px 26px 20px 26px;
+      background: #ffffff;
       display: flex;
       flex-direction: column;
-      gap: 18px;
-    }
-    .rs-section-card {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 18px 20px;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
-    }
-    .rs-section-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-      margin-bottom: 14px;
-    }
-    .rs-section-title {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      margin: 0;
-      font-size: 0.95rem;
-      font-weight: 800;
-      color: var(--dark-slate);
-      letter-spacing: -0.1px;
-    }
-    .rs-section-title i {
-      width: 17px;
-      height: 17px;
-      color: var(--primary-brand);
-    }
-    .rs-count-pill {
-      font-size: 0.74rem;
-      font-weight: 700;
-      padding: 3px 10px;
-      border-radius: 999px;
-      background: #f1f5f9;
-      color: #475569;
-      border: 1px solid #e2e8f0;
+      gap: 20px;
     }
 
-    /* Overview KPI Cards */
-    .rs-overview-grid {
+    /* Top Summary Bar (4-Column Mint-Tinted Box) */
+    .rs-summary-bar {
+      background: #f0fdfa;
+      border: 1px solid #ccfbf1;
+      border-radius: 12px;
+      padding: 15px 18px 12px 18px;
+    }
+    .rs-summary-grid {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
-      margin-bottom: 14px;
+      gap: 14px;
     }
-    .rs-kpi-card {
-      padding: 14px 16px;
-      border-radius: 10px;
-      border: 1px solid #e2e8f0;
-      background: #ffffff;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    .rs-summary-col {
+      position: relative;
+      padding-right: 10px;
+      border-right: 1px solid rgba(15, 118, 110, 0.12);
     }
-    .rs-kpi-card:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+    .rs-summary-col:last-child {
+      border-right: none;
+      padding-right: 0;
     }
-    .rs-kpi-card.kpi-total { background: #f8fafc; border-color: #e2e8f0; }
-    .rs-kpi-card.kpi-occupied { background: #fef2f2; border-color: #fecaca; }
-    .rs-kpi-card.kpi-available { background: #f0fdf4; border-color: #bbf7d0; }
-    .rs-kpi-card.kpi-rent { background: #f0fdfa; border-color: #99f6e4; }
-    .rs-kpi-label {
-      font-size: 0.72rem;
+    .rs-summary-label {
+      font-size: 0.68rem;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.45px;
+      letter-spacing: 0.55px;
       color: #64748b;
       margin-bottom: 4px;
     }
-    .rs-kpi-value {
-      font-size: 1.35rem;
+    .rs-summary-value {
+      font-size: 0.94rem;
       font-weight: 800;
-      line-height: 1.1;
-      color: var(--dark-slate);
+      color: #0f172a;
+      line-height: 1.3;
     }
-    .rs-kpi-card.kpi-occupied .rs-kpi-value { color: #b91c1c; }
-    .rs-kpi-card.kpi-available .rs-kpi-value { color: #047857; }
-    .rs-kpi-card.kpi-rent .rs-kpi-value { color: var(--primary-deep); }
-    .rs-kpi-icon {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
-      display: flex;
+    .rs-summary-value.is-teal {
+      color: #0f766e;
+    }
+    .rs-status-text {
+      display: inline-flex;
       align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
+      gap: 5px;
+      font-size: 0.94rem;
+      font-weight: 800;
     }
-    .kpi-total .rs-kpi-icon { background: #e2e8f0; color: #334155; }
-    .kpi-occupied .rs-kpi-icon { background: #fee2e2; color: #dc2626; }
-    .kpi-available .rs-kpi-icon { background: #dcfce7; color: #059669; }
-    .kpi-rent .rs-kpi-icon { background: #ccfbf1; color: #0f766e; }
+    .rs-status-text.Available { color: #047857; }
+    .rs-status-text.Partially { color: #b45309; }
+    .rs-status-text.Full { color: #0f172a; }
+    .rs-status-text.Maintenance { color: #64748b; }
 
-    /* Occupancy Progress Bar */
-    .rs-progress-box {
-      padding: 12px 14px;
-      border-radius: 10px;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-    }
-    .rs-progress-meta {
+    .rs-progress-inline {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(15, 118, 110, 0.1);
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      font-size: 0.78rem;
-      margin-bottom: 8px;
+      gap: 12px;
     }
     .rs-progress-track {
-      height: 8px;
-      width: 100%;
-      background: #e2e8f0;
+      flex: 1;
+      height: 6px;
+      background: rgba(15, 118, 110, 0.12);
       border-radius: 999px;
       overflow: hidden;
     }
@@ -1591,152 +1467,173 @@
       border-radius: 999px;
       transition: width 0.35s ease, background-color 0.25s ease;
     }
+    .rs-progress-pct {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #0f766e;
+      white-space: nowrap;
+    }
 
-    /* Bed Allocation Grid & Cards */
-    .rs-legend-row {
+    /* Section Headings */
+    .rs-block-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .rs-section-head {
       display: flex;
       align-items: center;
-      gap: 10px;
+      justify-content: space-between;
+      gap: 12px;
       flex-wrap: wrap;
-      font-size: 0.74rem;
-      font-weight: 600;
-      color: #475569;
     }
-    .rs-legend-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
+    .rs-section-title {
+      margin: 0;
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #1e293b;
     }
-    .rs-legend-dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
+    .rs-meta-note {
+      font-size: 0.75rem;
+      color: #64748b;
+      font-weight: 500;
     }
+
+    /* Bed Details 5-Column Horizontal Cards */
     .rs-bed-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 12px;
     }
     .rs-bed-card {
-      border-radius: 12px;
-      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      border: 1.5px solid #e2e8f0;
       background: #ffffff;
-      padding: 14px;
+      padding: 16px 10px 12px 10px;
+      min-height: 106px;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      gap: 10px;
-      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 6px;
       position: relative;
-      overflow: hidden;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
     }
     .rs-bed-card:hover {
       transform: translateY(-2px);
-      box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
-    }
-    .rs-bed-card.is-available {
-      border-color: #86efac;
-      background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 60%);
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.07);
     }
     .rs-bed-card.is-occupied {
       border-color: #fca5a5;
-      background: linear-gradient(180deg, #fef2f2 0%, #ffffff 55%);
+      background: #fef7f7;
+    }
+    .rs-bed-card.is-available {
+      border-color: #86efac;
+      background: #f0fdf4;
     }
     .rs-bed-card.is-maintenance {
       border: 1.5px dashed #f59e0b;
-      background: linear-gradient(180deg, #fffbeb 0%, #ffffff 65%);
+      background: #fffbeb;
     }
     .rs-bed-card.is-reserved {
       border-color: #93c5fd;
-      background: linear-gradient(180deg, #eff6ff 0%, #ffffff 60%);
+      background: #eff6ff;
     }
-    .rs-bed-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+    .rs-bed-corner-badge {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      font-size: 0.6rem;
+      font-weight: 700;
+      text-transform: lowercase;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #ffffff;
+      color: #b91c1c;
+      border: 1px solid #fca5a5;
+      line-height: 1.3;
     }
-    .rs-bed-number {
-      font-size: 0.9rem;
+    .rs-bed-corner-badge.available { color: #047857; border-color: #86efac; }
+    .rs-bed-corner-badge.maintenance { color: #b45309; border-color: #fcd34d; }
+    .rs-bed-corner-badge.reserved { color: #1d4ed8; border-color: #93c5fd; }
+
+    .rs-bed-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #334155;
+      margin-top: 2px;
+    }
+    .rs-bed-occupant {
+      font-size: 0.84rem;
       font-weight: 800;
-      color: var(--dark-slate);
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
+      color: #0f172a;
+      text-transform: uppercase;
+      letter-spacing: 0.2px;
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .rs-bed-badge {
-      font-size: 0.67rem;
+    .rs-bed-state-pill {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.7rem;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.4px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      white-space: nowrap;
+      letter-spacing: 0.3px;
     }
-    .rs-bed-badge.available { background: #dcfce7; color: #15803d; }
-    .rs-bed-badge.occupied { background: #fee2e2; color: #b91c1c; }
-    .rs-bed-badge.maintenance { background: #fef3c7; color: #b45309; }
-    .rs-bed-badge.reserved { background: #dbeafe; color: #1d4ed8; }
-    .rs-bed-body {
-      min-height: 36px;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-    }
-    .rs-bed-student {
-      font-size: 0.85rem;
-      font-weight: 700;
-      color: #0f172a;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .rs-bed-sub {
-      font-size: 0.74rem;
-      color: #64748b;
-      margin-top: 2px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+    .rs-bed-state-pill.occupied { background: #fee2e2; color: #b91c1c; }
+    .rs-bed-state-pill.available { background: #dcfce7; color: #15803d; }
+    .rs-bed-state-pill.maintenance { background: #fef3c7; color: #b45309; }
+    .rs-bed-state-pill.reserved { background: #dbeafe; color: #1d4ed8; }
+
     .rs-bed-actions {
       display: flex;
-      gap: 6px;
-      padding-top: 8px;
-      border-top: 1px solid rgba(15, 23, 42, 0.06);
-    }
-    .rs-bed-btn {
-      flex: 1;
-      height: 30px;
-      padding: 0 8px;
-      border-radius: 7px;
-      font-size: 0.74rem;
-      font-weight: 600;
-      display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 4px;
-      cursor: pointer;
-      border: 1px solid #cbd5e1;
+      gap: 6px;
+      margin-top: 4px;
+      width: 100%;
+    }
+    .rs-bed-pill-btn {
+      padding: 3px 11px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 600;
       background: #ffffff;
       color: #334155;
+      border: 1px solid #cbd5e1;
+      cursor: pointer;
       white-space: nowrap;
       transition: all 0.15s ease;
     }
-    .rs-bed-btn i { width: 12px; height: 12px; flex-shrink: 0; }
-    .rs-bed-btn:hover { background: #f8fafc; border-color: #94a3b8; }
-    .rs-bed-btn.btn-view { border-color: #99f6e4; color: #0f766e; background: #f0fdfa; }
-    .rs-bed-btn.btn-view:hover { background: #ccfbf1; }
-    .rs-bed-btn.btn-change { border-color: #bfdbfe; color: #1d4ed8; background: #eff6ff; }
-    .rs-bed-btn.btn-change:hover { background: #dbeafe; }
-    .rs-bed-btn.btn-alloc { border-color: var(--primary-brand); color: #ffffff; background: var(--primary-brand); }
-    .rs-bed-btn.btn-alloc:hover { background: var(--primary-deep); }
-    .rs-bed-btn.btn-maint { border-color: #fde68a; color: #b45309; background: #fffbeb; }
-    .rs-bed-btn.btn-maint:hover { background: #fef3c7; }
-    .rs-bed-btn.btn-release { border-color: #a7f3d0; color: #047857; background: #ecfdf5; }
-    .rs-bed-btn.btn-release:hover { background: #d1fae5; }
+    .rs-bed-pill-btn:hover {
+      background: #f8fafc;
+      border-color: #94a3b8;
+    }
+    .rs-bed-pill-btn.occ-btn {
+      border-color: #fca5a5;
+      color: #334155;
+    }
+    .rs-bed-pill-btn.occ-btn:hover {
+      background: #fef2f2;
+      border-color: #ef4444;
+      color: #b91c1c;
+    }
+    .rs-bed-pill-btn.alloc-btn {
+      background: #0f766e;
+      border-color: #0f766e;
+      color: #ffffff;
+    }
+    .rs-bed-pill-btn.alloc-btn:hover {
+      background: #115e59;
+    }
 
-    /* Assigned Students & History Tables */
+    /* Tables: Assigned Students & History */
     .rs-table-wrap {
       width: 100%;
       overflow-x: auto;
@@ -1746,7 +1643,7 @@
     }
     .rs-table {
       width: 100%;
-      min-width: 680px;
+      min-width: 660px;
       border-collapse: collapse;
       font-size: 0.82rem;
     }
@@ -1755,21 +1652,24 @@
       color: #475569;
       font-size: 0.7rem;
       font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      padding: 10px 12px;
+      padding: 10px 14px;
       border-bottom: 1px solid #e2e8f0;
       white-space: nowrap;
       text-align: left;
     }
+    .rs-table.is-uppercase-head thead th {
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
     .rs-table tbody td {
-      padding: 11px 12px;
+      padding: 11px 14px;
       border-bottom: 1px solid #f1f5f9;
       vertical-align: middle;
       color: #1e293b;
     }
     .rs-table tbody tr:last-child td { border-bottom: none; }
     .rs-table tbody tr:hover td { background: #f8fafc; }
+
     .rs-student-actions {
       display: inline-flex;
       align-items: center;
@@ -1778,44 +1678,39 @@
       white-space: nowrap;
     }
     .rs-btn-transfer {
-      padding: 5px 10px;
+      padding: 4px 12px;
       font-size: 0.74rem;
       font-weight: 600;
-      border-radius: 6px;
-      border: 1px solid #93c5fd;
-      background: #eff6ff;
-      color: #1d4ed8;
+      border-radius: 999px;
+      border: 1px solid #0d9488;
+      background: #ffffff;
+      color: #0f766e;
       cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
       transition: all 0.15s ease;
     }
-    .rs-btn-transfer:hover { background: #dbeafe; }
+    .rs-btn-transfer:hover { background: #f0fdfa; }
     .rs-btn-deallocate {
-      padding: 5px 10px;
+      padding: 4px 12px;
       font-size: 0.74rem;
       font-weight: 600;
-      border-radius: 6px;
-      border: 1px solid #fecaca;
-      background: #fef2f2;
+      border-radius: 999px;
+      border: 1px solid #ef4444;
+      background: #ffffff;
       color: #dc2626;
       cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
       transition: all 0.15s ease;
     }
-    .rs-btn-deallocate:hover { background: #fee2e2; }
+    .rs-btn-deallocate:hover { background: #fef2f2; }
 
+    /* Bottom Action Bar */
     .rs-modal-footer {
-      padding: 14px 24px;
+      padding: 14px 26px 18px 26px;
       background: #ffffff;
-      border-top: 1px solid #e2e8f0;
+      border-top: 1px solid #f1f5f9;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 12px;
       flex-wrap: wrap;
       flex-shrink: 0;
     }
@@ -1826,22 +1721,62 @@
       flex-wrap: wrap;
       margin-left: auto;
     }
+    .rs-footer-btn {
+      height: 36px;
+      padding: 0 15px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .rs-footer-btn.maint {
+      background: #ffffff;
+      border: 1px solid #f59e0b;
+      color: #b45309;
+    }
+    .rs-footer-btn.maint:hover { background: #fffbeb; }
+    .rs-footer-btn.alloc {
+      background: #134e4a;
+      border: 1px solid #134e4a;
+      color: #ffffff;
+    }
+    .rs-footer-btn.alloc:hover { background: #0f3f3c; }
+    .rs-footer-btn.edit {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+    }
+    .rs-footer-btn.edit:hover { background: #f8fafc; }
+    .rs-footer-btn.close {
+      background: #ffffff;
+      border: 1px solid #fecaca;
+      color: #dc2626;
+    }
+    .rs-footer-btn.close:hover { background: #fef2f2; }
 
     @media (max-width: 768px) {
-      .rs-overview-grid {
+      .rs-summary-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
       }
-      .rs-modal-header { padding: 14px 16px; }
-      .rs-modal-body { padding: 14px 16px; }
-      .rs-section-card { padding: 14px; }
-      .rs-modal-footer { padding: 12px 16px; }
+      .rs-summary-col {
+        border-right: none;
+        padding-right: 0;
+      }
+      .rs-modal-header { padding: 16px 18px 12px 18px; }
+      .rs-modal-body { padding: 14px 18px; }
+      .rs-modal-footer { padding: 12px 18px 14px 18px; }
       .rs-bed-grid {
-        grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
         gap: 10px;
       }
     }
-    @media (max-width: 420px) {
-      .rs-overview-grid {
+    @media (max-width: 440px) {
+      .rs-summary-grid {
         grid-template-columns: 1fr !important;
       }
       .rs-footer-actions {
@@ -3767,118 +3702,72 @@
     </div>
   </div>
 
-  <!-- Modal 3: Room Setup & Bed Allocation Modal (Modern SaaS UI) -->
+  <!-- Modal 3: Room Setup & Bed Allocation Modal (Clean SaaS Modal) -->
   <div class="modal-overlay" id="roomDetailsModal">
     <div class="modal-card rs-modal-card">
-      <!-- 1. ROOM HEADER -->
+      <!-- 1. HEADER -->
       <div class="rs-modal-header">
-        <div class="rs-header-left">
-          <div class="rs-room-icon">
-            <i data-lucide="door-open" style="width:22px; height:22px;"></i>
-          </div>
-          <div class="rs-room-title-wrap">
-            <div class="rs-room-title-row">
-              <h3 id="detailsRoomNumberHeader">Room --</h3>
-              <span class="rs-status-pill Available" id="detailsRoomStatusBadge">--</span>
-            </div>
-            <div class="rs-meta-pills">
-              <span class="rs-meta-chip"><i data-lucide="building-2"></i><span id="detailsRoomBlock">--</span></span>
-              <span class="rs-meta-chip"><i data-lucide="layers"></i><span id="detailsRoomFloor">--</span></span>
-              <span class="rs-meta-chip"><i data-lucide="bed"></i><span id="detailsRoomType">--</span></span>
-            </div>
-          </div>
-        </div>
-        <button type="button" class="rs-close-btn" onclick="closeModal('roomDetailsModal')" aria-label="Close Room Setup">
-          <i data-lucide="x" style="width:18px; height:18px;"></i>
-        </button>
+        <h3 id="detailsRoomNumberHeader">Room Setup - Room --</h3>
+        <button type="button" class="rs-close-btn" onclick="closeModal('roomDetailsModal')" aria-label="Close Room Setup">&times;</button>
       </div>
 
       <!-- SCROLLABLE BODY -->
       <div class="rs-modal-body">
-        <!-- 2. ROOM OVERVIEW -->
-        <section class="rs-section-card">
-          <div class="rs-section-head">
-            <h4 class="rs-section-title"><i data-lucide="layout-grid"></i><span>Room Overview</span></h4>
-            <span class="rs-count-pill" id="detailsOccupancySummaryText">--</span>
-          </div>
-
-          <div class="rs-overview-grid">
-            <div class="rs-kpi-card kpi-total">
-              <div>
-                <div class="rs-kpi-label">Total Beds</div>
-                <div class="rs-kpi-value" id="detailsKpiTotalBeds">0</div>
-              </div>
-              <div class="rs-kpi-icon"><i data-lucide="bed-double" style="width:18px; height:18px;"></i></div>
+        <!-- 2. TOP SUMMARY BAR (4 EQUAL COLUMNS IN MINT-TINTED BOX) -->
+        <div class="rs-summary-bar">
+          <div class="rs-summary-grid">
+            <div class="rs-summary-col">
+              <div class="rs-summary-label">BLOCK &amp; FLOOR</div>
+              <div class="rs-summary-value" id="detailsRoomBlockFloor">-- / --</div>
             </div>
-
-            <div class="rs-kpi-card kpi-occupied">
-              <div>
-                <div class="rs-kpi-label">Occupied Beds</div>
-                <div class="rs-kpi-value" id="detailsKpiOccupiedBeds">0</div>
-              </div>
-              <div class="rs-kpi-icon"><i data-lucide="user-check" style="width:18px; height:18px;"></i></div>
+            <div class="rs-summary-col">
+              <div class="rs-summary-label">TYPE &amp; RENT</div>
+              <div class="rs-summary-value" id="detailsRoomTypeRent">--</div>
             </div>
-
-            <div class="rs-kpi-card kpi-available">
-              <div>
-                <div class="rs-kpi-label">Available Beds</div>
-                <div class="rs-kpi-value" id="detailsKpiAvailableBeds">0</div>
-              </div>
-              <div class="rs-kpi-icon"><i data-lucide="check-circle-2" style="width:18px; height:18px;"></i></div>
+            <div class="rs-summary-col">
+              <div class="rs-summary-label">BEDS OCCUPANCY</div>
+              <div class="rs-summary-value is-teal" id="detailsRoomOccupied">-- Occupied / -- Available</div>
             </div>
-
-            <div class="rs-kpi-card kpi-rent">
-              <div>
-                <div class="rs-kpi-label">Monthly Rent</div>
-                <div class="rs-kpi-value" id="detailsKpiMonthlyRent">₹0</div>
-              </div>
-              <div class="rs-kpi-icon"><i data-lucide="indian-rupee" style="width:18px; height:18px;"></i></div>
+            <div class="rs-summary-col">
+              <div class="rs-summary-label">ROOM STATUS</div>
+              <div class="rs-status-text Full" id="detailsRoomStatusBadge">--</div>
             </div>
           </div>
 
-          <div class="rs-progress-box">
-            <div class="rs-progress-meta">
-              <span style="font-weight:700; color:var(--dark-slate);">Occupancy Rate: <strong id="detailsOccupancyPercent">0%</strong></span>
-              <span style="color:#64748b;" id="detailsOccupancySubMeta">0 of 0 beds occupied</span>
-            </div>
+          <div class="rs-progress-inline">
             <div class="rs-progress-track">
               <div class="rs-progress-fill" id="detailsOccupancyBar"></div>
             </div>
+            <span class="rs-progress-pct" id="detailsOccupancyPercent">0% Occupied</span>
           </div>
-        </section>
+        </div>
 
-        <!-- 3. BED ALLOCATION -->
-        <section class="rs-section-card">
+        <!-- 3. BED DETAILS SECTION -->
+        <section class="rs-block-section">
           <div class="rs-section-head">
-            <h4 class="rs-section-title"><i data-lucide="grid-3x3"></i><span>Bed Allocation</span></h4>
-            <div class="rs-legend-row">
-              <span class="rs-legend-item"><span class="rs-legend-dot" style="background:#10b981;"></span>Available</span>
-              <span class="rs-legend-item"><span class="rs-legend-dot" style="background:#ef4444;"></span>Occupied</span>
-              <span class="rs-legend-item"><span class="rs-legend-dot" style="background:#f59e0b;"></span>Maintenance</span>
-              <span class="rs-legend-item" id="rsLegendReserved" style="display:none;"><span class="rs-legend-dot" style="background:#3b82f6;"></span>Reserved</span>
-            </div>
+            <h4 class="rs-section-title">BED DETAILS</h4>
+            <span class="rs-meta-note" id="detailsOccupancySubMeta">0 of 0 beds occupied</span>
           </div>
           <div class="rs-bed-grid" id="detailsBedsBoard">
             <!-- Filled dynamically -->
           </div>
         </section>
 
-        <!-- 4. ASSIGNED STUDENTS -->
-        <section class="rs-section-card">
+        <!-- 4. STUDENTS CURRENTLY ASSIGNED SECTION -->
+        <section class="rs-block-section">
           <div class="rs-section-head">
-            <h4 class="rs-section-title"><i data-lucide="users"></i><span>Assigned Students</span></h4>
-            <span class="rs-count-pill" id="detailsAssignedCountBadge">0 Residents</span>
+            <h4 class="rs-section-title">STUDENTS CURRENTLY ASSIGNED</h4>
+            <span class="rs-meta-note" id="detailsAssignedCountBadge">0 Residents</span>
           </div>
           <div class="rs-table-wrap">
             <table class="rs-table" id="roomOccupantsTable">
               <thead>
                 <tr>
-                  <th>Bed Number</th>
-                  <th>Student Name</th>
-                  <th>Student ID</th>
-                  <th>Contact</th>
+                  <th>Bed</th>
+                  <th>Student Name &amp; ID</th>
+                  <th>Contact Phone</th>
                   <th>Joined Date</th>
-                  <th style="text-align:center;">Fee Status</th>
+                  <th>Fee Status</th>
                   <th style="text-align:right;">Actions</th>
                 </tr>
               </thead>
@@ -3889,27 +3778,24 @@
           </div>
         </section>
 
-        <!-- 5. ALLOCATION HISTORY -->
-        <section class="rs-section-card">
+        <!-- 5. RECENT ROOM ALLOCATION & TRANSFER HISTORY SECTION -->
+        <section class="rs-block-section">
           <div class="rs-section-head">
-            <h4 class="rs-section-title"><i data-lucide="history"></i><span>Allocation History</span></h4>
-            <div style="display:flex; align-items:center; gap:8px;">
-              <span class="rs-count-pill" id="detailsHistoryCountBadge">0 events</span>
-              <button type="button" class="btn btn-outline" id="rsViewAllHistoryBtn" onclick="toggleAllRoomHistory()" style="padding:4px 10px; font-size:0.74rem; border-radius:7px; display:none; align-items:center; gap:5px;">
-                <i data-lucide="list" style="width:13px; height:13px;"></i>
-                <span>View All History</span>
-              </button>
+            <h4 class="rs-section-title">RECENT ROOM ALLOCATION &amp; TRANSFER HISTORY</h4>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span class="rs-meta-note" id="detailsHistoryCountBadge">Last 10 events</span>
+              <button type="button" class="rs-bed-pill-btn" id="rsViewAllHistoryBtn" onclick="toggleAllRoomHistory()" style="display:none;">View All History</button>
             </div>
           </div>
           <div class="rs-table-wrap">
-            <table class="rs-table" id="roomHistoryTable">
+            <table class="rs-table is-uppercase-head" id="roomHistoryTable">
               <thead>
                 <tr>
-                  <th>Date & Time</th>
-                  <th>Student</th>
-                  <th>Bed</th>
-                  <th style="text-align:center;">Activity</th>
-                  <th>Details / Reason</th>
+                  <th>DATE</th>
+                  <th>STUDENT</th>
+                  <th>BED</th>
+                  <th>ACTION</th>
+                  <th>REASON</th>
                 </tr>
               </thead>
               <tbody id="roomHistoryTableBody">
@@ -3920,22 +3806,13 @@
         </section>
       </div>
 
-      <!-- STICKY FOOTER ACTIONS -->
+      <!-- 6. BOTTOM ACTION BAR -->
       <div class="rs-modal-footer">
-        <button type="button" class="btn btn-outline" id="detailsBtnMaintenance" onclick="toggleCurrentRoomMaintenance()" style="display:inline-flex; align-items:center; gap:6px; font-size:0.8rem;">
-          <i data-lucide="wrench" style="width:14px; height:14px;"></i>
-          <span>Maintenance Mode</span>
-        </button>
+        <button type="button" class="rs-footer-btn maint" id="detailsBtnMaintenance" onclick="toggleCurrentRoomMaintenance()">Maintenance Mode</button>
         <div class="rs-footer-actions">
-          <button type="button" class="btn btn-outline" id="detailsBtnEdit" onclick="openEditFromDetails()" style="display:inline-flex; align-items:center; gap:6px; font-size:0.8rem;">
-            <i data-lucide="sliders-horizontal" style="width:14px; height:14px;"></i>
-            <span>Edit Room</span>
-          </button>
-          <button type="button" class="btn btn-primary" id="detailsBtnAllocate" onclick="openAllocateFromDetails()" style="display:inline-flex; align-items:center; gap:6px; font-size:0.8rem;">
-            <i data-lucide="user-plus" style="width:14px; height:14px;"></i>
-            <span>+ Allocate Student</span>
-          </button>
-          <button type="button" class="btn btn-outline" style="color:#dc2626; border-color:#fecaca; background:#fef2f2; font-size:0.8rem;" onclick="closeModal('roomDetailsModal')">Close</button>
+          <button type="button" class="rs-footer-btn alloc" id="detailsBtnAllocate" onclick="openAllocateFromDetails()">+ Allocate Student</button>
+          <button type="button" class="rs-footer-btn edit" id="detailsBtnEdit" onclick="openEditFromDetails()">Edit Room</button>
+          <button type="button" class="rs-footer-btn close" onclick="closeModal('roomDetailsModal')">Close</button>
         </div>
       </div>
     </div>
@@ -6136,7 +6013,7 @@
     }
 
     function formatRoomJoinDate(val) {
-      if (!val) return '—';
+      if (!val) return '--';
       try {
         const d = new Date(val);
         if (isNaN(d.getTime())) return String(val);
@@ -6154,15 +6031,15 @@
 
       const list = Array.isArray(historyList) ? historyList : [];
       if (countBadge) {
-        countBadge.innerText = `${list.length} event${list.length === 1 ? '' : 's'}`;
+        countBadge.innerText = showAll
+          ? `Showing all ${list.length} events`
+          : (list.length > 0 ? `Last ${Math.min(10, list.length)} events` : '0 events');
       }
 
       if (viewAllBtn) {
         if (list.length > 0) {
           viewAllBtn.style.display = 'inline-flex';
-          viewAllBtn.innerHTML = showAll
-            ? '<i data-lucide="chevron-up" style="width:13px; height:13px;"></i><span>Show Latest 3</span>'
-            : '<i data-lucide="list" style="width:13px; height:13px;"></i><span>View All History</span>';
+          viewAllBtn.innerText = showAll ? 'Show Latest 3' : 'View All History';
         } else {
           viewAllBtn.style.display = 'none';
         }
@@ -6170,8 +6047,7 @@
 
       histBody.innerHTML = '';
       if (list.length === 0) {
-        histBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:18px; color:var(--text-muted);">No past allocation or transfer history recorded for this room yet.</td></tr>';
-        if (window.lucide) lucide.createIcons();
+        histBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:16px; color:var(--text-muted);">No past allocation history recorded yet.</td></tr>';
         return;
       }
 
@@ -6179,9 +6055,8 @@
       visibleRows.forEach(h => {
         const tr = document.createElement('tr');
         const bNum = h.bedNumber || h.bednumber;
-        const bLabel = h.bedLabel || h.bedlabel || (bNum ? `Bed ${bNum}` : '—');
-        const sName = h.studentName || h.studentname || 'Unknown Resident';
-        const sCustomId = h.studentCustomId || h.studentcustomid || '';
+        const bLabel = h.bedLabel || h.bedlabel || (bNum ? `Bed ${bNum}` : '--');
+        const sName = h.studentName || h.studentname || '--';
         const statusRaw = String(h.status || 'active').toLowerCase();
         const ts = h.allocatedAt || h.allocatedat || h.createdAt || h.createdat;
         const reason = h.reason || h.notes || '';
@@ -6189,36 +6064,33 @@
         const fromBed = h.fromBedLabel || h.frombedlabel;
         const toRoom = h.roomNumber || h.roomnumber;
 
-        let statusBadge = `<span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:0.68rem; font-weight:700; text-transform:uppercase; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;">${escapeRoomHtml(statusRaw)}</span>`;
+        let statusBadge = `<span style="display:inline-block; padding:2px 9px; border-radius:999px; font-size:0.68rem; font-weight:700; text-transform:uppercase; background:#ecfdf5; color:#047857;">${escapeRoomHtml(statusRaw)}</span>`;
         if (statusRaw === 'transferred') {
-          statusBadge = '<span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:0.68rem; font-weight:700; text-transform:uppercase; background:#dbeafe; color:#1d4ed8; border:1px solid #bfdbfe;">Transferred</span>';
+          statusBadge = '<span style="display:inline-block; padding:2px 9px; border-radius:999px; font-size:0.68rem; font-weight:700; text-transform:uppercase; background:#dbeafe; color:#1d4ed8;">TRANSFERRED</span>';
         } else if (statusRaw === 'vacated' || statusRaw === 'deallocated') {
-          statusBadge = '<span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:0.68rem; font-weight:700; text-transform:uppercase; background:#fef2f2; color:#dc2626; border:1px solid #fecaca;">Vacated</span>';
+          statusBadge = '<span style="display:inline-block; padding:2px 9px; border-radius:999px; font-size:0.68rem; font-weight:700; text-transform:uppercase; background:#fee2e2; color:#dc2626;">VACATED</span>';
         } else if (statusRaw === 'active' || statusRaw === 'allocated') {
-          statusBadge = '<span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:0.68rem; font-weight:700; text-transform:uppercase; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;">Allocated</span>';
+          statusBadge = '<span style="display:inline-block; padding:2px 9px; border-radius:999px; font-size:0.68rem; font-weight:700; text-transform:uppercase; background:#dcfce7; color:#15803d;">ACTIVE</span>';
         }
 
-        let detailLine = reason ? escapeRoomHtml(reason) : '—';
+        let detailLine = reason ? escapeRoomHtml(reason) : '--';
         if (fromRoom) {
           const fromText = fromBed ? `Rm ${fromRoom} (${fromBed})` : `Rm ${fromRoom}`;
           const toText = toRoom ? `Rm ${toRoom} (${bLabel})` : bLabel;
-          detailLine = `<span style="font-weight:600; color:#334155;">${escapeRoomHtml(fromText)} → ${escapeRoomHtml(toText)}</span>` + (reason ? `<div style="font-size:0.72rem; color:var(--text-muted); margin-top:2px;">${escapeRoomHtml(reason)}</div>` : '');
+          detailLine = `<span style="font-weight:600; color:#334155;">${escapeRoomHtml(fromText)} → ${escapeRoomHtml(toText)}</span>` + (reason ? `<span style="color:var(--text-muted);"> • ${escapeRoomHtml(reason)}</span>` : '');
         }
 
+        const dateFormatted = ts ? formatAppTimestamp(ts) : 'N/A';
+
         tr.innerHTML = `
-          <td style="font-size:0.76rem; color:#475569; white-space:nowrap;">${formatAppTimestamp(ts)}</td>
-          <td>
-            <div style="font-weight:700; color:var(--dark-slate); font-size:0.8rem;">${escapeRoomHtml(sName)}</div>
-            ${sCustomId ? `<div style="font-size:0.69rem; color:var(--text-muted);">${escapeRoomHtml(sCustomId)}</div>` : ''}
-          </td>
-          <td style="font-size:0.8rem; font-weight:700; color:var(--primary-deep); white-space:nowrap;">${escapeRoomHtml(bLabel)}</td>
-          <td style="text-align:center;">${statusBadge}</td>
-          <td style="font-size:0.76rem; color:#475569;">${detailLine}</td>
+          <td style="font-size:0.78rem; color:#475569; white-space:nowrap;">${escapeRoomHtml(dateFormatted)}</td>
+          <td style="font-size:0.8rem; font-weight:600; color:#0f172a;">${escapeRoomHtml(sName)}</td>
+          <td style="font-size:0.8rem; color:var(--primary-deep); white-space:nowrap;">${escapeRoomHtml(bLabel)}</td>
+          <td>${statusBadge}</td>
+          <td style="font-size:0.78rem; color:#334155;">${detailLine}</td>
         `;
         histBody.appendChild(tr);
       });
-
-      if (window.lucide) lucide.createIcons();
     }
 
     async function toggleAllRoomHistory() {
@@ -6233,7 +6105,7 @@
       const viewAllBtn = document.getElementById('rsViewAllHistoryBtn');
       if (viewAllBtn) {
         viewAllBtn.disabled = true;
-        viewAllBtn.innerHTML = '<span>Loading...</span>';
+        viewAllBtn.innerText = 'Loading...';
       }
 
       try {
@@ -6271,17 +6143,24 @@
           currentRoomHistoryData = Array.isArray(data.history) ? data.history : [];
           activeDetailsRoomObj = rm;
 
-          // 1. Room Header
+          // 1. Header & Top Summary Bar
           const roomNum = rm.roomNumber || rm.roomnumber || '--';
           const blockVal = rm.block || 'Main Block';
           const floorVal = rm.floor || 'Floor 1';
           const typeVal = rm.roomType || rm.roomtype || 'Standard Sharing';
+          const monthlyRent = parseFloat(rm.monthlyFee ?? rm.monthlyfee ?? 0) || 0;
+          const totalBeds = parseInt(rm.capacity ?? bedsList.length ?? 0) || 0;
+          const occupiedBeds = parseInt(rm.occupiedBeds ?? bedsList.filter(b => b.status === 'occupied').length ?? 0) || 0;
+          const availableBeds = parseInt(rm.vacantBeds ?? bedsList.filter(b => b.status === 'vacant').length ?? 0) || 0;
+          const reservedBeds = parseInt(rm.reservedBeds ?? bedsList.filter(b => b.status === 'reserved').length ?? 0) || 0;
+          const maintenanceBeds = parseInt(rm.maintenanceBeds ?? bedsList.filter(b => b.status === 'maintenance').length ?? 0) || 0;
           const displayStatus = rm.displayStatus || (rm.status === 'maintenance' ? 'Maintenance' : 'Available');
+          const occupancyPct = totalBeds > 0 ? Math.min(100, Math.round((occupiedBeds / totalBeds) * 100)) : 0;
 
-          document.getElementById('detailsRoomNumberHeader').innerText = `Room ${roomNum}`;
-          document.getElementById('detailsRoomBlock').innerText = blockVal;
-          document.getElementById('detailsRoomFloor').innerText = floorVal;
-          document.getElementById('detailsRoomType').innerText = typeVal;
+          document.getElementById('detailsRoomNumberHeader').innerText = `Room Setup - Room ${roomNum}`;
+          document.getElementById('detailsRoomBlockFloor').innerText = `${blockVal} / ${floorVal}`;
+          document.getElementById('detailsRoomTypeRent').innerText = `${typeVal} (₹${monthlyRent.toLocaleString('en-IN')}/mo)`;
+          document.getElementById('detailsRoomOccupied').innerText = `${occupiedBeds} Occupied / ${availableBeds} Available`;
 
           const statusEl = document.getElementById('detailsRoomStatusBadge');
           if (statusEl) {
@@ -6291,59 +6170,41 @@
               : (displayStatus.toLowerCase().includes('full')
                 ? 'Full'
                 : (displayStatus.toLowerCase().includes('part') ? 'Partially' : 'Available'));
-            statusEl.className = `rs-status-pill ${statusClass}`;
+            statusEl.className = `rs-status-text ${statusClass}`;
           }
 
-          // 2. Room Overview KPI Cards & Occupancy Progress Bar
-          const totalBeds = parseInt(rm.capacity ?? bedsList.length ?? 0) || 0;
-          const occupiedBeds = parseInt(rm.occupiedBeds ?? bedsList.filter(b => b.status === 'occupied').length ?? 0) || 0;
-          const availableBeds = parseInt(rm.vacantBeds ?? bedsList.filter(b => b.status === 'vacant').length ?? 0) || 0;
-          const reservedBeds = parseInt(rm.reservedBeds ?? bedsList.filter(b => b.status === 'reserved').length ?? 0) || 0;
-          const maintenanceBeds = parseInt(rm.maintenanceBeds ?? bedsList.filter(b => b.status === 'maintenance').length ?? 0) || 0;
-          const monthlyRent = parseFloat(rm.monthlyFee ?? rm.monthlyfee ?? 0) || 0;
-          const occupancyPct = totalBeds > 0 ? Math.min(100, Math.round((occupiedBeds / totalBeds) * 100)) : 0;
-
-          document.getElementById('detailsKpiTotalBeds').innerText = totalBeds;
-          document.getElementById('detailsKpiOccupiedBeds').innerText = occupiedBeds;
-          document.getElementById('detailsKpiAvailableBeds').innerText = availableBeds;
-          document.getElementById('detailsKpiMonthlyRent').innerText = `₹${monthlyRent.toLocaleString('en-IN')}`;
-          document.getElementById('detailsOccupancyPercent').innerText = `${occupancyPct}%`;
+          const pctEl = document.getElementById('detailsOccupancyPercent');
+          if (pctEl) pctEl.innerText = `${occupancyPct}% Occupied`;
 
           const subParts = [`${occupiedBeds} of ${totalBeds} beds occupied`];
           if (reservedBeds > 0) subParts.push(`${reservedBeds} reserved`);
           if (maintenanceBeds > 0) subParts.push(`${maintenanceBeds} maintenance`);
-          document.getElementById('detailsOccupancySubMeta').innerText = subParts.join(' • ');
-          document.getElementById('detailsOccupancySummaryText').innerText = `${availableBeds} Available / ${totalBeds} Total`;
+          const subMetaEl = document.getElementById('detailsOccupancySubMeta');
+          if (subMetaEl) subMetaEl.innerText = subParts.join(' • ');
 
           const barEl = document.getElementById('detailsOccupancyBar');
           if (barEl) {
             barEl.style.width = `${occupancyPct}%`;
             barEl.style.backgroundColor = rm.status === 'maintenance'
               ? '#64748b'
-              : (occupancyPct >= 100 ? '#dc2626' : (occupancyPct >= 75 ? '#d97706' : '#10b981'));
+              : (occupancyPct >= 100 ? '#0f766e' : (occupancyPct >= 75 ? '#d97706' : '#10b981'));
           }
 
           const maintBtn = document.getElementById('detailsBtnMaintenance');
           if (maintBtn) {
             if (rm.status === 'maintenance') {
-              maintBtn.innerHTML = '<i data-lucide="check-circle" style="width:14px; height:14px;"></i><span>Set Active</span>';
+              maintBtn.innerText = 'Set Active';
               maintBtn.style.color = '#047857';
-              maintBtn.style.borderColor = '#a7f3d0';
-              maintBtn.style.background = '#ecfdf5';
+              maintBtn.style.borderColor = '#10b981';
             } else {
-              maintBtn.innerHTML = '<i data-lucide="wrench" style="width:14px; height:14px;"></i><span>Maintenance Mode</span>';
+              maintBtn.innerText = 'Maintenance Mode';
               maintBtn.style.color = '#b45309';
-              maintBtn.style.borderColor = '#fde68a';
-              maintBtn.style.background = '#fffbeb';
+              maintBtn.style.borderColor = '#f59e0b';
             }
           }
 
-          // 3. Bed Allocation Grid
+          // 3. Bed Details Horizontal Cards
           const board = document.getElementById('detailsBedsBoard');
-          const reservedLegend = document.getElementById('rsLegendReserved');
-          if (reservedLegend) {
-            reservedLegend.style.display = bedsList.some(b => b.status === 'reserved') ? 'inline-flex' : 'none';
-          }
           board.innerHTML = '';
 
           if (bedsList.length === 0) {
@@ -6357,107 +6218,69 @@
               const bNum = bed.bedNumber || bed.bednumber || '';
               const bedName = bed.bedLabel || bed.bedlabel || (bNum ? `Bed ${bNum}` : `Bed #${bed.id}`);
               const sName = bed.studentName || bed.studentname || '';
-              const sCustomId = bed.studentCustomId || bed.studentcustomid || '';
               const sIdRef = bed.studentId || bed.studentid || null;
               const escStudName = sName.replace(/'/g, "\\'");
               const escBedName = bedName.replace(/'/g, "\\'");
-
-              node.className = `rs-bed-card ${isOcc ? 'is-occupied' : (isMaint ? 'is-maintenance' : (isRes ? 'is-reserved' : 'is-available'))}`;
-
-              let badgeClass = 'available';
-              let badgeText = 'Available';
-              let bodyPrimary = 'Open Bed';
-              let bodySecondary = 'Ready for allocation';
-
               const bedBlockedReason = bed.blockedReason || bed.blockedreason || '';
               const bedReservedFor = bed.reservedFor || bed.reservedfor || '';
 
-              if (isOcc) {
-                badgeClass = 'occupied';
-                badgeText = 'Occupied';
-                bodyPrimary = sName || 'Assigned Resident';
-                bodySecondary = sCustomId || bed.phone || 'Active allocation';
-              } else if (isMaint) {
-                badgeClass = 'maintenance';
-                badgeText = 'Maintenance';
-                bodyPrimary = 'Under Maintenance';
-                bodySecondary = bedBlockedReason || 'Temporarily blocked';
-              } else if (isRes) {
-                badgeClass = 'reserved';
-                badgeText = 'Reserved';
-                bodyPrimary = bedReservedFor || 'Reserved Hold';
-                bodySecondary = bedBlockedReason || 'Pending check-in';
-              }
+              node.className = `rs-bed-card ${isOcc ? 'is-occupied' : (isMaint ? 'is-maintenance' : (isRes ? 'is-reserved' : 'is-available'))}`;
 
-              let bedActions = '';
               if (isOcc) {
-                bedActions = sIdRef ? `
-                  <div class="rs-bed-actions">
-                    <button type="button" class="rs-bed-btn btn-view" onclick="viewStudentDetails(${sIdRef}); event.stopPropagation();" title="View student profile">
-                      <i data-lucide="eye"></i><span>View</span>
-                    </button>
-                    <button type="button" class="rs-bed-btn btn-change" onclick="openTransferModal(${sIdRef}, '${escStudName}'); event.stopPropagation();" title="Change or transfer bed">
-                      <i data-lucide="arrow-left-right"></i><span>Change</span>
-                    </button>
-                  </div>
-                ` : '<div class="rs-bed-actions"><span style="font-size:0.72rem; color:#64748b;">Occupant record missing</span></div>';
+                if (sIdRef && sName) {
+                  node.innerHTML = `
+                    <span class="rs-bed-corner-badge">occupied</span>
+                    <div class="rs-bed-label">${escapeRoomHtml(bedName)}</div>
+                    <div class="rs-bed-occupant" title="${escapeRoomHtml(sName)}">${escapeRoomHtml(sName)}</div>
+                    <div class="rs-bed-actions">
+                      <button type="button" class="rs-bed-pill-btn occ-btn" onclick="viewStudentDetails(${sIdRef}); event.stopPropagation();">View</button>
+                      <button type="button" class="rs-bed-pill-btn occ-btn" onclick="openTransferModal(${sIdRef}, '${escStudName}'); event.stopPropagation();">Change</button>
+                    </div>
+                  `;
+                } else {
+                  node.innerHTML = `
+                    <div class="rs-bed-label">${escapeRoomHtml(bedName)}</div>
+                    <span class="rs-bed-state-pill occupied">OCCUPIED</span>
+                  `;
+                }
               } else if (isMaint) {
-                bedActions = `
+                node.innerHTML = `
+                  <span class="rs-bed-corner-badge maintenance">maint</span>
+                  <div class="rs-bed-label">${escapeRoomHtml(bedName)}</div>
+                  <span class="rs-bed-state-pill maintenance">MAINTENANCE</span>
+                  ${bedBlockedReason ? `<div style="font-size:0.68rem; color:#92400e; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeRoomHtml(bedBlockedReason)}</div>` : ''}
                   <div class="rs-bed-actions">
-                    <button type="button" class="rs-bed-btn btn-release" onclick="toggleBedMaintenance(${bed.id}, 'vacant', ${roomId}); event.stopPropagation();">
-                      <i data-lucide="check"></i><span>Make Available</span>
-                    </button>
+                    <button type="button" class="rs-bed-pill-btn" style="border-color:#10b981; color:#047857;" onclick="toggleBedMaintenance(${bed.id}, 'vacant', ${roomId}); event.stopPropagation();">Make Available</button>
                   </div>
                 `;
               } else if (isRes) {
-                bedActions = `
+                node.innerHTML = `
+                  <span class="rs-bed-corner-badge reserved">reserved</span>
+                  <div class="rs-bed-label">${escapeRoomHtml(bedName)}</div>
+                  <span class="rs-bed-state-pill reserved">${escapeRoomHtml(bedReservedFor || 'RESERVED')}</span>
                   <div class="rs-bed-actions">
-                    <button type="button" class="rs-bed-btn btn-alloc" onclick="openAllocateFromDetails(); event.stopPropagation();" title="Allocate student">
-                      <i data-lucide="user-plus"></i><span>Alloc</span>
-                    </button>
-                    <button type="button" class="rs-bed-btn btn-release" onclick="toggleBedMaintenance(${bed.id}, 'vacant', ${roomId}); event.stopPropagation();" title="Release reservation">
-                      <span>Release</span>
-                    </button>
-                    <button type="button" class="rs-bed-btn btn-maint" onclick="openBedReserveModal(${bed.id}, ${roomId}, '${escBedName}', 'maintenance'); event.stopPropagation();" title="Set maintenance">
-                      <span>Maint</span>
-                    </button>
+                    <button type="button" class="rs-bed-pill-btn alloc-btn" onclick="openAllocateFromDetails(); event.stopPropagation();">+ Alloc</button>
+                    <button type="button" class="rs-bed-pill-btn" onclick="toggleBedMaintenance(${bed.id}, 'vacant', ${roomId}); event.stopPropagation();">Release</button>
                   </div>
                 `;
               } else {
-                bedActions = `
+                node.innerHTML = `
+                  <span class="rs-bed-corner-badge available">available</span>
+                  <div class="rs-bed-label">${escapeRoomHtml(bedName)}</div>
+                  <span class="rs-bed-state-pill available">AVAILABLE</span>
                   <div class="rs-bed-actions">
-                    <button type="button" class="rs-bed-btn btn-alloc" onclick="openAllocateFromDetails(); event.stopPropagation();" title="Allocate student to room">
-                      <i data-lucide="user-plus"></i><span>Alloc</span>
-                    </button>
-                    <button type="button" class="rs-bed-btn btn-change" onclick="openBedReserveModal(${bed.id}, ${roomId}, '${escBedName}', 'reserved'); event.stopPropagation();" title="Reserve bed">
-                      <span>Reserve</span>
-                    </button>
-                    <button type="button" class="rs-bed-btn btn-maint" onclick="openBedReserveModal(${bed.id}, ${roomId}, '${escBedName}', 'maintenance'); event.stopPropagation();" title="Mark maintenance">
-                      <span>Maint</span>
-                    </button>
+                    <button type="button" class="rs-bed-pill-btn alloc-btn" onclick="openAllocateFromDetails(); event.stopPropagation();">+ Alloc</button>
+                    <button type="button" class="rs-bed-pill-btn" onclick="openBedReserveModal(${bed.id}, ${roomId}, '${escBedName}', 'reserved'); event.stopPropagation();">Reserve</button>
+                    <button type="button" class="rs-bed-pill-btn" onclick="openBedReserveModal(${bed.id}, ${roomId}, '${escBedName}', 'maintenance'); event.stopPropagation();">Maint</button>
                   </div>
                 `;
               }
 
-              node.innerHTML = `
-                <div class="rs-bed-top">
-                  <span class="rs-bed-number">
-                    <i data-lucide="bed-single" style="width:14px; height:14px; color:var(--primary-brand);"></i>
-                    <span>${escapeRoomHtml(bedName)}</span>
-                  </span>
-                  <span class="rs-bed-badge ${badgeClass}">${badgeText}</span>
-                </div>
-                <div class="rs-bed-body">
-                  <div class="rs-bed-student" title="${escapeRoomHtml(bodyPrimary)}">${escapeRoomHtml(bodyPrimary)}</div>
-                  <div class="rs-bed-sub" title="${escapeRoomHtml(bodySecondary)}">${escapeRoomHtml(bodySecondary)}</div>
-                </div>
-                ${bedActions}
-              `;
               board.appendChild(node);
             });
           }
 
-          // 4. Assigned Students Table
+          // 4. Students Currently Assigned Table
           const assignedBadge = document.getElementById('detailsAssignedCountBadge');
           if (assignedBadge) {
             assignedBadge.innerText = `${studentsList.length} Resident${studentsList.length === 1 ? '' : 's'}`;
@@ -6467,7 +6290,7 @@
           tableBody.innerHTML = '';
 
           if (studentsList.length === 0) {
-            tableBody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px; color:var(--text-muted);">No students currently assigned to this room.</td></tr>';
+            tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:18px; color:var(--text-muted);">No students currently assigned to this room.</td></tr>';
           } else {
             studentsList.forEach(stud => {
               const row = document.createElement('tr');
@@ -6475,32 +6298,33 @@
               const sId = stud.studentCustomId || stud.studentcustomid || `AKS${String(stud.id).padStart(6, '0')}`;
               const bNum = stud.bedNumber || stud.bednumber;
               const bedName = stud.bedLabel || stud.bedlabel || (bNum ? `Bed ${bNum}` : 'Bed');
-              const phone = stud.phone || '—';
+              const phone = stud.phone || '--';
               const joinDateStr = formatRoomJoinDate(stud.joinDate || stud.joindate);
-              const feeRaw = String(stud.paymentStatus || stud.paymentstatus || 'pending').toLowerCase();
+              const feeRaw = String(stud.paymentStatus || stud.paymentstatus || '').trim();
               const escName = sName.replace(/'/g, "\\'");
 
-              let feeBadgeClass = 'inactive';
-              if (feeRaw === 'paid') feeBadgeClass = 'active';
-              else if (feeRaw === 'partial' || feeRaw === 'partially') feeBadgeClass = 'partially';
+              let feeHtml = '<span style="color:#64748b;">--</span>';
+              if (feeRaw) {
+                const feeLower = feeRaw.toLowerCase();
+                let feeBadgeClass = 'inactive';
+                if (feeLower === 'paid') feeBadgeClass = 'active';
+                else if (feeLower === 'partial' || feeLower === 'partially') feeBadgeClass = 'partially';
+                feeHtml = `<span class="status-badge ${feeBadgeClass}" style="text-transform:uppercase; font-size:0.68rem;">${escapeRoomHtml(feeRaw)}</span>`;
+              }
 
               row.innerHTML = `
                 <td><strong style="color:var(--primary-deep); white-space:nowrap;">${escapeRoomHtml(bedName)}</strong></td>
-                <td><div style="font-weight:700; color:var(--dark-slate);">${escapeRoomHtml(sName)}</div></td>
-                <td style="font-family:monospace; font-size:0.78rem; color:#475569; white-space:nowrap;">${escapeRoomHtml(sId)}</td>
-                <td style="white-space:nowrap; font-size:0.8rem;">${escapeRoomHtml(phone)}</td>
-                <td style="white-space:nowrap; font-size:0.8rem; color:#475569;">${escapeRoomHtml(joinDateStr)}</td>
-                <td style="text-align:center;"><span class="status-badge ${feeBadgeClass}" style="text-transform:uppercase; font-size:0.68rem;">${escapeRoomHtml(feeRaw)}</span></td>
+                <td>
+                  <div style="font-weight:700; color:#0f172a;">${escapeRoomHtml(sName)}</div>
+                  <div style="font-size:0.72rem; color:#64748b; margin-top:1px;">${escapeRoomHtml(sId)}</div>
+                </td>
+                <td style="white-space:nowrap; font-size:0.82rem;">${escapeRoomHtml(phone)}</td>
+                <td style="white-space:nowrap; font-size:0.82rem; color:#475569;">${escapeRoomHtml(joinDateStr)}</td>
+                <td>${feeHtml}</td>
                 <td style="text-align:right;">
                   <div class="rs-student-actions">
-                    <button type="button" class="rs-btn-transfer" onclick="openTransferModal(${stud.id}, '${escName}')">
-                      <i data-lucide="arrow-left-right" style="width:12px; height:12px;"></i>
-                      <span>Transfer</span>
-                    </button>
-                    <button type="button" class="rs-btn-deallocate" onclick="deallocateStudent(${stud.id}, '${escName}')">
-                      <i data-lucide="user-minus" style="width:12px; height:12px;"></i>
-                      <span>Deallocate</span>
-                    </button>
+                    <button type="button" class="rs-btn-transfer" onclick="openTransferModal(${stud.id}, '${escName}')">Transfer</button>
+                    <button type="button" class="rs-btn-deallocate" onclick="deallocateStudent(${stud.id}, '${escName}')">Deallocate</button>
                   </div>
                 </td>
               `;
@@ -6508,7 +6332,7 @@
             });
           }
 
-          // 5. Allocation History (Initially show latest 3 records + View All toggle)
+          // 5. Recent Room Allocation & Transfer History (Initially latest 3 + View All toggle)
           renderRoomHistory(currentRoomHistoryData, false);
 
           if (window.lucide) lucide.createIcons();
