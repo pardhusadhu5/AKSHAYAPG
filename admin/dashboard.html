@@ -1389,11 +1389,13 @@
     .rs-modal-body {
       flex: 1;
       overflow-y: auto;
+      overflow-x: hidden;
       padding: 18px 26px 20px 26px;
       background: #ffffff;
       display: flex;
       flex-direction: column;
       gap: 20px;
+      scrollbar-gutter: stable;
     }
 
     /* Top Summary Bar (4-Column Mint-Tinted Box) */
@@ -1633,19 +1635,27 @@
       background: #115e59;
     }
 
-    /* Tables: Assigned Students & History */
+    /* Tables: Assigned Students & History (Single-scroll modal body, no inner table scrollbars on desktop) */
     .rs-table-wrap {
       width: 100%;
-      overflow-x: auto;
+      overflow: visible;
       border: 1px solid #e2e8f0;
       border-radius: 10px;
       background: #ffffff;
     }
     .rs-table {
       width: 100%;
-      min-width: 660px;
       border-collapse: collapse;
       font-size: 0.82rem;
+    }
+    @media (max-width: 768px) {
+      .rs-table-wrap {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+      .rs-table {
+        min-width: 640px;
+      }
     }
     .rs-table thead th {
       background: #f8fafc;
@@ -6012,8 +6022,31 @@
         .replace(/'/g, '&#39;');
     }
 
+    function getBedLetterJS(index) {
+      let letter = '';
+      let i = parseInt(index, 10);
+      if (isNaN(i) || i <= 0) return '';
+      while (i > 0) {
+        const rem = (i - 1) % 26;
+        letter = String.fromCharCode(65 + rem) + letter;
+        i = Math.floor((i - 1) / 26);
+      }
+      return letter;
+    }
+
+    function formatFullBedLabel(rawLabel, bedNumber, roomNumber) {
+      const lbl = rawLabel && String(rawLabel).trim() !== 'undefined' ? String(rawLabel).trim() : '';
+      const bNum = parseInt(bedNumber, 10);
+      const letter = !isNaN(bNum) && bNum > 0 ? getBedLetterJS(bNum) : '';
+      if (lbl && !lbl.endsWith('-')) return lbl;
+      if (lbl && lbl.endsWith('-') && letter) return `${lbl}${letter}`;
+      if (roomNumber && letter) return `${roomNumber}-${letter}`;
+      if (!isNaN(bNum) && bNum > 0) return `Bed ${bNum}`;
+      return lbl || '—';
+    }
+
     function formatRoomJoinDate(val) {
-      if (!val) return '--';
+      if (!val || String(val).trim() === 'undefined') return '—';
       try {
         const d = new Date(val);
         if (isNaN(d.getTime())) return String(val);
@@ -6023,13 +6056,15 @@
       }
     }
 
-    function renderRoomHistory(historyList, showAll = false) {
+    function renderRoomHistory(historyList, showAll = false, roomNumberFallback = null) {
       const histBody = document.getElementById('roomHistoryTableBody');
       const countBadge = document.getElementById('detailsHistoryCountBadge');
       const viewAllBtn = document.getElementById('rsViewAllHistoryBtn');
       if (!histBody) return;
 
       const list = Array.isArray(historyList) ? historyList : [];
+      const activeRoomNum = roomNumberFallback || (activeDetailsRoomObj ? (activeDetailsRoomObj.roomNumber || activeDetailsRoomObj.roomnumber) : null);
+
       if (countBadge) {
         countBadge.innerText = showAll
           ? `Showing all ${list.length} events`
@@ -6055,14 +6090,16 @@
       visibleRows.forEach(h => {
         const tr = document.createElement('tr');
         const bNum = h.bedNumber || h.bednumber;
-        const bLabel = h.bedLabel || h.bedlabel || (bNum ? `Bed ${bNum}` : '--');
-        const sName = h.studentName || h.studentname || '--';
+        const toRoom = h.roomNumber || h.roomnumber || activeRoomNum;
+        const bLabel = formatFullBedLabel(h.bedLabel || h.bedlabel, bNum, toRoom);
+        const sName = (h.studentName || h.studentname || '').trim() || '—';
         const statusRaw = String(h.status || 'active').toLowerCase();
         const ts = h.allocatedAt || h.allocatedat || h.createdAt || h.createdat;
         const reason = h.reason || h.notes || '';
         const fromRoom = h.fromRoomNumber || h.fromroomnumber;
-        const fromBed = h.fromBedLabel || h.frombedlabel;
-        const toRoom = h.roomNumber || h.roomnumber;
+        const fromBedRaw = h.fromBedLabel || h.frombedlabel;
+        const fromBedNum = h.fromBedNumber || h.frombednumber;
+        const fromBed = fromBedRaw || fromBedNum ? formatFullBedLabel(fromBedRaw, fromBedNum, fromRoom) : null;
 
         let statusBadge = `<span style="display:inline-block; padding:2px 9px; border-radius:999px; font-size:0.68rem; font-weight:700; text-transform:uppercase; background:#ecfdf5; color:#047857;">${escapeRoomHtml(statusRaw)}</span>`;
         if (statusRaw === 'transferred') {
@@ -6073,19 +6110,20 @@
           statusBadge = '<span style="display:inline-block; padding:2px 9px; border-radius:999px; font-size:0.68rem; font-weight:700; text-transform:uppercase; background:#dcfce7; color:#15803d;">ACTIVE</span>';
         }
 
-        let detailLine = reason ? escapeRoomHtml(reason) : '--';
+        let detailLine = reason ? escapeRoomHtml(reason) : '—';
         if (fromRoom) {
-          const fromText = fromBed ? `Rm ${fromRoom} (${fromBed})` : `Rm ${fromRoom}`;
+          const fromText = fromBed && fromBed !== '—' ? `Rm ${fromRoom} (${fromBed})` : `Rm ${fromRoom}`;
           const toText = toRoom ? `Rm ${toRoom} (${bLabel})` : bLabel;
           detailLine = `<span style="font-weight:600; color:#334155;">${escapeRoomHtml(fromText)} → ${escapeRoomHtml(toText)}</span>` + (reason ? `<span style="color:var(--text-muted);"> • ${escapeRoomHtml(reason)}</span>` : '');
         }
 
-        const dateFormatted = ts ? formatAppTimestamp(ts) : 'N/A';
+        const formattedTs = ts ? formatAppTimestamp(ts) : '';
+        const dateFormatted = formattedTs && formattedTs !== 'N/A' ? formattedTs : '—';
 
         tr.innerHTML = `
           <td style="font-size:0.78rem; color:#475569; white-space:nowrap;">${escapeRoomHtml(dateFormatted)}</td>
           <td style="font-size:0.8rem; font-weight:600; color:#0f172a;">${escapeRoomHtml(sName)}</td>
-          <td style="font-size:0.8rem; color:var(--primary-deep); white-space:nowrap;">${escapeRoomHtml(bLabel)}</td>
+          <td style="font-size:0.8rem; font-weight:700; color:var(--primary-deep); white-space:nowrap;">${escapeRoomHtml(bLabel)}</td>
           <td>${statusBadge}</td>
           <td style="font-size:0.78rem; color:#334155;">${detailLine}</td>
         `;
@@ -6216,7 +6254,7 @@
               const isMaint = bed.status === 'maintenance';
               const isRes = bed.status === 'reserved';
               const bNum = bed.bedNumber || bed.bednumber || '';
-              const bedName = bed.bedLabel || bed.bedlabel || (bNum ? `Bed ${bNum}` : `Bed #${bed.id}`);
+              const bedName = formatFullBedLabel(bed.bedLabel || bed.bedlabel, bNum, roomNum);
               const sName = bed.studentName || bed.studentname || '';
               const sIdRef = bed.studentId || bed.studentid || null;
               const escStudName = sName.replace(/'/g, "\\'");
@@ -6297,14 +6335,14 @@
               const sName = stud.studentName || stud.studentname || 'Unnamed Student';
               const sId = stud.studentCustomId || stud.studentcustomid || `AKS${String(stud.id).padStart(6, '0')}`;
               const bNum = stud.bedNumber || stud.bednumber;
-              const bedName = stud.bedLabel || stud.bedlabel || (bNum ? `Bed ${bNum}` : 'Bed');
-              const phone = stud.phone || '--';
+              const bedName = formatFullBedLabel(stud.bedLabel || stud.bedlabel, bNum, roomNum);
+              const phone = stud.phone || '—';
               const joinDateStr = formatRoomJoinDate(stud.joinDate || stud.joindate);
               const feeRaw = String(stud.paymentStatus || stud.paymentstatus || '').trim();
               const escName = sName.replace(/'/g, "\\'");
 
-              let feeHtml = '<span style="color:#64748b;">--</span>';
-              if (feeRaw) {
+              let feeHtml = '<span style="color:#64748b;">—</span>';
+              if (feeRaw && feeRaw.toLowerCase() !== 'undefined') {
                 const feeLower = feeRaw.toLowerCase();
                 let feeBadgeClass = 'inactive';
                 if (feeLower === 'paid') feeBadgeClass = 'active';
@@ -6333,7 +6371,7 @@
           }
 
           // 5. Recent Room Allocation & Transfer History (Initially latest 3 + View All toggle)
-          renderRoomHistory(currentRoomHistoryData, false);
+          renderRoomHistory(currentRoomHistoryData, false, roomNum);
 
           if (window.lucide) lucide.createIcons();
           openModal('roomDetailsModal');

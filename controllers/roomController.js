@@ -522,7 +522,9 @@ async function editRoom(req, res) {
     if (roomNumber.trim() !== currentRoom.roomNumber) {
       const { rows: existingBeds } = await db.query('SELECT id, bedNumber FROM beds WHERE roomId = $1', [id]);
       for (const bed of existingBeds) {
-        await db.query('UPDATE beds SET bedLabel = $1 WHERE id = $2', [`${roomNumber.trim()}-${getBedLetter(bed.bedNumber)}`, bed.id]);
+        const bNum = bed.bedNumber || bed.bednumber;
+        const nextLabel = bNum ? `${roomNumber.trim()}-${getBedLetter(bNum)}` : `${roomNumber.trim()}-${bed.id}`;
+        await db.query('UPDATE beds SET bedLabel = $1 WHERE id = $2', [nextLabel, bed.id]);
       }
     }
 
