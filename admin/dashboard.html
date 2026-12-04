@@ -5,8 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin Dashboard | Akshaya Deluxe Boys Hostel</title>
   
-  <!-- Typography and Icons -->
-  <link rel="stylesheet" href="../style.css">
+  <!-- Typography, Portal System and Icons -->
+  <link rel="stylesheet" href="../css/portal-base.css">
+  <link rel="stylesheet" href="../css/portal-system.css">
+  <script src="../js/ui-components.js"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   
@@ -5789,7 +5791,7 @@
           openModal('studentDetailsModal');
         }
       } catch (err) {
-        alert('Failed to load student details.');
+        AppToast.show('Failed to load student details.');
       }
     }
  
@@ -5841,21 +5843,21 @@
           });
           const data = await res.json();
           if (data.success) {
-            alert(data.message);
+            AppToast.show(data.message);
             closeModal('editStudentModal');
             fetchStudentsDatabase();
             fetchStatsAndRecent();
           } else {
-            alert('Failed to edit student: ' + data.message);
+            AppToast.show('Failed to edit student: ' + data.message);
           }
         } catch (err) {
-          alert('Server error: ' + err.message);
+          AppToast.show('Server error: ' + err.message);
         }
       });
     }
  
     async function deleteStudent(id, name) {
-      if (!confirm(`Are you sure you want to delete ${name}'s student profile? This will deallocate them and clean up user records.`)) {
+      if (!(await AppDialog.confirm(`Are you sure you want to delete ${name}'s student profile? This will deallocate them and clean up user records.`))) {
         return;
       }
       const token = localStorage.getItem('token');
@@ -5868,22 +5870,22 @@
         });
         const data = await res.json();
         if (data.success) {
-          alert(data.message);
+          AppToast.show(data.message);
           fetchStudentsDatabase();
           fetchStatsAndRecent();
           fetchRoomsDatabase();
         } else {
-          alert('Failed to delete student: ' + data.message);
+          AppToast.show('Failed to delete student: ' + data.message);
         }
       } catch (err) {
-        alert('Server error: ' + err.message);
+        AppToast.show('Server error: ' + err.message);
       }
     }
 
     // Toggle Payment status
     async function togglePaymentStatus(studentId, currentStatus) {
       if (!studentId) {
-        alert('Invalid student identifier for payment update.');
+        AppToast.show('Invalid student identifier for payment update.');
         return;
       }
       const token = localStorage.getItem('token');
@@ -5905,7 +5907,7 @@
             fetchPaymentsLedger();
           }
         } else {
-          alert('Failed to update status: ' + data.message);
+          AppToast.show('Failed to update status: ' + data.message);
         }
       } catch (err) {
         console.error('Payment toggle failed:', err);
@@ -6647,10 +6649,10 @@
           if (window.lucide) lucide.createIcons();
           openModal('roomDetailsModal');
         } else {
-          alert('Could not retrieve room details: ' + data.message);
+          AppToast.show('Could not retrieve room details: ' + data.message);
         }
       } catch (err) {
-        alert('Details request failed: ' + err.message);
+        AppToast.show('Details request failed: ' + err.message);
       }
     }
 
@@ -6664,14 +6666,14 @@
         });
         const data = await res.json();
         if (data.success) {
-          alert(data.message);
+          AppToast.show(data.message);
           viewRoomDetails(activeDetailsRoomId);
           fetchRoomsDatabase();
         } else {
-          alert('Failed to toggle maintenance: ' + data.message);
+          AppToast.show('Failed to toggle maintenance: ' + data.message);
         }
       } catch (err) {
-        alert('Server error toggling maintenance.');
+        AppToast.show('Server error toggling maintenance.');
       }
     }
 
@@ -6684,13 +6686,13 @@
         });
         const data = await res.json();
         if (data.success) {
-          alert(data.message);
+          AppToast.show(data.message);
           fetchRoomsDatabase();
         } else {
-          alert('Action failed: ' + data.message);
+          AppToast.show('Action failed: ' + data.message);
         }
       } catch (err) {
-        alert('Server connection error.');
+        AppToast.show('Server connection error.');
       }
     }
 
@@ -6741,14 +6743,14 @@
         });
         const data = await res.json();
         if (data.success) {
-          alert(data.message);
+          AppToast.show(data.message);
           if (roomId) viewRoomDetails(roomId);
           fetchRoomsDatabase();
         } else {
-          alert('Failed to update bed: ' + data.message);
+          AppToast.show('Failed to update bed: ' + data.message);
         }
       } catch (err) {
-        alert('Server error updating bed.');
+        AppToast.show('Server error updating bed.');
       }
     }
 
@@ -6771,7 +6773,7 @@
     }
 
     async function deleteRoom(id, roomNumber) {
-      if (!confirm(`Are you sure you want to delete Room ${roomNumber}? Note: Rooms with occupied beds cannot be deleted.`)) {
+      if (!(await AppDialog.confirm(`Are you sure you want to delete Room ${roomNumber}? Note: Rooms with occupied beds cannot be deleted.`))) {
         return;
       }
       const token = localStorage.getItem('token');
@@ -6782,15 +6784,15 @@
         });
         const data = await res.json();
         if (data.success) {
-          alert(data.message);
+          AppToast.show(data.message);
           fetchRoomsDatabase();
           fetchStatsAndRecent();
           hasLoadedFilters = false;
         } else {
-          alert('Cannot Delete: ' + data.message);
+          AppToast.show('Cannot Delete: ' + data.message);
         }
       } catch (err) {
-        alert('Deletion failed: ' + err.message);
+        AppToast.show('Deletion failed: ' + err.message);
       }
     }
 
@@ -6860,10 +6862,10 @@
 
           openModal('allocateModal');
         } else {
-          alert('Failed to load allocation options.');
+          AppToast.show('Failed to load allocation options.');
         }
       } catch (err) {
-        alert('Server fetch failed: ' + err.message);
+        AppToast.show('Server fetch failed: ' + err.message);
       }
     }
 
@@ -6897,7 +6899,7 @@
           openModal('transferModal');
         }
       } catch (err) {
-        alert('Failed to load target rooms list.');
+        AppToast.show('Failed to load target rooms list.');
       }
     }
 
@@ -7134,15 +7136,15 @@
         const data = await res.json();
         if (data.success) {
           closeModal('createRoomModal');
-          alert(data.message);
+          AppToast.show(data.message);
           fetchRoomsDatabase();
           fetchStatsAndRecent();
           hasLoadedFilters = false;
         } else {
-          alert('Error: ' + data.message);
+          AppToast.show('Error: ' + data.message);
         }
       } catch (err) {
-        alert('Server connection failed: ' + err.message);
+        AppToast.show('Server connection failed: ' + err.message);
       }
     });
 
@@ -7186,22 +7188,22 @@
         const data = await res.json();
         if (data.success) {
           closeModal('editRoomModal');
-          alert('Room updated successfully!');
+          AppToast.show('Room updated successfully!');
           fetchRoomsDatabase();
           fetchStatsAndRecent();
           fetchStudentsDatabase();
           hasLoadedFilters = false;
         } else {
-          alert('Error: ' + data.message);
+          AppToast.show('Error: ' + data.message);
         }
       } catch (err) {
-        alert('Server connection failed: ' + err.message);
+        AppToast.show('Server connection failed: ' + err.message);
       }
     });
 
     // Delete Room
     async function _legacy_deleteRoom(id, roomNumber) {
-      if (!confirm(`Are you sure you want to delete Room ${roomNumber}? Note: Rooms with occupied beds cannot be deleted.`)) {
+      if (!(await AppDialog.confirm(`Are you sure you want to delete Room ${roomNumber}? Note: Rooms with occupied beds cannot be deleted.`))) {
         return;
       }
       const token = localStorage.getItem('token');
@@ -7212,15 +7214,15 @@
         });
         const data = await res.json();
         if (data.success) {
-          alert(data.message);
+          AppToast.show(data.message);
           fetchRoomsDatabase();
           fetchStatsAndRecent();
           hasLoadedFilters = false;
         } else {
-          alert('Cannot Delete: ' + data.message);
+          AppToast.show('Cannot Delete: ' + data.message);
         }
       } catch (err) {
-        alert('Deletion failed: ' + err.message);
+        AppToast.show('Deletion failed: ' + err.message);
       }
     }
 
@@ -7328,10 +7330,10 @@
 
           openModal('roomDetailsModal');
         } else {
-          alert('Could not retrieve room details: ' + data.message);
+          AppToast.show('Could not retrieve room details: ' + data.message);
         }
       } catch (err) {
-        alert('Details request failed: ' + err.message);
+        AppToast.show('Details request failed: ' + err.message);
       }
     }
 
@@ -7369,14 +7371,14 @@
         });
         const data = await res.json();
         if (data.success) {
-          alert(data.message);
+          AppToast.show(data.message);
           viewRoomDetails(roomId);
           fetchRoomsDatabase();
         } else {
-          alert('Failed to update bed: ' + data.message);
+          AppToast.show('Failed to update bed: ' + data.message);
         }
       } catch (err) {
-        alert('Server error updating bed.');
+        AppToast.show('Server error updating bed.');
       }
     }
 
@@ -7404,7 +7406,7 @@
           openModal('transferModal');
         }
       } catch (err) {
-        alert('Failed to load target rooms list.');
+        AppToast.show('Failed to load target rooms list.');
       }
     }
 
@@ -7462,7 +7464,7 @@
         const targetBedId = document.getElementById('selectedTransBedId').value;
 
         if (!targetBedId) {
-          alert('Please select an available target bed spot.');
+          AppToast.show('Please select an available target bed spot.');
           return;
         }
 
@@ -7478,16 +7480,16 @@
           });
           const data = await res.json();
           if (data.success) {
-            alert(data.message);
+            AppToast.show(data.message);
             closeModal('transferModal');
             fetchRoomsDatabase();
             fetchStudentsDatabase();
             fetchStatsAndRecent();
           } else {
-            alert('Transfer failed: ' + data.message);
+            AppToast.show('Transfer failed: ' + data.message);
           }
         } catch (err) {
-          alert('Server connection error.');
+          AppToast.show('Server connection error.');
         }
       });
     }
@@ -7552,10 +7554,10 @@
 
           openModal('allocateModal');
         } else {
-          alert('Failed to load allocation options.');
+          AppToast.show('Failed to load allocation options.');
         }
       } catch (err) {
-        alert('Server fetch failed: ' + err.message);
+        AppToast.show('Server fetch failed: ' + err.message);
       }
     }
 
@@ -7676,7 +7678,7 @@
       const reason = document.getElementById('reviewReasonInput').value;
 
       if ((action === 'REJECT' || action === 'REQUEST_CORRECTION') && !reason.trim()) {
-        alert(`Please enter a reason or instructions for setting status to ${action}.`);
+        AppToast.show(`Please enter a reason or instructions for setting status to ${action}.`);
         return;
       }
 
@@ -7692,14 +7694,14 @@
         const data = await res.json();
 
         if (data.success) {
-          alert(data.message);
+          AppToast.show(data.message);
           closeModal('appReviewModal');
           fetchApplications();
         } else {
-          alert('Review Submission Failed: ' + data.message);
+          AppToast.show('Review Submission Failed: ' + data.message);
         }
       } catch (err) {
-        alert('Server Error: ' + err.message);
+        AppToast.show('Server Error: ' + err.message);
       }
     }
 
@@ -7771,12 +7773,12 @@
       };
 
       if (!payload.studentId) {
-        alert('Please select a student.');
+        AppToast.show('Please select a student.');
         return;
       }
 
       if (!payload.bedId) {
-        alert('Please select an available Bed from the layout grid.');
+        AppToast.show('Please select an available Bed from the layout grid.');
         return;
       }
 
@@ -7792,21 +7794,21 @@
         const data = await res.json();
         if (data.success) {
           closeModal('allocateModal');
-          alert(data.message);
+          AppToast.show(data.message);
           fetchRoomsDatabase();
           fetchStatsAndRecent();
           fetchStudentsDatabase();
         } else {
-          alert('Allocation Failed: ' + data.message);
+          AppToast.show('Allocation Failed: ' + data.message);
         }
       } catch (err) {
-        alert('Server failed: ' + err.message);
+        AppToast.show('Server failed: ' + err.message);
       }
     });
 
     // Deallocate student logic
     async function deallocateStudent(studentId, name) {
-      if (!confirm(`Are you sure you want to deallocate ${name} from their current room & bed?`)) {
+      if (!(await AppDialog.confirm(`Are you sure you want to deallocate ${name} from their current room & bed?`))) {
         return;
       }
       const token = localStorage.getItem('token');
@@ -7821,7 +7823,7 @@
         });
         const data = await res.json();
         if (data.success) {
-          alert(data.message);
+          AppToast.show(data.message);
           fetchRoomsDatabase();
           fetchStatsAndRecent();
           fetchStudentsDatabase();
@@ -7830,10 +7832,10 @@
             viewRoomDetails(activeDetailsRoomId);
           }
         } else {
-          alert('Deallocation Failed: ' + data.message);
+          AppToast.show('Deallocation Failed: ' + data.message);
         }
       } catch (err) {
-        alert('Server failed: ' + err.message);
+        AppToast.show('Server failed: ' + err.message);
       }
     }
 
@@ -7938,16 +7940,16 @@
         const data = await res.json();
         if (data.success) {
           closeModal('registerStudentModal');
-          alert(data.message);
+          AppToast.show(data.message);
           fetchStudentsDatabase();
           fetchRoomsDatabase();
           fetchStatsAndRecent();
           hasLoadedFilters = false;
         } else {
-          alert('Registration Error: ' + data.message);
+          AppToast.show('Registration Error: ' + data.message);
         }
       } catch (err) {
-        alert('Server failed: ' + err.message);
+        AppToast.show('Server failed: ' + err.message);
       }
     });
 
@@ -8157,9 +8159,16 @@
 
     async function triggerMonthlyBillingRun() {
       const currentMonth = new Date().toISOString().substring(0, 7);
-      const billingMonth = prompt('Generate monthly dues invoices for which billing month? (Format: YYYY-MM)', currentMonth);
-      if (!billingMonth || !/^\d{4}-\d{2}$/.test(billingMonth)) {
-        if (billingMonth) alert('Invalid month format. Please use YYYY-MM.');
+      const billingMonth = await AppDialog.prompt({
+        title: 'Generate Monthly Invoices',
+        message: 'Enter billing month to generate rent dues (Format: YYYY-MM):',
+        defaultValue: currentMonth,
+        placeholder: 'YYYY-MM',
+        confirmText: 'Generate Invoices',
+        required: true
+      });
+      if (!billingMonth || !/^\d{4}-\d{2}$/.test(billingMonth.trim())) {
+        if (billingMonth !== null) AppToast.warning('Invalid month format. Please use YYYY-MM.');
         return;
       }
 
@@ -8174,11 +8183,11 @@
           body: JSON.stringify({ billingMonth })
         });
         const data = await res.json();
-        alert(data.message);
+        AppToast.show(data.message);
         fetchPaymentsLedger();
         fetchStatsAndRecent();
       } catch (err) {
-        alert('Billing run failed: ' + err.message);
+        AppToast.show('Billing run failed: ' + err.message);
       }
     }
 
@@ -8656,16 +8665,16 @@
         const data = await res.json();
 
         if (data.success) {
-          alert(`Success: ${data.message}`);
+          AppToast.show(`Success: ${data.message}`);
           closeModal('expenseModal');
           fetchExpensesDatabase();
           fetchAccountingSummary();
         } else {
-          alert(data.message || 'Failed to save expense.');
+          AppToast.show(data.message || 'Failed to save expense.');
         }
       } catch (err) {
         console.error('Save expense error:', err);
-        alert('Server error saving expense: ' + err.message);
+        AppToast.show('Server error saving expense: ' + err.message);
       } finally {
         saveBtn.innerHTML = origText;
         saveBtn.disabled = false;
@@ -8674,7 +8683,7 @@
     }
 
     async function deleteExpenseItem(id, title) {
-      if (!confirm(`Are you sure you want to permanently delete this expense record: "${title}"?\n\nThis action cannot be undone.`)) {
+      if (!(await AppDialog.confirm(`Are you sure you want to permanently delete this expense record: "${title}"?\n\nThis action cannot be undone.`))) {
         return;
       }
 
@@ -8687,14 +8696,14 @@
         const data = await res.json();
 
         if (data.success) {
-          alert(data.message);
+          AppToast.show(data.message);
           fetchExpensesDatabase();
           fetchAccountingSummary();
         } else {
-          alert(data.message || 'Failed to delete expense.');
+          AppToast.show(data.message || 'Failed to delete expense.');
         }
       } catch (err) {
-        alert('Server error deleting expense: ' + err.message);
+        AppToast.show('Server error deleting expense: ' + err.message);
       }
     }
 
@@ -8752,7 +8761,7 @@
         window.URL.revokeObjectURL(url);
       })
       .catch(err => {
-        alert('Failed to download CSV: ' + err.message);
+        AppToast.show('Failed to download CSV: ' + err.message);
       });
     }
 
@@ -8776,12 +8785,12 @@
         window.URL.revokeObjectURL(url);
       })
       .catch(err => {
-        alert('Failed to download P&L CSV: ' + err.message);
+        AppToast.show('Failed to download P&L CSV: ' + err.message);
       });
     }
 
     async function triggerDueReminders() {
-      if (!confirm('Send automated payment reminders to all active students with pending or overdue rent?')) {
+      if (!(await AppDialog.confirm('Send automated payment reminders to all active students with pending or overdue rent?'))) {
         return;
       }
       const token = localStorage.getItem('token');
@@ -8794,10 +8803,10 @@
           }
         });
         const data = await res.json();
-        alert(data.message || 'Payment reminders sent successfully.');
+        AppToast.show(data.message || 'Payment reminders sent successfully.');
         fetchPaymentsLedger();
       } catch (err) {
-        alert('Failed to send reminders: ' + err.message);
+        AppToast.show('Failed to send reminders: ' + err.message);
       }
     }
 
@@ -8907,15 +8916,15 @@
 
         const data = await res.json();
         if (data.success) {
-          alert(`Payment recorded successfully!\nReceipt #: ${data.receiptNumber}\nStatus: ${data.status.toUpperCase()}`);
+          AppToast.show(`Payment recorded successfully!\nReceipt #: ${data.receiptNumber}\nStatus: ${data.status.toUpperCase()}`);
           closeModal('recordPaymentModal');
           fetchPaymentsLedger();
           fetchStatsAndRecent();
         } else {
-          alert(data.message || 'Failed to record payment.');
+          AppToast.show(data.message || 'Failed to record payment.');
         }
       } catch (err) {
-        alert('Server error recording payment: ' + err.message);
+        AppToast.show('Server error recording payment: ' + err.message);
       } finally {
         if (submitBtn) {
           submitBtn.disabled = false;
@@ -8944,7 +8953,7 @@
         }
         openModal('billingSettingsModal');
       } catch (err) {
-        alert('Failed to load billing settings: ' + err.message);
+        AppToast.show('Failed to load billing settings: ' + err.message);
       }
     }
 
@@ -8972,14 +8981,14 @@
         });
         const data = await res.json();
         if (data.success) {
-          alert('Billing configuration saved successfully!');
+          AppToast.show('Billing configuration saved successfully!');
           closeModal('billingSettingsModal');
           fetchPaymentsLedger();
         } else {
-          alert(data.message || 'Failed to update billing settings.');
+          AppToast.show(data.message || 'Failed to update billing settings.');
         }
       } catch (err) {
-        alert('Server error saving settings: ' + err.message);
+        AppToast.show('Server error saving settings: ' + err.message);
       }
     }
 
@@ -9169,11 +9178,11 @@
     }
 
     function simulateSmsReminder(studentName, phone) {
-      alert(`SMS notification sent successfully to ${studentName} (${phone})`);
+      AppToast.show(`SMS notification sent successfully to ${studentName} (${phone})`);
     }
 
     function sendBulkReminders() {
-      alert('Dispatched late fee WhatsApp reminders to all unpaid students and their parents successfully!');
+      AppToast.show('Dispatched late fee WhatsApp reminders to all unpaid students and their parents successfully!');
     }
 
     // Google Sheets Report Export Handler
@@ -9193,11 +9202,11 @@
         } else {
           const msg = data.message || 'Google Sheets export requires credential configuration.';
           showToast(msg, 'warning');
-          alert(`Google Sheets Export Notice:\n\n${msg}`);
+          AppToast.show(`Google Sheets Export Notice:\n\n${msg}`);
         }
       } catch (err) {
         showToast(`Failed to export report: ${err.message}`, 'error');
-        alert(`Failed to export report: ${err.message}`);
+        AppToast.show(`Failed to export report: ${err.message}`);
       }
     }
 
@@ -9304,7 +9313,7 @@
       const message = document.getElementById('reminderMessageInput')?.value || '';
 
       if (!message.trim()) {
-        alert('Please enter reminder message content.');
+        AppToast.show('Please enter reminder message content.');
         return;
       }
 
@@ -9314,14 +9323,14 @@
       if (targetType === 'single_student') {
         studentId = document.getElementById('reminderStudentSelect')?.value;
         if (!studentId) {
-          alert('Please select a student from the dropdown list.');
+          AppToast.show('Please select a student from the dropdown list.');
           return;
         }
       } else if (targetType === 'selected_parents') {
         const checked = document.querySelectorAll('.parent-checkbox:checked');
         checked.forEach(cb => selectedParentIds.push(cb.value));
         if (selectedParentIds.length === 0) {
-          alert('Please check at least one parent/guardian from the list.');
+          AppToast.show('Please check at least one parent/guardian from the list.');
           return;
         }
       }
@@ -9343,14 +9352,14 @@
 
         if (data.success) {
           showToast(data.message, 'success');
-          alert(data.message);
+          AppToast.show(data.message);
           fetchReminderLogs();
         } else {
           showToast(data.message, 'error');
-          alert(data.message);
+          AppToast.show(data.message);
         }
       } catch (err) {
-        alert('Failed to send reminder: ' + err.message);
+        AppToast.show('Failed to send reminder: ' + err.message);
       } finally {
         if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="send" style="width:15px; height:15px;"></i> Send Reminder'; if (typeof lucide !== 'undefined') lucide.createIcons(); }
       }
@@ -9409,9 +9418,9 @@
         link.href = URL.createObjectURL(blob);
         link.download = `AkshayaHostel_Backup_${new Date().toISOString().split('T')[0]}.db`;
         link.click();
-        alert('Active database file backup (.db) compiled and downloaded successfully.');
+        AppToast.show('Active database file backup (.db) compiled and downloaded successfully.');
       } catch (err) {
-        alert(err.message);
+        AppToast.show(err.message);
       }
     }
 
@@ -9727,16 +9736,16 @@
         });
         const data = await res.json();
         if (data.success) {
-          alert('Announcement published successfully!');
+          AppToast.show('Announcement published successfully!');
           document.getElementById('createAnnouncementForm').reset();
           toggleAnnouncementForm();
           fetchAdminAnnouncements();
           fetchAdminNotifications();
         } else {
-          alert('Failed to publish announcement: ' + data.message);
+          AppToast.show('Failed to publish announcement: ' + data.message);
         }
       } catch (err) {
-        alert('Server error: ' + err.message);
+        AppToast.show('Server error: ' + err.message);
       } finally {
         if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = 'Publish Announcement'; }
       }
@@ -9753,15 +9762,15 @@
         if (data.success) {
           fetchAdminAnnouncements();
         } else {
-          alert(data.message);
+          AppToast.show(data.message);
         }
       } catch (err) {
-        alert('Error toggling status: ' + err.message);
+        AppToast.show('Error toggling status: ' + err.message);
       }
     }
 
     async function deleteAnnouncementItem(id) {
-      if (!confirm('Are you sure you want to delete this announcement?')) return;
+      if (!(await AppDialog.confirm('Are you sure you want to delete this announcement?'))) return;
       const token = localStorage.getItem('adminToken') || localStorage.getItem('token');
       try {
         const res = await fetch(`/api/notifications/admin/announcements/${id}`, {
@@ -9772,10 +9781,10 @@
         if (data.success) {
           fetchAdminAnnouncements();
         } else {
-          alert(data.message);
+          AppToast.show(data.message);
         }
       } catch (err) {
-        alert('Error deleting announcement: ' + err.message);
+        AppToast.show('Error deleting announcement: ' + err.message);
       }
     }
 
@@ -9833,25 +9842,11 @@
       });
     });
 
-    // Toast Notification System
+    // Toast Notification System (delegates to shared AppToast)
     function showAdminToast(message, type = 'info') {
-      let container = document.getElementById('adminToastContainer');
-      if (!container) {
-        container = document.createElement('div');
-        container.id = 'adminToastContainer';
-        container.style.cssText = 'position:fixed; top:20px; right:20px; z-index:99999; display:flex; flex-direction:column; gap:10px; max-width:380px;';
-        document.body.appendChild(container);
+      if (window.AppToast) {
+        return window.AppToast.show(message, type);
       }
-      const toast = document.createElement('div');
-      const bg = type === 'success' ? '#10b981' : (type === 'error' ? '#ef4444' : (type === 'warning' ? '#f59e0b' : '#004D47'));
-      toast.style.cssText = `background:${bg}; color:#fff; padding:12px 18px; border-radius:8px; box-shadow:0 6px 16px rgba(0,0,0,0.2); font-size:0.9rem; font-weight:600; display:flex; align-items:center; gap:8px; animation:fadeIn 0.3s ease;`;
-      toast.innerHTML = `<span>📢</span> <span>${message}</span>`;
-      container.appendChild(toast);
-      setTimeout(() => {
-        toast.style.opacity = '0';
-        toast.style.transition = 'opacity 0.4s ease';
-        setTimeout(() => toast.remove(), 400);
-      }, 4500);
     }
     window.showToast = showAdminToast;
 
@@ -10299,7 +10294,14 @@
 
     async function verifyDocument(docId, status) {
       const token = localStorage.getItem('token');
-      const remarks = prompt(`Enter optional remarks for document ${status.toLowerCase()}:`, '');
+      const remarks = await AppDialog.prompt({
+        title: `${status === 'VERIFIED' ? 'Verify' : 'Reject'} Document`,
+        message: `Enter optional remarks for document ${status.toLowerCase()}:`,
+        defaultValue: '',
+        placeholder: 'Optional admin note',
+        confirmText: 'Save Decision'
+      });
+      if (remarks === null) return;
       try {
         const res = await fetch(`/api/admin/documents/${docId}/verify`, {
           method: 'PUT',
@@ -10311,13 +10313,13 @@
         });
         const data = await res.json();
         if (data.success) {
-          alert(data.message);
+          AppToast.show(data.message);
           if (currentReviewAppId) openAppReviewModal(currentReviewAppId);
         } else {
-          alert(data.message);
+          AppToast.show(data.message);
         }
       } catch (err) {
-        alert('Failed to verify document.');
+        AppToast.show('Failed to verify document.');
       }
     }
 
@@ -10328,7 +10330,13 @@
       let reason = '';
 
       if (action === 'REJECT' || action === 'REQUEST_CORRECTION') {
-        reason = prompt(`Enter ${action === 'REJECT' ? 'rejection reason' : 'correction details'} for applicant:`);
+        reason = await AppDialog.prompt({
+          title: action === 'REJECT' ? 'Reject Application' : 'Request Corrections',
+          message: `Enter ${action === 'REJECT' ? 'rejection reason' : 'correction details'} for applicant:`,
+          placeholder: action === 'REJECT' ? 'Reason for rejection' : 'Required corrections',
+          variant: action === 'REJECT' ? 'danger' : 'warning',
+          confirmText: 'Submit'
+        });
         if (reason === null) return;
       }
 
@@ -10352,14 +10360,14 @@
               extraInfo = '\n\nℹ️ Approval saved and portal access granted. (WhatsApp credentials not configured on server).';
             }
           }
-          alert(`Application updated successfully: ${data.message}${extraInfo}`);
+          AppToast.show(`Application updated successfully: ${data.message}${extraInfo}`);
           closeModal('appReviewModal');
           fetchApplications(true);
         } else {
-          alert(data.message || 'Action failed.');
+          AppToast.show(data.message || 'Action failed.');
         }
       } catch (err) {
-        alert('Server error processing review.');
+        AppToast.show('Server error processing review.');
       }
     }
 
@@ -10368,7 +10376,13 @@
     }
 
     async function openResetPasswordModal(studentId, name) {
-      const tempPass = prompt(`Set temporary password for ${name}:`, 'Akshaya@2026');
+      const tempPass = await AppDialog.prompt({
+        title: 'Reset Student Password',
+        message: `Set temporary password for ${name}:`,
+        defaultValue: 'Akshaya@2026',
+        confirmText: 'Reset Password',
+        required: true
+      });
       if (!tempPass) return;
 
       const token = localStorage.getItem('token');
@@ -10384,12 +10398,12 @@
 
         const data = await res.json();
         if (data.success) {
-          alert(`Password reset successfully!\n\n${data.message}`);
+          AppToast.show(`Password reset successfully!\n\n${data.message}`);
         } else {
-          alert(data.message || 'Password reset failed.');
+          AppToast.show(data.message || 'Password reset failed.');
         }
       } catch (err) {
-        alert('Server error resetting password.');
+        AppToast.show('Server error resetting password.');
       }
     }
   
@@ -10425,7 +10439,7 @@
           document.getElementById('checkInRentDisplay').innerText = (parseFloat(s.monthlyRent || s.monthlyrent || 0)).toLocaleString('en-IN');
           
           if (!s.roomId || !s.bedId) {
-            alert('This student does not have an assigned room or bed yet. Please allocate a bed first.');
+            AppToast.show('This student does not have an assigned room or bed yet. Please allocate a bed first.');
             return;
           }
         }
@@ -10473,7 +10487,7 @@
         });
         const data = await res.json();
         if (data.success) {
-          alert(data.message || 'Student checked in successfully!');
+          AppToast.show(data.message || 'Student checked in successfully!');
           closeModal('checkInModal');
           if (typeof fetchStudentsDatabase === 'function') fetchStudentsDatabase();
           if (typeof fetchApplications === 'function') fetchApplications(true);
@@ -10482,11 +10496,11 @@
             viewStudentDetails(studentId);
           }
         } else {
-          alert('Check-In failed: ' + data.message);
+          AppToast.show('Check-In failed: ' + data.message);
         }
       } catch (err) {
         console.error('Check-in error:', err);
-        alert('Server error processing check-in.');
+        AppToast.show('Server error processing check-in.');
       } finally {
         submitBtn.disabled = false;
         submitBtn.innerText = 'Confirm Check-In';
@@ -10523,11 +10537,11 @@
           calculateSettlement();
           openModal('checkOutModal');
         } else {
-          alert('Could not load checkout details: ' + data.message);
+          AppToast.show('Could not load checkout details: ' + data.message);
         }
       } catch (err) {
         console.error('Error fetching checkout preview:', err);
-        alert('Failed to connect to server for checkout preview.');
+        AppToast.show('Failed to connect to server for checkout preview.');
       }
     }
 
@@ -10562,7 +10576,7 @@
       const token = localStorage.getItem('token');
       const submitBtn = document.getElementById('confirmCheckOutBtn');
 
-      if (!confirm('Are you sure you want to finalize checkout for this student? This will release their bed back to vacant inventory and settle their security deposit.')) {
+      if (!(await AppDialog.confirm('Are you sure you want to finalize checkout for this student? This will release their bed back to vacant inventory and settle their security deposit.'))) {
         return;
       }
 
@@ -10594,7 +10608,7 @@
         const data = await res.json();
         if (data.success) {
           const s = data.settlement;
-          alert(`Check-out completed successfully!\n\nSettlement Ref: ${s.settlementNumber}\nDeposit Held: ₹${s.depositHeld}\nTotal Deductions: ₹${s.totalDeductions}\n${s.netPayable >= 0 ? 'Refunded to Student: ₹' + s.refundAmount : 'Collected from Student: ₹' + s.amountCollected}\n\nBed released to vacant inventory.`);
+          AppToast.show(`Check-out completed successfully!\n\nSettlement Ref: ${s.settlementNumber}\nDeposit Held: ₹${s.depositHeld}\nTotal Deductions: ₹${s.totalDeductions}\n${s.netPayable >= 0 ? 'Refunded to Student: ₹' + s.refundAmount : 'Collected from Student: ₹' + s.amountCollected}\n\nBed released to vacant inventory.`);
           closeModal('checkOutModal');
           if (typeof fetchStudentsDatabase === 'function') fetchStudentsDatabase();
           if (typeof fetchApplications === 'function') fetchApplications(true);
@@ -10604,11 +10618,11 @@
             closeModal('studentDetailsModal');
           }
         } else {
-          alert('Check-out failed: ' + data.message);
+          AppToast.show('Check-out failed: ' + data.message);
         }
       } catch (err) {
         console.error('Check-out error:', err);
-        alert('Server error processing checkout.');
+        AppToast.show('Server error processing checkout.');
       } finally {
         submitBtn.disabled = false;
         submitBtn.innerText = 'Confirm Check-Out & Release Bed';
@@ -10911,15 +10925,15 @@
         });
         const data = await res.json();
         if (data.success) {
-          alert(`Deposit collected successfully!\nDeposit #: ${data.depositNumber}\nUpdated Held Balance: ₹${data.newBalance.toLocaleString('en-IN')}`);
+          AppToast.show(`Deposit collected successfully!\nDeposit #: ${data.depositNumber}\nUpdated Held Balance: ₹${data.newBalance.toLocaleString('en-IN')}`);
           closeModal('collectDepositModal');
           fetchDepositStats();
           fetchDepositLedger();
         } else {
-          alert(data.message || 'Failed to record deposit collection.');
+          AppToast.show(data.message || 'Failed to record deposit collection.');
         }
       } catch (err) {
-        alert('Server error: ' + err.message);
+        AppToast.show('Server error: ' + err.message);
       } finally {
         if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = 'Record Deposit'; }
       }
@@ -10985,15 +10999,15 @@
         });
         const data = await res.json();
         if (data.success) {
-          alert(`Deposit deduction applied successfully!\nDeduction #: ${data.depositNumber}\nRemaining Held Deposit: ₹${data.remainingBalance.toLocaleString('en-IN')}`);
+          AppToast.show(`Deposit deduction applied successfully!\nDeduction #: ${data.depositNumber}\nRemaining Held Deposit: ₹${data.remainingBalance.toLocaleString('en-IN')}`);
           closeModal('depositDeductionModal');
           fetchDepositStats();
           fetchDepositLedger();
         } else {
-          alert(data.message || 'Failed to record deduction.');
+          AppToast.show(data.message || 'Failed to record deduction.');
         }
       } catch (err) {
-        alert('Server error: ' + err.message);
+        AppToast.show('Server error: ' + err.message);
       } finally {
         if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = 'Apply Deduction'; }
       }
@@ -11076,15 +11090,15 @@
         });
         const data = await res.json();
         if (data.success) {
-          alert(`Deposit refund processed successfully!\n${data.message}`);
+          AppToast.show(`Deposit refund processed successfully!\n${data.message}`);
           closeModal('processDepositRefundModal');
           fetchDepositStats();
           fetchDepositLedger();
         } else {
-          alert(data.message || 'Failed to process deposit refund.');
+          AppToast.show(data.message || 'Failed to process deposit refund.');
         }
       } catch (err) {
-        alert('Server error: ' + err.message);
+        AppToast.show('Server error: ' + err.message);
       } finally {
         if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = 'Disburse Refund'; }
       }
@@ -11104,7 +11118,7 @@
         }
         openModal('depositConfigModal');
       } catch (err) {
-        alert('Failed to load deposit config: ' + err.message);
+        AppToast.show('Failed to load deposit config: ' + err.message);
       }
     }
 
@@ -11125,13 +11139,13 @@
         });
         const data = await res.json();
         if (data.success) {
-          alert('Security deposit configuration updated successfully!');
+          AppToast.show('Security deposit configuration updated successfully!');
           closeModal('depositConfigModal');
         } else {
-          alert(data.message || 'Failed to update deposit configuration.');
+          AppToast.show(data.message || 'Failed to update deposit configuration.');
         }
       } catch (err) {
-        alert('Server error: ' + err.message);
+        AppToast.show('Server error: ' + err.message);
       }
     }
 
@@ -11977,7 +11991,7 @@
     }
 
     async function deleteReportExpense(id) {
-      if (!confirm('Are you sure you want to delete this expense record?')) return;
+      if (!(await AppDialog.confirm('Are you sure you want to delete this expense record?'))) return;
       const token = localStorage.getItem('token');
       try {
         const res = await fetch(`/api/reports/expenses/${id}`, {
@@ -12075,7 +12089,7 @@
     }
 
     async function checkoutVisitorLog(id) {
-      if (!confirm('Confirm visitor check-out and timestamp exit?')) return;
+      if (!(await AppDialog.confirm('Confirm visitor check-out and timestamp exit?'))) return;
       const token = localStorage.getItem('token');
       try {
         const res = await fetch(`/api/reports/visitors/${id}/checkout`, {
@@ -12458,7 +12472,7 @@
       const token = localStorage.getItem('token');
 
       if (!assignedTo) {
-        alert('Please enter technician / staff name.');
+        AppToast.show('Please enter technician / staff name.');
         return;
       }
 
@@ -12482,10 +12496,10 @@
           closeModal('adminAssignComplaintModal');
           await fetchComplaintsManagement(true);
         } else {
-          alert(data.message || 'Failed to assign staff.');
+          AppToast.show(data.message || 'Failed to assign staff.');
         }
       } catch (err) {
-        alert('Server error while assigning staff: ' + err.message);
+        AppToast.show('Server error while assigning staff: ' + err.message);
       } finally {
         if (submitBtn) {
           submitBtn.disabled = false;
@@ -12552,10 +12566,10 @@
           closeModal('adminUpdateComplaintStatusModal');
           await fetchComplaintsManagement(true);
         } else {
-          alert(data.message || 'Failed to update complaint status.');
+          AppToast.show(data.message || 'Failed to update complaint status.');
         }
       } catch (err) {
-        alert('Server error while updating complaint: ' + err.message);
+        AppToast.show('Server error while updating complaint: ' + err.message);
       } finally {
         if (submitBtn) {
           submitBtn.disabled = false;
@@ -12933,7 +12947,7 @@
       const submitBtn = document.getElementById('editMealSubmitBtn');
 
       if (!items) {
-        alert('Menu items cannot be empty.');
+        AppToast.show('Menu items cannot be empty.');
         return;
       }
 
@@ -12963,10 +12977,10 @@
           closeModal('editMealModal');
           await fetchFoodManagement(true);
         } else {
-          alert(data.message || 'Failed to update meal menu.');
+          AppToast.show(data.message || 'Failed to update meal menu.');
         }
       } catch (err) {
-        alert('Server error while saving meal: ' + err.message);
+        AppToast.show('Server error while saving meal: ' + err.message);
       } finally {
         if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = 'Save Meal'; }
       }
@@ -13015,7 +13029,7 @@
       const isSpecial = document.getElementById('foodItemIsSpecial').checked;
 
       if (!itemName) {
-        alert('Please enter a food item name.');
+        AppToast.show('Please enter a food item name.');
         return;
       }
 
@@ -13081,10 +13095,10 @@
           currentAdminMenuDay = data.item?.dayofweek || dayOfWeek;
           await fetchFoodManagement(true);
         } else {
-          alert(data.message || 'Failed to save menu item.');
+          AppToast.show(data.message || 'Failed to save menu item.');
         }
       } catch (err) {
-        alert('Server error saving menu item: ' + err.message);
+        AppToast.show('Server error saving menu item: ' + err.message);
       } finally {
         if (draftBtn) draftBtn.disabled = false;
         if (pubBtn) pubBtn.disabled = false;
@@ -13092,7 +13106,7 @@
     }
 
     async function deleteFoodMenuItem(itemId, itemName) {
-      if (!confirm(`Delete "${itemName}" from the menu? This action cannot be undone.`)) return;
+      if (!(await AppDialog.confirm(`Delete "${itemName}" from the menu? This action cannot be undone.`))) return;
       const token = localStorage.getItem('token');
       try {
         const res = await fetch(`/api/food/admin/items/${itemId}`, {
@@ -13104,10 +13118,10 @@
           showAdminToast(data.message || 'Menu item deleted.', 'success');
           await fetchFoodManagement(true);
         } else {
-          alert(data.message || 'Failed to delete item.');
+          AppToast.show(data.message || 'Failed to delete item.');
         }
       } catch (err) {
-        alert('Server error deleting item: ' + err.message);
+        AppToast.show('Server error deleting item: ' + err.message);
       }
     }
 
@@ -13127,10 +13141,10 @@
           showAdminToast(data.message || 'Item published.', 'success');
           await fetchFoodManagement(true);
         } else {
-          alert(data.message || 'Failed to publish item.');
+          AppToast.show(data.message || 'Failed to publish item.');
         }
       } catch (err) {
-        alert('Error publishing item: ' + err.message);
+        AppToast.show('Error publishing item: ' + err.message);
       }
     }
 
@@ -13154,10 +13168,10 @@
           showAdminToast(data.message || `${dayOfWeek} ${mealType} published.`, 'success');
           await fetchFoodManagement(true);
         } else {
-          alert(data.message || 'Failed to publish meal.');
+          AppToast.show(data.message || 'Failed to publish meal.');
         }
       } catch (err) {
-        alert('Error publishing meal: ' + err.message);
+        AppToast.show('Error publishing meal: ' + err.message);
       }
     }
 
@@ -13181,15 +13195,15 @@
           showAdminToast(`${currentAdminFoodDate || dayOfWeek} menus published across website & student portals.`, 'success');
           await fetchFoodManagement(true);
         } else {
-          alert(data.message || 'Failed to publish day menu.');
+          AppToast.show(data.message || 'Failed to publish day menu.');
         }
       } catch (err) {
-        alert('Error publishing day menu: ' + err.message);
+        AppToast.show('Error publishing day menu: ' + err.message);
       }
     }
 
     async function publishFullWeekMenu() {
-      if (!confirm('Publish all weekly food schedules (including any pending weekly draft items) so students and website visitors immediately see the latest menu?')) return;
+      if (!(await AppDialog.confirm('Publish all weekly food schedules (including any pending weekly draft items) so students and website visitors immediately see the latest menu?'))) return;
       const token = localStorage.getItem('token');
       const mealsPayload = cachedAdminFoodMenus.map(m => ({
         dayOfWeek: m.dayofweek || m.dayOfWeek,
@@ -13214,10 +13228,10 @@
           showAdminToast(data.message || 'Entire weekly menu published.', 'success');
           await fetchFoodManagement(true);
         } else {
-          alert(data.message || 'Failed to publish weekly menu.');
+          AppToast.show(data.message || 'Failed to publish weekly menu.');
         }
       } catch (err) {
-        alert('Server error publishing weekly menu: ' + err.message);
+        AppToast.show('Server error publishing weekly menu: ' + err.message);
       }
     }
 
@@ -13299,10 +13313,10 @@
           showAdminToast(data.message || 'Mess configuration saved.', 'success');
           await fetchFoodManagement(true);
         } else {
-          alert(data.message || 'Failed to save mess configuration.');
+          AppToast.show(data.message || 'Failed to save mess configuration.');
         }
       } catch (err) {
-        alert('Server error saving mess configuration: ' + err.message);
+        AppToast.show('Server error saving mess configuration: ' + err.message);
       } finally {
         if (btn) { btn.disabled = false; btn.innerText = 'Save Mess Configuration'; }
       }
@@ -13494,7 +13508,7 @@
       const msg = wantActive
         ? 'Activate this QR code version? All currently active QR versions will be deactivated cleanly and the Student Portal will switch to this QR.'
         : 'Deactivate this QR code version? Students will not see an active QR until one is activated.';
-      if (!confirm(msg)) return;
+      if (!(await AppDialog.confirm(msg))) return;
       const token = localStorage.getItem('token');
       try {
         const res = await fetch(`/api/payments/admin/qr/${id}/toggle`, {
@@ -13507,10 +13521,10 @@
           showAdminToast(data.message || 'QR status updated.', 'success');
           await fetchAdminQrConfig();
         } else {
-          alert(data.message || 'Failed to update QR version.');
+          AppToast.show(data.message || 'Failed to update QR version.');
         }
       } catch (err) {
-        alert('Error updating QR version: ' + err.message);
+        AppToast.show('Error updating QR version: ' + err.message);
       }
     }
 
@@ -13526,7 +13540,7 @@
       const hasFile = Boolean(fileInput && fileInput.files && fileInput.files[0]);
       const activeBadge = document.getElementById('adminQrActiveBadge');
       if (hasFile && activeBadge && activeBadge.innerText.includes('ACTIVE')) {
-        if (!confirm('Warning: Changing the active QR code will immediately update the Student Portal and archive the previous QR version for audit history. Proceed?')) {
+        if (!(await AppDialog.confirm('Warning: Changing the active QR code will immediately update the Student Portal and archive the previous QR version for audit history. Proceed?'))) {
           return;
         }
       }
@@ -13552,10 +13566,10 @@
           showAdminToast(data.message || 'Payment QR updated successfully.', 'success');
           await fetchAdminQrConfig();
         } else {
-          alert(data.message || 'Failed to update payment QR.');
+          AppToast.show(data.message || 'Failed to update payment QR.');
         }
       } catch (err) {
-        alert('Error saving payment QR: ' + err.message);
+        AppToast.show('Error saving payment QR: ' + err.message);
       } finally {
         if (saveBtn) {
           saveBtn.disabled = false;
@@ -13566,7 +13580,7 @@
     }
 
     async function deleteAdminPaymentQr() {
-      if (!confirm('Remove the active hostel payment QR code? Students will no longer see this QR until a new one is uploaded.')) {
+      if (!(await AppDialog.confirm('Remove the active hostel payment QR code? Students will no longer see this QR until a new one is uploaded.'))) {
         return;
       }
       const token = localStorage.getItem('token');
@@ -13580,10 +13594,10 @@
           showAdminToast('Payment QR code deleted.', 'info');
           await fetchAdminQrConfig();
         } else {
-          alert(data.message || 'Failed to delete QR code.');
+          AppToast.show(data.message || 'Failed to delete QR code.');
         }
       } catch (err) {
-        alert('Error deleting QR code: ' + err.message);
+        AppToast.show('Error deleting QR code: ' + err.message);
       }
     }
 
@@ -13853,7 +13867,7 @@
       const bankVerified = Boolean(bankChk && bankChk.checked);
 
       if (action === 'APPROVE' && !bankVerified) {
-        alert('Mandatory Check: Please check your actual bank/UPI transaction statement first and tick the confirmation box before approving.');
+        AppToast.show('Mandatory Check: Please check your actual bank/UPI transaction statement first and tick the confirmation box before approving.');
         if (bankChk) bankChk.focus();
         return;
       }
@@ -13864,7 +13878,7 @@
         REJECT: 'Reject this payment receipt? Status becomes "Payment Rejected".',
         REQUEST_REUPLOAD: 'Request a new receipt screenshot from the student? Status becomes "Receipt Re-upload Required".'
       };
-      if (!confirm(confirmMessages[action] || 'Proceed with verification action?')) return;
+      if (!(await AppDialog.confirm(confirmMessages[action] || 'Proceed with verification action?'))) return;
 
       const token = localStorage.getItem('token');
       const buttons = document.querySelectorAll('#qrModalActionButtons button');
@@ -13887,10 +13901,10 @@
           if (typeof fetchPaymentsLedger === 'function') fetchPaymentsLedger();
           if (typeof fetchStatsAndRecent === 'function') fetchStatsAndRecent();
         } else {
-          alert(data.message || 'Verification action failed.');
+          AppToast.show(data.message || 'Verification action failed.');
         }
       } catch (err) {
-        alert('Server error during payment verification: ' + err.message);
+        AppToast.show('Server error during payment verification: ' + err.message);
       } finally {
         buttons.forEach(b => { b.disabled = false; });
       }

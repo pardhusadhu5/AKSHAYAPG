@@ -795,8 +795,10 @@ document.addEventListener('DOMContentLoaded', () => {
         link.href = '#'; // In a real app, this links to the PDF asset file path
         link.setAttribute('download', 'Akshaya_Deluxe_Boys_Hostel_Brochure.pdf');
         
-        // Create an alert notification for user
-        alert("Success! Akshaya Deluxe Boys Hostel digital brochure PDF has been generated and downloaded to your device.");
+        // Notify user with non-blocking toast
+        if (window.AppToast) {
+          AppToast.success("Success! Akshaya Deluxe Boys Hostel digital brochure PDF has been generated and downloaded to your device.");
+        }
 
         setTimeout(() => {
           downloadBrochureBtn.disabled = false;

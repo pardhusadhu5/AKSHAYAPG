@@ -6,6 +6,7 @@
   <title>Admin Login | Akshaya Deluxe Boys Hostel</title>
   <meta name="description" content="Access the Akshaya Deluxe Boys Hostel administrative console. Manage admissions, track occupancy, verify payments, and handle support requests.">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="css/portal-system.css">
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
     .auth-section {
@@ -169,6 +170,7 @@
     </div>
   </footer>
 
+  <script src="js/ui-components.js"></script>
   <script src="script.js"></script>
   <script>
     (function() {
@@ -236,11 +238,11 @@
               window.location.href = 'index.html';
             }
           } else {
-            alert(data.message || 'Login failed. Invalid credentials.');
+            AppToast.error(data.message || 'Login failed. Invalid credentials.');
           }
         } catch (err) {
           console.error('Error:', err);
-          alert('Connection Error: ' + err.message);
+          AppToast.error('Connection Error: ' + err.message);
         } finally {
           submitBtn.disabled = false;
           submitBtn.innerText = originalText;

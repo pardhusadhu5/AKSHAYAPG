@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Student Dashboard | Akshaya Deluxe Boys Hostel</title>
   
-  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="../css/portal-base.css">
+  <link rel="stylesheet" href="../css/portal-system.css">
+  <script src="../js/ui-components.js"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -1615,13 +1617,13 @@
         });
         const data = await res.json();
         if (data.success) {
-          alert(data.message);
+          AppToast.show(data.message);
           loadStudentProfile();
         } else {
-          alert('Correction Submission Failed: ' + data.message);
+          AppToast.show('Correction Submission Failed: ' + data.message);
         }
       } catch (err) {
-        alert('Server Error: ' + err.message);
+        AppToast.show('Server Error: ' + err.message);
       }
     }
 
@@ -1865,12 +1867,12 @@
 
         const data = await res.json();
         if (data.success) {
-          alert('Dietary preferences and mess settings saved successfully!');
+          AppToast.show('Dietary preferences and mess settings saved successfully!');
         } else {
-          alert('Failed to save preferences: ' + (data.message || 'Server error'));
+          AppToast.show('Failed to save preferences: ' + (data.message || 'Server error'));
         }
       } catch (err) {
-        alert('Error connecting to server.');
+        AppToast.show('Error connecting to server.');
       } finally {
         if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = 'Save Dietary Preferences'; }
       }
@@ -1918,16 +1920,16 @@
           const data = await response.json();
 
           if (data.success) {
-            alert(data.message);
+            AppToast.show(data.message);
             document.getElementById('headerAvatar').src = data.photo;
             document.getElementById('profileAvatarLarge').src = data.photo;
             document.getElementById('updatePhotoInput').value = '';
           } else {
-            alert(data.message || 'Upload failed.');
+            AppToast.show(data.message || 'Upload failed.');
           }
         } catch (err) {
           console.error(err);
-          alert('Failed to connect to the server.');
+          AppToast.show('Failed to connect to the server.');
         } finally {
           submitBtn.disabled = false;
           submitBtn.innerText = 'Upload Photo';
@@ -1947,7 +1949,7 @@
         const token = localStorage.getItem('token');
 
         if (newPassword !== confirmNewPassword) {
-          alert('Passwords do not match.');
+          AppToast.show('Passwords do not match.');
           return;
         }
 
@@ -1967,14 +1969,14 @@
           const data = await response.json();
 
           if (data.success) {
-            alert(data.message);
+            AppToast.show(data.message);
             passwordForm.reset();
           } else {
-            alert(data.message || 'Password update failed.');
+            AppToast.show(data.message || 'Password update failed.');
           }
         } catch (err) {
           console.error(err);
-          alert('Failed to connect to the server.');
+          AppToast.show('Failed to connect to the server.');
         } finally {
           submitBtn.disabled = false;
           submitBtn.innerText = 'Update Password';
@@ -2065,10 +2067,10 @@ Thank you for staying with us!
           link.download = `Receipt_${rec.receiptNo}.txt`;
           link.click();
         } else {
-          alert('Failed to generate receipt: ' + data.message);
+          AppToast.show('Failed to generate receipt: ' + data.message);
         }
       } catch (err) {
-        alert('Server error.');
+        AppToast.show('Server error.');
       }
     }
 
@@ -2086,7 +2088,7 @@ Thank you for staying with us!
         const file = e.target.files[0];
         if (file) {
           if (file.size > 5 * 1024 * 1024) {
-            alert('File exceeds 5MB limit. Please choose a smaller image.');
+            AppToast.show('File exceeds 5MB limit. Please choose a smaller image.');
             complaintImageInput.value = '';
             complaintImagePreviewContainer.style.display = 'none';
             return;
@@ -2275,11 +2277,11 @@ Thank you for staying with us!
         const token = localStorage.getItem('token');
         
         if (!category) {
-          alert('Please select an issue category.');
+          AppToast.show('Please select an issue category.');
           return;
         }
         if (!description.trim()) {
-          alert('Please describe the problem.');
+          AppToast.show('Please describe the problem.');
           return;
         }
 
@@ -2307,16 +2309,16 @@ Thank you for staying with us!
 
           const data = await res.json();
           if (data.success) {
-            alert('Maintenance ticket raised successfully! Ticket #: ' + (data.complaint ? data.complaint.complaintnumber : 'Created'));
+            AppToast.show('Maintenance ticket raised successfully! Ticket #: ' + (data.complaint ? data.complaint.complaintnumber : 'Created'));
             complaintForm.reset();
             if (complaintImagePreviewContainer) complaintImagePreviewContainer.style.display = 'none';
             fetchMyComplaints();
           } else {
-            alert('Failed: ' + (data.message || 'Error occurred'));
+            AppToast.show('Failed: ' + (data.message || 'Error occurred'));
           }
         } catch (err) {
           console.error('Complaint submit error:', err);
-          alert('Server connection error. Please try again.');
+          AppToast.show('Server connection error. Please try again.');
         } finally {
           submitBtn.disabled = false;
           submitBtn.innerHTML = '<i data-lucide="send" style="width:16px; height:16px;"></i> Submit Complaint';
@@ -2393,14 +2395,14 @@ Thank you for staying with us!
           });
           const data = await res.json();
           if (data.success) {
-            alert('Document uploaded successfully!');
+            AppToast.show('Document uploaded successfully!');
             documentUploadForm.reset();
             fetchMyDocuments();
           } else {
-            alert('Upload failed: ' + data.message);
+            AppToast.show('Upload failed: ' + data.message);
           }
         } catch (err) {
-          alert('Server connection error.');
+          AppToast.show('Server connection error.');
         }
       });
     }
@@ -2683,7 +2685,7 @@ Thank you for staying with us!
         // Open Payment Confirmation Modal
     function openPaymentConfirmModal(feeObj) {
       if (!feeObj || !feeObj.id) {
-        alert('Fee invoice record not found. Generating invoice...');
+        AppToast.show('Fee invoice record not found. Generating invoice...');
         return;
       }
       activeFeePaymentTarget = feeObj;
@@ -2728,7 +2730,7 @@ Thank you for staying with us!
           proceedPaymentBtn.innerHTML = '<i data-lucide="credit-card" style="width:18px; height:18px;"></i> Proceed to Payment';
 
           if (!orderData.success) {
-            alert('Failed to initialize payment: ' + orderData.message);
+            AppToast.show('Failed to initialize payment: ' + orderData.message);
             return;
           }
 
@@ -2760,21 +2762,21 @@ Thank you for staying with us!
             },
             modal: {
               ondismiss: function () {
-                alert('Payment cancelled. No payment has been recorded.');
+                AppToast.show('Payment cancelled. No payment has been recorded.');
               }
             }
           };
 
           const rzp = new Razorpay(options);
           rzp.on('payment.failed', function (response) {
-            alert(`Payment failed: ${response.error.description || 'Please try again.'}`);
+            AppToast.show(`Payment failed: ${response.error.description || 'Please try again.'}`);
           });
           rzp.open();
 
         } catch (err) {
           proceedPaymentBtn.disabled = false;
           proceedPaymentBtn.innerHTML = '<i data-lucide="credit-card" style="width:18px; height:18px;"></i> Proceed to Payment';
-          alert('Server connection error during payment initialization.');
+          AppToast.show('Server connection error during payment initialization.');
         }
       });
     }
@@ -2808,10 +2810,10 @@ Thank you for staying with us!
           openModal('paymentSuccessModal');
           fetchStudentFees();
         } else {
-          alert('Payment Verification Failed: ' + verifyData.message);
+          AppToast.show('Payment Verification Failed: ' + verifyData.message);
         }
       } catch (err) {
-        alert('Server verification error. Please check your payment history.');
+        AppToast.show('Server verification error. Please check your payment history.');
       }
     }
 
@@ -3052,9 +3054,9 @@ Thank you for staying with us!
       const upi = currentActiveQrData && currentActiveQrData.upiId;
       if (!upi) return;
       navigator.clipboard.writeText(upi).then(() => {
-        alert('UPI ID copied: ' + upi);
+        AppToast.show('UPI ID copied: ' + upi);
       }).catch(() => {
-        alert('UPI ID: ' + upi);
+        AppToast.show('UPI ID: ' + upi);
       });
     }
 
@@ -3223,16 +3225,16 @@ Thank you for staying with us!
       const fb = document.getElementById('studentQrSubmitFeedback');
 
       if (!fileEl || !fileEl.files || !fileEl.files[0]) {
-        alert('Please select your payment screenshot or PDF receipt file.');
+        AppToast.show('Please select your payment screenshot or PDF receipt file.');
         return;
       }
       if (!refEl || !refEl.value.trim() || refEl.value.trim().length < 6) {
-        alert('Please verify or enter a valid UPI Transaction ID / UTR (at least 6 characters).');
+        AppToast.show('Please verify or enter a valid UPI Transaction ID / UTR (at least 6 characters).');
         if (refEl) refEl.focus();
         return;
       }
       if (confirmChk && !confirmChk.checked) {
-        alert('Please confirm that the Transaction ID / UTR and Amount match your receipt before submitting.');
+        AppToast.show('Please confirm that the Transaction ID / UTR and Amount match your receipt before submitting.');
         confirmChk.focus();
         return;
       }
@@ -3280,10 +3282,10 @@ Thank you for staying with us!
             fb.style.border = '1px solid #fca5a5';
             fb.innerText = data.message || 'Failed to upload receipt.';
           }
-          alert(data.message || 'Failed to upload receipt.');
+          AppToast.show(data.message || 'Failed to upload receipt.');
         }
       } catch (err) {
-        alert('Error submitting payment receipt: ' + err.message);
+        AppToast.show('Error submitting payment receipt: ' + err.message);
       } finally {
         if (btn) {
           btn.disabled = false;

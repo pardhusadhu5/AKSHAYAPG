@@ -6,6 +6,7 @@
   <title>Student Login | Akshaya Deluxe Boys Hostel</title>
   <meta name="description" content="Access the Akshaya Deluxe Boys Hostel student portal using your registered email and password.">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="css/portal-system.css">
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
     .auth-section {
@@ -235,6 +236,7 @@
     </div>
   </footer>
 
+  <script src="js/ui-components.js"></script>
   <script src="script.js"></script>
   <script>
     (function() {
@@ -279,7 +281,7 @@
         const password = passwordInput.value;
 
         if (!email || !email.includes('@')) {
-          alert('Please enter a valid email address.');
+          AppToast.warning('Please enter a valid email address.');
           return;
         }
 
@@ -303,11 +305,11 @@
             localStorage.setItem('user', JSON.stringify(data.user));
             window.location.href = 'student/dashboard.html';
           } else {
-            alert(data.message || 'Login failed. Please check your credentials.');
+            AppToast.error(data.message || 'Login failed. Please check your credentials.');
           }
         } catch (err) {
           console.error('Login Error:', err);
-          alert('Network or server error. Please try again.');
+          AppToast.error('Network or server error. Please try again.');
         } finally {
           loginBtn.disabled = false;
           loginBtn.innerText = origText;
@@ -347,7 +349,7 @@
         e.preventDefault();
         const resetEmail = document.getElementById('resetEmailInput').value.trim();
         if (!resetEmail || !resetEmail.includes('@')) {
-          alert('Please enter a valid email address.');
+          AppToast.warning('Please enter a valid email address.');
           return;
         }
 
@@ -373,17 +375,18 @@
             resetStatusBox.style.border = '1px solid #a7f3d0';
 
             let msg = data.message || 'If an account exists for this email address, password reset instructions will be sent.';
-            if (data.resetUrl) {
+            const isLocalDev = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+            if (data.resetUrl && isLocalDev) {
               msg += `<br><br><strong>Development Link:</strong><br><a href="${data.resetUrl}" style="color: #007a71; word-break: break-all; font-weight: bold;">Click here to reset your password</a>`;
             }
             resetStatusBox.innerHTML = msg;
           } else {
-            alert(data.message || 'Password reset instructions have been sent.');
+            AppToast.info(data.message || 'Password reset instructions have been sent.');
           }
 
           document.getElementById('resetEmailInput').value = '';
         } catch (err) {
-          alert('Failed to connect to server. Please try again.');
+          AppToast.error('Failed to connect to server. Please try again.');
         } finally {
           submitBtn.disabled = false;
           submitBtn.innerText = origText;

@@ -6,6 +6,7 @@
   <title>Student Admission Application | Akshaya Deluxe Boys Hostel</title>
   <meta name="description" content="Submit your student admission application with document uploads for Akshaya Deluxe Boys Hostel.">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="css/portal-system.css">
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
     .auth-section {
@@ -455,6 +456,7 @@
     </div>
   </footer>
 
+  <script src="js/ui-components.js"></script>
   <script src="script.js"></script>
   <script>
     (function() {
@@ -481,7 +483,7 @@
       const file = e.target.files[0];
       if (file) {
         if (file.size > 5 * 1024 * 1024) {
-          alert('Photo file size exceeds 5MB limit. Please select a smaller image.');
+          AppToast.warning('Photo file size exceeds 5MB limit. Please select a smaller image.');
           photoInput.value = '';
           photoPreviewImg.style.display = 'none';
           return;
@@ -503,7 +505,7 @@
       input.addEventListener('change', (e) => {
         const file = e.target.files[0];
         if (file && file.size > 5 * 1024 * 1024) {
-          alert(`File "${file.name}" exceeds the 5MB limit. Please select a smaller file.`);
+          AppToast.warning(`File "${file.name}" exceeds the 5MB limit. Please select a smaller file.`);
           e.target.value = '';
         }
       });
@@ -533,7 +535,7 @@
       const confirmPass = document.getElementById('appConfirmPassword').value;
 
       if (pass !== confirmPass) {
-        alert('Passwords do not match. Please re-enter your password correctly.');
+        AppToast.warning('Passwords do not match. Please re-enter your password correctly.');
         return;
       }
 
@@ -554,14 +556,19 @@
         const data = await response.json();
 
         if (response.ok && data.success) {
-          alert(`🎉 Application Submitted Successfully!\n\nYour Application ID: ${data.applicationId}\n\nYour application is under review by hostel administration. You will be able to log in to the Student Portal once approved.`);
+          await AppDialog.alert({
+            title: 'Application Submitted!',
+            variant: 'success',
+            confirmText: 'Go to Student Login',
+            message: `Your Application ID: ${data.applicationId}\n\nYour application is under review by hostel administration. You will be able to log in to the Student Portal once approved.`
+          });
           window.location.href = 'student-login.html';
         } else {
-          alert(data.message || 'Failed to submit application. Please review your details and try again.');
+          AppToast.error(data.message || 'Failed to submit application. Please review your details and try again.');
         }
       } catch (err) {
         console.error('Submission Error:', err);
-        alert('Server or network error. Please try again.');
+        AppToast.error('Server or network error. Please try again.');
       } finally {
         submitBtn.disabled = false;
         submitBtn.innerText = origText;
