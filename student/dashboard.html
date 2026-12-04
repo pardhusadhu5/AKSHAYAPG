@@ -598,14 +598,20 @@
       <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:24px; margin-bottom: 28px;">
         <!-- Current Month Card -->
         <div class="card-container" style="border-left: 5px solid var(--primary-brand);">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
             <h3 style="margin:0; border:none; padding:0; font-size:1.1rem; color:var(--dark-slate);">Current Month Fee</h3>
             <span id="currentMonthBadge" class="status-badge active" style="font-size:0.75rem; text-transform:uppercase;">UNPAID</span>
           </div>
-          <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:12px;" id="currentFeeMonthLabel">September 2026</p>
-          <div style="display:flex; align-items:baseline; gap:8px; margin-bottom:16px;">
-            <h2 style="font-size:2rem; font-weight:800; color:var(--primary-deep); margin:0;" id="currentFeeAmount">₹8,500</h2>
+          <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:10px;" id="currentFeeMonthLabel">Current Month</p>
+          <div style="display:flex; align-items:baseline; gap:8px; margin-bottom:12px;">
+            <h2 style="font-size:2rem; font-weight:800; color:var(--primary-deep); margin:0;" id="currentFeeAmount">₹0</h2>
             <span style="font-size:0.8rem; color:var(--text-muted);">Due by 05th</span>
+          </div>
+          <div id="currentFeeBreakdown" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; margin-bottom:14px; font-size:0.8rem;">
+            <div style="display:flex; justify-content:space-between; padding:3px 0; color:#475569;"><span>Monthly Rent / Base Due</span><strong id="cfBaseDue">₹0</strong></div>
+            <div id="cfLateRow" style="display:none; justify-content:space-between; padding:3px 0; color:#dc2626;"><span>Late Fee</span><strong id="cfLateFee">₹0</strong></div>
+            <div id="cfPaidRow" style="display:none; justify-content:space-between; padding:3px 0; color:#059669;"><span>Paid So Far</span><strong id="cfPaidAmt">₹0</strong></div>
+            <div style="display:flex; justify-content:space-between; padding:5px 0 2px; margin-top:4px; border-top:1px dashed #cbd5e1; color:var(--primary-deep);"><span><strong>Net Balance Payable</strong></span><strong id="cfNetBalance">₹0</strong></div>
           </div>
           <button id="payNowBtn" class="btn btn-primary" style="width:100%; padding:12px; font-weight:700; display:flex; justify-content:center; align-items:center; gap:8px;">
             <i data-lucide="shield-check" style="width:18px; height:18px;"></i> Pay Now (Razorpay UPI / Cards)
@@ -736,25 +742,24 @@
             <i data-lucide="refresh-cw" style="width:14px; height:14px;"></i> Refresh Status
           </button>
         </div>
-        <div style="overflow-x:auto;">
+        <div class="ui-desktop-only table-responsive">
           <table class="data-table" id="studentQrSubmissionsTable">
             <thead>
               <tr>
-                <th>Submission #</th>
-                <th>Month / Invoice</th>
-                <th>Amount Paid</th>
-                <th>Payment &amp; Submit Date</th>
+                <th>Submission &amp; Period</th>
+                <th>Amount &amp; Dates</th>
                 <th>Uploaded Proof</th>
-                <th>Verification Status</th>
-                <th>Admin Remarks</th>
+                <th>Verification &amp; Remarks</th>
                 <th style="text-align:center;">Action</th>
               </tr>
             </thead>
             <tbody>
-              <tr><td colspan="8" style="text-align:center; padding:18px; color:var(--text-muted);">Loading receipt submissions...</td></tr>
+              <tr><td colspan="5" style="text-align:center; padding:18px; color:var(--text-muted);">Loading receipt submissions...</td></tr>
             </tbody>
           </table>
         </div>
+        <div id="studentQrMobileList" class="ui-mobile-only"></div>
+        <div id="studentQrPaginationBar"></div>
       </div>
 
       <!-- Unpaid / Overdue Invoices Banner Container -->
@@ -768,33 +773,42 @@
 
       <!-- Rent Payment History Table -->
       <div class="card-container">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:12px;">
           <h3 style="margin:0; border:none; padding:0;">Hostel Fee Transaction History</h3>
-          <button class="btn btn-outline" onclick="fetchStudentFees()" style="padding:6px 12px; font-size:0.8rem; display:flex; align-items:center; gap:6px;">
-            <i data-lucide="refresh-cw" style="width:14px; height:14px;"></i> Refresh Ledger
-          </button>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <input type="text" id="studentFeeSearchInput" class="form-input" placeholder="Search month, invoice, receipt..." oninput="filterAndRenderStudentFees(1)" style="min-width:200px; max-width:250px; padding:6px 10px; font-size:0.82rem;">
+            <select id="studentFeeStatusFilter" class="form-input" onchange="filterAndRenderStudentFees(1)" style="width:auto; min-width:120px; padding:6px 10px; font-size:0.82rem;">
+              <option value="all">All Status</option>
+              <option value="paid">Paid</option>
+              <option value="unpaid">Unpaid</option>
+              <option value="partial">Partial</option>
+              <option value="overdue">Overdue</option>
+            </select>
+            <button class="btn btn-outline" onclick="fetchStudentFees()" style="padding:6px 12px; font-size:0.8rem; display:flex; align-items:center; gap:6px;">
+              <i data-lucide="refresh-cw" style="width:14px; height:14px;"></i> Refresh
+            </button>
+          </div>
         </div>
 
-        <div class="table-responsive">
+        <div class="ui-desktop-only table-responsive">
           <table class="data-table" id="paymentsHistoryTable">
             <thead>
               <tr>
-                <th>Invoice #</th>
-                <th>Billing Cycle</th>
-                <th>Due Date</th>
-                <th>Amount (Due/Late)</th>
-                <th>Paid / Balance</th>
+                <th>Invoice &amp; Cycle</th>
+                <th>Due &amp; Paid Date</th>
+                <th>Charges</th>
+                <th>Paid &amp; Balance</th>
                 <th>Status</th>
-                <th>Receipt #</th>
-                <th>Paid Date</th>
                 <th style="text-align:center;">Actions</th>
               </tr>
             </thead>
             <tbody>
-              <tr><td colspan="9" style="text-align:center;">Loading fee records...</td></tr>
+              <tr><td colspan="6" style="text-align:center;">Loading fee records...</td></tr>
             </tbody>
           </table>
         </div>
+        <div id="studentPaymentsMobileList" class="ui-mobile-only"></div>
+        <div id="studentPaymentsPaginationBar"></div>
       </div>
 
       <!-- Phase 4: Student Security Deposit Escrow Card -->
@@ -824,25 +838,23 @@
           </div>
         </div>
 
-        <div class="table-responsive">
+        <div class="ui-desktop-only table-responsive">
           <table class="data-table" id="studentDepositTable">
             <thead>
               <tr>
-                <th>Date</th>
-                <th>Deposit Ref #</th>
-                <th>Type</th>
-                <th>Category / Notes</th>
-                <th style="text-align:right;">Amount</th>
-                <th style="text-align:right;">Balance</th>
+                <th>Date &amp; Ref #</th>
+                <th>Type &amp; Category</th>
+                <th style="text-align:right;">Amount &amp; Balance</th>
                 <th>Mode</th>
                 <th>Status</th>
               </tr>
             </thead>
             <tbody>
-              <tr><td colspan="8" style="text-align:center; padding:18px; color:var(--text-muted);">Loading deposit transactions...</td></tr>
+              <tr><td colspan="5" style="text-align:center; padding:18px; color:var(--text-muted);">Loading deposit transactions...</td></tr>
             </tbody>
           </table>
         </div>
+        <div id="studentDepositMobileList" class="ui-mobile-only"></div>
       </div>
     </div>
 
@@ -987,24 +999,24 @@
               <i data-lucide="refresh-cw" style="width:14px; height:14px;"></i> Refresh
             </button>
           </div>
-          <div class="table-responsive">
+          <div class="ui-desktop-only table-responsive">
             <table class="data-table" id="studentComplaintsTable">
               <thead>
                 <tr>
-                  <th>Ticket #</th>
-                  <th>Category</th>
-                  <th>Description</th>
-                  <th>Submitted</th>
-                  <th>Status</th>
+                  <th>Ticket &amp; Date</th>
+                  <th>Category &amp; Issue</th>
                   <th>Resolution / Remarks</th>
+                  <th>Status</th>
                   <th>Action</th>
                 </tr>
               </thead>
               <tbody>
-                <tr><td colspan="7" style="text-align:center;">Loading complaints...</td></tr>
+                <tr><td colspan="5" style="text-align:center;">Loading complaints...</td></tr>
               </tbody>
             </table>
           </div>
+          <div id="studentComplaintsMobileList" class="ui-mobile-only"></div>
+          <div id="studentComplaintsPaginationBar"></div>
         </div>
       </div>
     </div>
@@ -1079,7 +1091,7 @@
         <!-- Uploaded Documents Directory Card -->
         <div class="card-container">
           <h3>My Uploaded Documents</h3>
-          <div class="table-responsive">
+          <div class="ui-desktop-only table-responsive">
             <table class="data-table" id="studentDocumentsTable">
               <thead>
                 <tr>
@@ -1095,6 +1107,7 @@
               </tbody>
             </table>
           </div>
+          <div id="studentDocsMobileList" class="ui-mobile-only"></div>
         </div>
       </div>
     </div>
@@ -2006,23 +2019,26 @@
           }
           
           data.payments.forEach(pay => {
+            const esc = UiRender.escapeHtml;
             const isPaid = pay.status === 'paid';
-            const statusBadge = `<span class="status-badge ${isPaid ? 'active' : 'inactive'}">${pay.status}</span>`;
             
             let actions = '';
             if (isPaid) {
-              actions = `<button class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem;" onclick="downloadReceipt(${pay.id})">Download Receipt</button>`;
+              actions = `<button class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem;" onclick="downloadReceipt(${pay.id})">View / Print Receipt</button>`;
             } else {
               actions = `<button class="btn btn-primary" style="padding:4px 8px; font-size:0.75rem;" onclick='openPaymentConfirmModal(${JSON.stringify(pay)})'>Pay Online</button>`;
             }
+            const refLabel = pay.receiptNumber || pay.gatewayPaymentId || pay.invoiceNumber || (isPaid ? 'Verified' : 'Pending');
+            const modeLabel = pay.paymentMode || (pay.gatewayPaymentId ? 'Online Gateway' : (isPaid ? 'Manual / QR Verified' : '—'));
+            const paidDt = pay.paidAt || pay.updatedAt || '';
             
             const row = document.createElement('tr');
             row.innerHTML = `
-              <td><strong>${pay.billingMonth}</strong></td>
-              <td>${isPaid ? pay.updatedAt.split(' ')[0] : 'Pending'}</td>
-              <td>₹${pay.amountDue.toLocaleString('en-IN')}</td>
-              <td>${isPaid ? 'TXN_' + pay.id : 'N/A'}</td>
-              <td>${isPaid ? 'Online (UPI)' : 'N/A'}</td>
+              <td><strong>${esc(pay.billingMonth || '')}</strong></td>
+              <td>${isPaid && paidDt ? esc(String(paidDt).split('T')[0].split(' ')[0]) : 'Pending'}</td>
+              <td>₹${Number(pay.amountDue || 0).toLocaleString('en-IN')}</td>
+              <td style="font-family:monospace; font-size:0.8rem;">${esc(refLabel)}</td>
+              <td>${esc(modeLabel)}</td>
               <td>${actions}</td>
             `;
             tableBody.appendChild(row);
@@ -2033,6 +2049,73 @@
       }
     }
 
+    function printStudentReceiptCard(rec) {
+      if (!rec) return;
+      const esc = UiRender.escapeHtml;
+      const printWin = window.open('', '_blank', 'width=760,height=840');
+      if (!printWin) {
+        AppToast.warning('Please allow pop-ups to print or save receipt as PDF.');
+        return;
+      }
+      printWin.document.write(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Receipt ${esc(rec.receiptNo || '')} - Akshaya Deluxe Boys Hostel</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 32px; color: #0f172a; }
+    .receipt-box { max-width: 680px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 12px; padding: 28px; }
+    .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #004D47; padding-bottom: 16px; margin-bottom: 20px; }
+    .brand h1 { margin: 0; font-size: 1.35rem; color: #004D47; }
+    .brand p { margin: 4px 0 0; font-size: 0.85rem; color: #475569; }
+    .badge { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 0.8rem; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; margin-bottom: 20px; font-size: 0.9rem; }
+    .lbl { color: #64748b; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.4px; }
+    .val { font-weight: 600; margin-top: 2px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0 22px; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 10px 8px; text-align: left; font-size: 0.92rem; }
+    th { background: #f8fafc; font-size: 0.8rem; text-transform: uppercase; color: #475569; }
+    .total-row td { font-weight: 800; font-size: 1.02rem; border-top: 2px solid #004D47; color: #004D47; }
+    .foot { border-top: 1px dashed #cbd5e1; padding-top: 14px; font-size: 0.82rem; color: #475569; display: flex; justify-content: space-between; }
+    @media print { body { margin: 12px; } .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="receipt-box">
+    <div class="head">
+      <div class="brand">
+        <h1>Akshaya Deluxe Boys Hostel</h1>
+        <p>Official Hostel Fee Payment Receipt</p>
+      </div>
+      <span class="badge">${esc(String(rec.status || 'PAID').toUpperCase())}</span>
+    </div>
+    <div class="grid">
+      <div><div class="lbl">Receipt Number</div><div class="val">${esc(rec.receiptNo || '—')}</div></div>
+      <div><div class="lbl">Receipt Date</div><div class="val">${esc(rec.date || '—')}</div></div>
+      <div><div class="lbl">Student Name</div><div class="val">${esc(rec.studentName || '—')}</div></div>
+      <div><div class="lbl">Mobile Number</div><div class="val">${esc(rec.phone || '—')}</div></div>
+      <div><div class="lbl">Room &amp; Bed</div><div class="val">Room ${esc(rec.roomNumber || '—')} · Bed ${esc(rec.bedNumber || '—')}</div></div>
+      <div><div class="lbl">Billing Cycle</div><div class="val">${esc(rec.billingMonth || '—')}</div></div>
+    </div>
+    <table>
+      <thead><tr><th>Description</th><th style="text-align:right;">Amount (INR)</th></tr></thead>
+      <tbody>
+        <tr><td>Hostel Fee (${esc(rec.billingMonth || '')})</td><td style="text-align:right;">₹${Number(rec.amountDue || 0).toLocaleString('en-IN')}</td></tr>
+        <tr class="total-row"><td>Amount Paid</td><td style="text-align:right;">₹${Number(rec.amountPaid || 0).toLocaleString('en-IN')}</td></tr>
+      </tbody>
+    </table>
+    <div class="foot">
+      <span>Thank you for staying with Akshaya Deluxe Boys Hostel.</span>
+      <span>Authorized Signatory — Murali (Management)</span>
+    </div>
+  </div>
+</body>
+</html>`);
+      printWin.document.close();
+      printWin.focus();
+      setTimeout(() => { try { printWin.print(); } catch (_) {} }, 250);
+    }
+
     async function downloadReceipt(paymentId) {
       const token = localStorage.getItem('token');
       try {
@@ -2041,36 +2124,47 @@
         });
         const data = await res.json();
         
-        if (data.success) {
+        if (data.success && data.receipt) {
           const rec = data.receipt;
-          const content = `====================================================
-AKSHAYA DELUXE BOYS HOSTEL - RECEIPT
-====================================================
-Receipt No: ${rec.receiptNo}
-Date: ${rec.date}
-Student Name: ${rec.studentName}
-Phone: ${rec.phone}
-Room Assigned: Room ${rec.roomNumber} - Bed ${rec.bedNumber}
-Billing Month: ${rec.billingMonth}
-----------------------------------------------------
-Amount Due: Rs. ${rec.amountDue}
-Amount Paid: Rs. ${rec.amountPaid}
-Status: ${rec.status.toUpperCase()}
-----------------------------------------------------
-Thank you for staying with us!
-- Murali (Owner)
-====================================================`;
+          if (typeof DetailDrawer !== 'undefined' && typeof UiRender !== 'undefined') {
+            const esc = UiRender.escapeHtml;
+            const bodyHtml = [
+              UiRender.drawerSection('Official Payment Receipt', [
+                ['Receipt #', `<span style="font-family:monospace; font-weight:700;">${esc(rec.receiptNo || '—')}</span>`],
+                ['Date', esc(rec.date || '—')],
+                ['Billing Month', esc(rec.billingMonth || '—')],
+                ['Status', `<strong>${esc(String(rec.status || 'PAID').toUpperCase())}</strong>`]
+              ]),
+              UiRender.drawerSection('Resident Details', [
+                ['Student Name', esc(rec.studentName || '—')],
+                ['Phone', esc(rec.phone || '—')],
+                ['Room & Bed', `Room ${esc(rec.roomNumber || '—')} · Bed ${esc(rec.bedNumber || '—')}`]
+              ]),
+              UiRender.drawerSection('Fee Breakdown', [
+                ['Amount Due', `₹${Number(rec.amountDue || 0).toLocaleString('en-IN')}`],
+                ['Amount Paid', `<strong style="color:#059669;">₹${Number(rec.amountPaid || 0).toLocaleString('en-IN')}</strong>`]
+              ])
+            ].join('');
 
-          const blob = new Blob([content], { type: 'text/plain' });
-          const link = document.createElement('a');
-          link.href = URL.createObjectURL(blob);
-          link.download = `Receipt_${rec.receiptNo}.txt`;
-          link.click();
+            window._activePrintableReceipt = rec;
+            DetailDrawer.open({
+              title: `Receipt ${rec.receiptNo || ''}`,
+              subtitle: `Akshaya Deluxe Boys Hostel · ${rec.billingMonth || ''}`,
+              bodyHtml,
+              footerHtml: `
+                <button type="button" class="btn btn-primary" onclick="printStudentReceiptCard(window._activePrintableReceipt)">Print / Save PDF</button>
+                ${rec.receiptNo ? `<button type="button" class="btn btn-outline" style="color:#2563eb; border-color:#bfdbfe;" onclick="downloadReceiptPdf('${esc(rec.receiptNo)}')">Download Official PDF</button>` : ''}
+                <button type="button" class="btn btn-outline" onclick="DetailDrawer.close()">Close</button>
+              `
+            });
+          } else {
+            printStudentReceiptCard(rec);
+          }
         } else {
-          AppToast.show('Failed to generate receipt: ' + data.message);
+          AppToast.error('Failed to generate receipt: ' + (data.message || 'Unavailable'));
         }
       } catch (err) {
-        AppToast.show('Server error.');
+        AppToast.error('Server error generating receipt.');
       }
     }
 
@@ -2112,12 +2206,124 @@ Thank you for staying with us!
       });
     }
 
+    let currentStudentComplaintsPage = 1;
+
+    function renderStudentComplaintsPage(page = 1) {
+      const tableBody = document.querySelector('#studentComplaintsTable tbody');
+      const mobileList = document.getElementById('studentComplaintsMobileList');
+      if (!tableBody) return;
+      currentStudentComplaintsPage = page;
+
+      const list = myComplaintsCache || [];
+      if (list.length === 0) {
+        tableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px; color:var(--text-muted);">No maintenance tickets raised yet. Need help? Use the form beside to submit one.</td></tr>';
+        if (mobileList) {
+          mobileList.innerHTML = '<div style="text-align:center; padding:24px; background:#f8fafc; border-radius:10px; border:1px dashed #cbd5e1; color:var(--text-muted);">No maintenance tickets raised yet.</div>';
+        }
+        if (typeof UiPagination !== 'undefined') {
+          UiPagination.render('studentComplaintsPaginationBar', { total: 0, page: 1, totalPages: 1, startIdx: 0, endIdx: 0 }, renderStudentComplaintsPage);
+        }
+        return;
+      }
+
+      const meta = (typeof UiPagination !== 'undefined')
+        ? UiPagination.paginate(list, page, 10)
+        : { slice: list, page: 1, totalPages: 1, total: list.length, startIdx: 0, endIdx: list.length };
+
+      tableBody.innerHTML = '';
+      if (mobileList) mobileList.innerHTML = '';
+
+      meta.slice.forEach(c => {
+        const esc = UiRender.escapeHtml;
+        const statusLower = (c.status || 'open').toLowerCase();
+        let statusBadge = '<span class="status-badge inactive" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a;">Open</span>';
+        if (statusLower === 'assigned') {
+          statusBadge = '<span class="status-badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;">Assigned</span>';
+        } else if (statusLower === 'in progress' || statusLower === 'in_progress') {
+          statusBadge = '<span class="status-badge" style="background:#f5f3ff; color:#6d28d9; border:1px solid #ddd6fe;">In Progress</span>';
+        } else if (statusLower === 'resolved') {
+          statusBadge = '<span class="status-badge active" style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;">Resolved</span>';
+        } else if (statusLower === 'rejected') {
+          statusBadge = '<span class="status-badge" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca;">Rejected</span>';
+        }
+
+        const priorityBadge = c.priority === 'Emergency'
+          ? '<span style="color:#ef4444; font-weight:700;">🔴 Emergency</span>'
+          : c.priority === 'High'
+          ? '<span style="color:#f97316; font-weight:700;">🟠 High</span>'
+          : c.priority === 'Low'
+          ? '<span style="color:#10b981; font-weight:600;">🟢 Low</span>'
+          : '<span style="color:#f59e0b; font-weight:600;">🟡 Medium</span>';
+
+        const imgUrl = c.imageurl || c.imageUrl;
+        const photoThumbnail = imgUrl
+          ? `<div style="margin-top:4px;"><a href="${esc(imgUrl)}" target="_blank" style="font-size:0.74rem; color:#2563eb; text-decoration:none; display:inline-flex; align-items:center; gap:4px;"><i data-lucide="image" style="width:12px; height:12px;"></i> View Photo</a></div>`
+          : '';
+
+        const rawDate = c.createdat || c.createdAt;
+        const dateStr = rawDate ? new Date(rawDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '--';
+        const ticketNo = esc(c.complaintnumber || c.complaintNumber || ('CMP-' + c.id));
+
+        const resNotes = c.resolutionnotes || c.resolutionNotes;
+        const admRemarks = c.adminremarks || c.adminRemarks;
+        const assTo = c.assignedto || c.assignedTo;
+        const remarkSnippet = resNotes ? esc(resNotes) : (admRemarks ? esc(admRemarks) : (assTo ? `Assigned: ${esc(assTo)}` : '<span style="color:var(--text-muted);">Awaiting response</span>'));
+
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td>
+            <div style="font-family:monospace; font-weight:700; color:var(--primary-deep);">${ticketNo}</div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">${esc(dateStr)}</div>
+          </td>
+          <td>
+            <div style="font-size:0.72rem; font-weight:700; color:#2563eb; text-transform:uppercase;">${esc(c.category || 'General')} &bull; ${priorityBadge}</div>
+            <div style="font-weight:600; font-size:0.84rem; color:var(--primary-deep); margin-top:2px;">${esc(c.title || c.category || '')}</div>
+            <div style="font-size:0.78rem; color:#475569;">${esc(String(c.description || '').slice(0, 80))}${String(c.description || '').length > 80 ? '...' : ''}</div>
+            ${photoThumbnail}
+          </td>
+          <td style="font-size:0.8rem;">${remarkSnippet}</td>
+          <td>${statusBadge}</td>
+          <td>
+            <button class="btn btn-outline" style="padding:4px 10px; font-size:0.75rem;" onclick="viewStudentComplaintDetails(${c.id})">Details</button>
+          </td>
+        `;
+        tableBody.appendChild(row);
+
+        if (mobileList) {
+          const card = document.createElement('div');
+          card.className = 'ui-mobile-card';
+          card.innerHTML = `
+            <div class="ui-mc-head">
+              <div>
+                <div class="ui-mc-title">${ticketNo} &bull; ${esc(c.title || c.category || 'Ticket')}</div>
+                <div class="ui-mc-sub">${esc(c.category || '')} &bull; ${esc(dateStr)}</div>
+              </div>
+              ${statusBadge}
+            </div>
+            <div class="ui-mc-grid">
+              <div><div class="ui-mc-label">Priority</div><div class="ui-mc-val">${priorityBadge}</div></div>
+              <div><div class="ui-mc-label">Update</div><div class="ui-mc-val">${remarkSnippet}</div></div>
+            </div>
+            <div class="ui-mc-actions">
+              <button class="btn btn-outline btn-sm" onclick="viewStudentComplaintDetails(${c.id})">View Ticket Details</button>
+            </div>
+          `;
+          mobileList.appendChild(card);
+        }
+      });
+
+      if (typeof UiPagination !== 'undefined') {
+        UiPagination.render('studentComplaintsPaginationBar', meta, renderStudentComplaintsPage);
+      }
+      if (window.lucide) window.lucide.createIcons();
+    }
+
     async function fetchMyComplaints(silent = false) {
       const token = localStorage.getItem('token');
       const tableBody = document.querySelector('#studentComplaintsTable tbody');
       if (!tableBody) return;
       if (!silent) {
-        tableBody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:18px;">Loading complaints...</td></tr>';
+        tableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:18px;">Loading complaints...</td></tr>';
       }
       
       try {
@@ -2128,75 +2334,14 @@ Thank you for staying with us!
         
         if (data.success) {
           myComplaintsCache = data.complaints || [];
-          tableBody.innerHTML = '';
-          if (myComplaintsCache.length === 0) {
-            tableBody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px; color:var(--text-muted);">No maintenance tickets raised yet.</td></tr>';
-            return;
-          }
-          
-          myComplaintsCache.forEach(c => {
-            const statusLower = (c.status || 'open').toLowerCase();
-            let statusBadge = '<span class="status-badge inactive" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a;">Open</span>';
-            if (statusLower === 'assigned') {
-              statusBadge = '<span class="status-badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;">Assigned</span>';
-            } else if (statusLower === 'in progress' || statusLower === 'in_progress') {
-              statusBadge = '<span class="status-badge" style="background:#f5f3ff; color:#6d28d9; border:1px solid #ddd6fe;">In Progress</span>';
-            } else if (statusLower === 'resolved') {
-              statusBadge = '<span class="status-badge active" style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;">Resolved</span>';
-            } else if (statusLower === 'rejected') {
-              statusBadge = '<span class="status-badge" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca;">Rejected</span>';
-            }
-
-            const priorityBadge = c.priority === 'Emergency' 
-              ? '<span style="color:#ef4444; font-weight:700;">🔴 Emergency</span>'
-              : c.priority === 'High' 
-              ? '<span style="color:#f97316; font-weight:700;">🟠 High</span>'
-              : c.priority === 'Low'
-              ? '<span style="color:#10b981; font-weight:600;">🟢 Low</span>'
-              : '<span style="color:#f59e0b; font-weight:600;">🟡 Medium</span>';
-
-            const imgUrl = c.imageurl || c.imageUrl;
-            const photoThumbnail = imgUrl 
-              ? `<div style="margin-top:4px;"><a href="${imgUrl}" target="_blank" style="font-size:0.75rem; color:#2563eb; text-decoration:none; display:inline-flex; align-items:center; gap:4px;"><i data-lucide="image" style="width:12px; height:12px;"></i> View Photo</a></div>` 
-              : '';
-
-            const rawDate = c.createdat || c.createdAt;
-            const dateStr = rawDate ? new Date(rawDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '--';
-
-            const resNotes = c.resolutionnotes || c.resolutionNotes;
-            const admRemarks = c.adminremarks || c.adminRemarks;
-            const assTo = c.assignedto || c.assignedTo;
-            const remarkSnippet = resNotes || admRemarks || (assTo ? `Assigned: ${assTo}` : '<span style="color:var(--text-muted);">Awaiting response</span>');
-
-            const row = document.createElement('tr');
-            row.innerHTML = `
-              <td><strong>${c.complaintnumber || c.complaintNumber || 'CMP-' + c.id}</strong></td>
-              <td>
-                <div style="font-weight:700; color:var(--dark-slate);">${c.category}</div>
-                <div style="font-size:0.75rem; margin-top:2px;">${priorityBadge}</div>
-              </td>
-              <td>
-                <div style="font-weight:600; font-size:0.85rem; color:var(--primary-deep);">${c.title || c.category}</div>
-                <div style="font-size:0.8rem; color:#475569; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${c.description}</div>
-                ${photoThumbnail}
-              </td>
-              <td style="font-size:0.85rem;">${dateStr}</td>
-              <td>${statusBadge}</td>
-              <td style="font-size:0.82rem; max-width:200px;">${remarkSnippet}</td>
-              <td>
-                <button class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem;" onclick="viewStudentComplaintDetails(${c.id})">Details</button>
-              </td>
-            `;
-            tableBody.appendChild(row);
-          });
-          if (window.lucide) window.lucide.createIcons();
+          renderStudentComplaintsPage(1);
         } else if (!silent) {
-          tableBody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px; color:#ef4444;">${data.message || 'Unable to load complaints.'}</td></tr>`;
+          tableBody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:20px; color:#ef4444;">${UiRender.escapeHtml(data.message || 'Unable to load complaints.')}</td></tr>`;
         }
       } catch (err) {
         console.error('Fetch complaints error:', err);
         if (!silent) {
-          tableBody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px; color:#ef4444;">Failed to load complaints from server.</td></tr>';
+          tableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:20px; color:#ef4444;">Failed to load complaints from server.</td></tr>';
         }
       }
     }
@@ -2331,6 +2476,7 @@ Thank you for staying with us!
     async function fetchMyDocuments() {
       const token = localStorage.getItem('token');
       const tableBody = document.querySelector('#studentDocumentsTable tbody');
+      const mobileList = document.getElementById('studentDocsMobileList');
       if (!tableBody) return;
       tableBody.innerHTML = '<tr><td colspan="4" style="text-align:center;">Loading documents...</td></tr>';
       
@@ -2342,18 +2488,24 @@ Thank you for staying with us!
         
         if (data.success) {
           tableBody.innerHTML = '';
-          if (data.documents.length === 0) {
-            tableBody.innerHTML = '<tr><td colspan="4" style="text-align:center;">No documents uploaded.</td></tr>';
+          if (mobileList) mobileList.innerHTML = '';
+          const docs = data.documents || [];
+          if (docs.length === 0) {
+            tableBody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:20px; color:var(--text-muted);">No documents uploaded yet. Upload your Aadhaar or College ID using the form.</td></tr>';
+            if (mobileList) {
+              mobileList.innerHTML = '<div style="text-align:center; padding:20px; background:#f8fafc; border-radius:10px; border:1px dashed #cbd5e1; color:var(--text-muted);">No documents uploaded yet.</div>';
+            }
             return;
           }
           
-          data.documents.forEach(d => {
-            const docTitle = d.name || d.documentType || d.documenttype || 'Document';
+          docs.forEach(d => {
+            const esc = UiRender.escapeHtml;
+            const docTitle = esc(d.name || d.documentType || d.documenttype || 'Document');
             const rawExt = d.fileType || d.filetype || '';
-            const docExt = rawExt ? String(rawExt).toUpperCase() : 'FILE';
+            const docExt = esc(rawExt ? String(rawExt).toUpperCase() : 'FILE');
             const rawDate = d.uploadedAt || d.uploadedat || d.createdAt || d.createdat || '';
-            const docDate = rawDate ? String(rawDate).split('T')[0].split(' ')[0] : '—';
-            const docPath = d.filePath || d.filepath || '#';
+            const docDate = esc(rawDate ? String(rawDate).split('T')[0].split(' ')[0] : '—');
+            const docPath = esc(d.filePath || d.filepath || '#');
 
             const row = document.createElement('tr');
             row.innerHTML = `
@@ -2366,10 +2518,29 @@ Thank you for staying with us!
               </td>
             `;
             tableBody.appendChild(row);
+
+            if (mobileList) {
+              const card = document.createElement('div');
+              card.className = 'ui-mobile-card';
+              card.innerHTML = `
+                <div class="ui-mc-head">
+                  <div>
+                    <div class="ui-mc-title">${docTitle}</div>
+                    <div class="ui-mc-sub">${docExt} &bull; ${docDate}</div>
+                  </div>
+                </div>
+                <div class="ui-mc-actions">
+                  <a href="${docPath}" target="_blank" class="btn btn-outline btn-sm" style="text-decoration:none;">View Document</a>
+                  <button class="btn btn-outline btn-sm" style="color:#ef4444; border-color:#ef4444;" onclick="deleteDoc(${d.id})">Delete</button>
+                </div>
+              `;
+              mobileList.appendChild(card);
+            }
           });
         }
       } catch (err) {
         console.error('Fetch documents error:', err);
+        tableBody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:18px; color:#ef4444;">Failed to load documents.</td></tr>';
       }
     }
 
@@ -2420,13 +2591,198 @@ Thank you for staying with us!
     // State variable for active fee payment target
     let activeFeePaymentTarget = null;
     let currentStudentProfile = null;
+    window.cachedStudentFeeHistory = [];
+    let currentStudentFeePage = 1;
+
+    function openStudentInvoiceDrawer(feeId) {
+      const h = (window.cachedStudentFeeHistory || []).find(item => Number(item.id) === Number(feeId));
+      if (!h || typeof DetailDrawer === 'undefined' || typeof UiRender === 'undefined') return;
+      const esc = UiRender.escapeHtml;
+      const dueVal = parseFloat(h.amountDue || 0);
+      const lateVal = parseFloat(h.lateFee || 0);
+      const paidVal = parseFloat(h.amountPaid || 0);
+      const balVal = parseFloat(h.pendingBalance ?? Math.max(0, (dueVal + lateVal) - paidVal));
+      const invNo = h.invoiceNumber || `INV-${h.id}`;
+      const dStr = h.dueDate ? new Date(h.dueDate).toLocaleDateString('en-IN') : '—';
+      const pStr = h.paidAt ? new Date(h.paidAt).toLocaleDateString('en-IN') : '—';
+
+      const bodyHtml = [
+        UiRender.drawerSection('Invoice Summary', [
+          ['Invoice #', `<span style="font-family:monospace; font-weight:700;">${esc(invNo)}</span>`],
+          ['Billing Cycle', esc(h.billingMonth || '—')],
+          ['Status', `<strong>${esc(String(h.status || 'pending').toUpperCase())}</strong>`],
+          ['Due Date', esc(dStr)],
+          ['Paid Date', esc(pStr)],
+          ['Receipt #', h.receiptNumber ? `<span style="font-family:monospace; font-weight:700;">${esc(h.receiptNumber)}</span>` : '—']
+        ]),
+        UiRender.drawerSection('Fee Breakdown', [
+          ['Base Rent / Due', `₹${dueVal.toLocaleString('en-IN')}`],
+          ['Late Fee', lateVal > 0 ? `<span style="color:#dc2626; font-weight:700;">+₹${lateVal.toLocaleString('en-IN')}</span>` : '₹0'],
+          ['Amount Paid', `<span style="color:#059669; font-weight:700;">₹${paidVal.toLocaleString('en-IN')}</span>`],
+          ['Pending Balance', `<strong style="color:${balVal > 0 ? '#dc2626' : '#059669'};">₹${balVal.toLocaleString('en-IN')}</strong>`],
+          ['Payment Mode', esc(h.paymentMode || (paidVal > 0 ? 'Online / Verified' : '—'))]
+        ])
+      ].join('');
+
+      const info = currentStudentProfile || {};
+      window._activePrintableReceipt = {
+        receiptNo: h.receiptNumber || invNo,
+        date: pStr !== '—' ? pStr : dStr,
+        studentName: info.studentName || info.name || 'Resident',
+        phone: info.phone || '—',
+        roomNumber: info.roomNumber || '—',
+        bedNumber: info.bedNumber || '—',
+        billingMonth: h.billingMonth || '',
+        amountDue: dueVal + lateVal,
+        amountPaid: paidVal,
+        status: h.status || 'paid'
+      };
+
+      const footerButtons = [
+        h.receiptNumber ? `<button type="button" class="btn btn-primary" onclick="downloadReceiptPdf('${esc(h.receiptNumber)}')">Official PDF Receipt</button>` : '',
+        paidVal > 0 ? `<button type="button" class="btn btn-outline" onclick="printStudentReceiptCard(window._activePrintableReceipt)">Print Summary</button>` : '',
+        h.status !== 'paid' ? `<button type="button" class="btn btn-primary" style="background:#004D47; border-color:#004D47;" onclick='DetailDrawer.close(); scrollToQrUploadForFee(${JSON.stringify(h)})'>Pay via QR</button>` : '',
+        `<button type="button" class="btn btn-outline" onclick="DetailDrawer.close()">Close</button>`
+      ].filter(Boolean).join('');
+
+      DetailDrawer.open({
+        title: `Invoice ${invNo}`,
+        subtitle: `${h.billingMonth || 'Hostel Fee'}`,
+        bodyHtml,
+        footerHtml: footerButtons
+      });
+    }
+
+    function filterAndRenderStudentFees(page = 1) {
+      const tableBody = document.querySelector('#paymentsHistoryTable tbody');
+      const mobileList = document.getElementById('studentPaymentsMobileList');
+      if (!tableBody) return;
+      currentStudentFeePage = page;
+
+      const q = (document.getElementById('studentFeeSearchInput')?.value || '').trim().toLowerCase();
+      const statusF = (document.getElementById('studentFeeStatusFilter')?.value || 'all').toLowerCase();
+
+      const rawHistory = window.cachedStudentFeeHistory || [];
+      const filtered = rawHistory.filter(h => {
+        if (statusF !== 'all' && String(h.status || '').toLowerCase() !== statusF) return false;
+        if (q) {
+          const hay = `${h.invoiceNumber || ''} ${h.billingMonth || ''} ${h.receiptNumber || ''} ${h.status || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">No fee records matching your search or filter.</td></tr>';
+        if (mobileList) {
+          mobileList.innerHTML = '<div style="text-align:center; padding:24px; background:#f8fafc; border-radius:10px; border:1px dashed #cbd5e1; color:var(--text-muted);">No fee records found.</div>';
+        }
+        if (typeof UiPagination !== 'undefined') {
+          UiPagination.render('studentPaymentsPaginationBar', { total: 0, page: 1, totalPages: 1, startIdx: 0, endIdx: 0 }, filterAndRenderStudentFees);
+        }
+        return;
+      }
+
+      const meta = (typeof UiPagination !== 'undefined')
+        ? UiPagination.paginate(filtered, page, 10)
+        : { slice: filtered, page: 1, totalPages: 1, total: filtered.length, startIdx: 0, endIdx: filtered.length };
+
+      tableBody.innerHTML = '';
+      if (mobileList) mobileList.innerHTML = '';
+
+      meta.slice.forEach(h => {
+        const esc = UiRender.escapeHtml;
+        const isPaidStatus = h.status === 'paid';
+        const isOverdueStatus = h.status === 'overdue';
+        const isPartialStatus = h.status === 'partial';
+
+        const dueVal = parseFloat(h.amountDue || 0);
+        const lateVal = parseFloat(h.lateFee || 0);
+        const paidVal = parseFloat(h.amountPaid || 0);
+        const balVal = parseFloat(h.pendingBalance ?? Math.max(0, (dueVal + lateVal) - paidVal));
+        const dStr = h.dueDate ? new Date(h.dueDate).toLocaleDateString('en-IN') : '—';
+        const pDateStr = h.paidAt ? new Date(h.paidAt).toLocaleDateString('en-IN') : '—';
+        const invNo = h.invoiceNumber || `INV-${h.id}`;
+
+        const statusBadge = `<span class="status-badge ${isPaidStatus ? 'active' : (isPartialStatus ? 'partially' : 'inactive')}" style="${isOverdueStatus ? 'background:#fee2e2; color:#b91c1c; border-color:#fca5a5;' : ''}">${esc(String(h.status || 'unpaid').toUpperCase())}</span>`;
+
+        const actionBtnsHtml = `
+          <div style="display:flex; gap:5px; justify-content:center; flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:0.74rem;" onclick="openStudentInvoiceDrawer(${h.id})" title="View Breakdown">Details</button>
+            ${h.receiptNumber ? `
+              <button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:0.74rem; color:#2563eb; border-color:#93c5fd;" onclick="downloadReceiptPdf('${esc(h.receiptNumber)}')" title="Download Official Receipt PDF">
+                <i data-lucide="download" style="width:12px; height:12px; margin-right:3px;"></i>PDF
+              </button>
+            ` : ''}
+            ${!isPaidStatus && h.latestQrSubmission && h.latestQrSubmission.status === 'UNDER_REVIEW' ? `
+              <span class="status-badge partially" style="background:#fef3c7; color:#92400e; border-color:#fcd34d; font-size:0.68rem;">Under Review</span>
+            ` : ''}
+            ${!isPaidStatus && (!h.latestQrSubmission || h.latestQrSubmission.status !== 'UNDER_REVIEW') ? `
+              <button type="button" class="btn btn-primary" style="padding:4px 8px; font-size:0.74rem; background:#004D47; border-color:#004D47;" onclick='scrollToQrUploadForFee(${JSON.stringify(h)})'>QR Pay</button>
+              <button type="button" class="btn btn-primary" style="padding:4px 8px; font-size:0.74rem; background:#16a34a; border-color:#16a34a;" onclick='openPaymentConfirmModal(${JSON.stringify(h)})'>Pay</button>
+            ` : ''}
+          </div>
+        `;
+
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td>
+            <div style="font-family:monospace; font-weight:700; color:var(--primary-deep); font-size:0.82rem;">${esc(invNo)}</div>
+            <div style="font-weight:700; color:var(--dark-slate); font-size:0.84rem; margin-top:2px;">${esc(h.billingMonth || '—')}</div>
+          </td>
+          <td style="font-size:0.8rem;">
+            <div style="color:${isOverdueStatus ? '#dc2626' : 'inherit'}; font-weight:${isOverdueStatus ? '700' : '500'};">Due: ${esc(dStr)}</div>
+            ${h.paidAt ? `<div style="color:#059669; font-size:0.75rem;">Paid: ${esc(pDateStr)}</div>` : ''}
+          </td>
+          <td>
+            <div style="font-weight:700;">₹${dueVal.toLocaleString('en-IN')}</div>
+            ${lateVal > 0 ? `<div style="color:#ef4444; font-size:0.74rem; font-weight:600;">+₹${lateVal.toLocaleString('en-IN')} late</div>` : ''}
+          </td>
+          <td>
+            <div style="color:#10b981; font-weight:700;">₹${paidVal.toLocaleString('en-IN')}</div>
+            ${balVal > 0 ? `<div style="font-size:0.74rem; color:#ef4444; font-weight:600;">Due: ₹${balVal.toLocaleString('en-IN')}</div>` : ''}
+            ${h.receiptNumber ? `<div style="font-family:monospace; font-size:0.72rem; color:var(--primary-brand); font-weight:600;">${esc(h.receiptNumber)}</div>` : ''}
+          </td>
+          <td>${statusBadge}</td>
+          <td style="text-align:center;">${actionBtnsHtml}</td>
+        `;
+        tableBody.appendChild(row);
+
+        if (mobileList) {
+          const card = document.createElement('div');
+          card.className = 'ui-mobile-card';
+          card.innerHTML = `
+            <div class="ui-mc-head">
+              <div>
+                <div class="ui-mc-title">${esc(h.billingMonth || 'Hostel Fee')}</div>
+                <div class="ui-mc-sub">${esc(invNo)}${h.receiptNumber ? ' · ' + esc(h.receiptNumber) : ''}</div>
+              </div>
+              ${statusBadge}
+            </div>
+            <div class="ui-mc-grid">
+              <div><div class="ui-mc-label">Charges</div><div class="ui-mc-val">₹${(dueVal + lateVal).toLocaleString('en-IN')}</div></div>
+              <div><div class="ui-mc-label">Paid / Bal</div><div class="ui-mc-val" style="color:#059669;">₹${paidVal.toLocaleString('en-IN')}${balVal > 0 ? ` / <span style="color:#dc2626;">₹${balVal.toLocaleString('en-IN')}</span>` : ''}</div></div>
+              <div><div class="ui-mc-label">Due Date</div><div class="ui-mc-val">${esc(dStr)}</div></div>
+              <div><div class="ui-mc-label">Paid Date</div><div class="ui-mc-val">${esc(pDateStr)}</div></div>
+            </div>
+            <div class="ui-mc-actions">${actionBtnsHtml}</div>
+          `;
+          mobileList.appendChild(card);
+        }
+      });
+
+      if (typeof UiPagination !== 'undefined') {
+        UiPagination.render('studentPaymentsPaginationBar', meta, filterAndRenderStudentFees);
+      }
+      if (window.lucide) window.lucide.createIcons();
+    }
 
     // Fetch student hostel fees & payment history
     async function fetchStudentFees() {
       const token = localStorage.getItem('token');
       const tableBody = document.querySelector('#paymentsHistoryTable tbody');
       if (tableBody) {
-        tableBody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:20px;">Fetching live fee ledger...</td></tr>';
+        tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;">Fetching live fee ledger...</td></tr>';
       }
 
       try {
@@ -2452,6 +2808,23 @@ Thank you for staying with us!
           const lateAmt = parseFloat(currentFee.lateFee || 0);
           const paidAmt = parseFloat(currentFee.amountPaid || 0);
           const pendingAmt = parseFloat(currentFee.pendingBalance ?? Math.max(0, (dueAmt + lateAmt) - paidAmt));
+
+          const cfBaseDue = document.getElementById('cfBaseDue');
+          const cfLateRow = document.getElementById('cfLateRow');
+          const cfLateFee = document.getElementById('cfLateFee');
+          const cfPaidRow = document.getElementById('cfPaidRow');
+          const cfPaidAmt = document.getElementById('cfPaidAmt');
+          const cfNetBalance = document.getElementById('cfNetBalance');
+          if (cfBaseDue) cfBaseDue.innerText = `₹${dueAmt.toLocaleString('en-IN')}`;
+          if (cfLateRow && cfLateFee) {
+            cfLateRow.style.display = lateAmt > 0 ? 'flex' : 'none';
+            cfLateFee.innerText = `+₹${lateAmt.toLocaleString('en-IN')}`;
+          }
+          if (cfPaidRow && cfPaidAmt) {
+            cfPaidRow.style.display = paidAmt > 0 ? 'flex' : 'none';
+            cfPaidAmt.innerText = `-₹${paidAmt.toLocaleString('en-IN')}`;
+          }
+          if (cfNetBalance) cfNetBalance.innerText = `₹${pendingAmt.toLocaleString('en-IN')}`;
 
           if (currentFeeMonthLabel) {
             const cycleText = currentFee.billingMonth || 'Current Month';
@@ -2542,13 +2915,13 @@ Thank you for staying with us!
 
               previousDues.forEach(due => {
                 const item = document.createElement('div');
-                item.style.cssText = 'display:flex; justify-content:space-between; align-items:center; background:#fef2f2; padding:12px 16px; border-radius:8px; border:1px solid #fecaca;';
+                item.style.cssText = 'display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:#fef2f2; padding:12px 16px; border-radius:8px; border:1px solid #fecaca;';
                 const bal = due.pendingBalance || due.amountDue;
                 const dStr = due.dueDate ? new Date(due.dueDate).toLocaleDateString('en-IN') : 'N/A';
                 item.innerHTML = `
                   <div>
-                    <h4 style="margin:0; font-size:0.95rem; color:#991b1b;">${due.billingMonth} Fee ${due.invoiceNumber ? `(${due.invoiceNumber})` : ''}</h4>
-                    <span style="font-size:0.8rem; color:#b91c1c; font-weight:700;">₹${Number(bal).toLocaleString('en-IN')} &bull; ${due.status.toUpperCase()} &bull; Due: ${dStr}</span>
+                    <h4 style="margin:0; font-size:0.95rem; color:#991b1b;">${UiRender.escapeHtml(due.billingMonth)} Fee ${due.invoiceNumber ? `(${UiRender.escapeHtml(due.invoiceNumber)})` : ''}</h4>
+                    <span style="font-size:0.8rem; color:#b91c1c; font-weight:700;">₹${Number(bal).toLocaleString('en-IN')} &bull; ${UiRender.escapeHtml(due.status.toUpperCase())} &bull; Due: ${dStr}</span>
                   </div>
                   <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
                     ${due.latestQrSubmission && (due.latestQrSubmission.status === 'UNDER_REVIEW' || due.latestQrSubmission.status === 'VERIFICATION_REQUIRED')
@@ -2565,67 +2938,9 @@ Thank you for staying with us!
             }
           }
 
-          // 3. Render Transaction History Table
-          if (tableBody) {
-            tableBody.innerHTML = '';
-            if (history.length === 0) {
-              tableBody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:20px;">No payment records found.</td></tr>';
-            } else {
-              history.forEach(h => {
-                const isPaidStatus = h.status === 'paid';
-                const isOverdueStatus = h.status === 'overdue';
-                const isPartialStatus = h.status === 'partial';
-
-                const dueVal = parseFloat(h.amountDue || 0);
-                const lateVal = parseFloat(h.lateFee || 0);
-                const paidVal = parseFloat(h.amountPaid || 0);
-                const balVal = parseFloat(h.pendingBalance ?? Math.max(0, (dueVal + lateVal) - paidVal));
-                const dStr = h.dueDate ? new Date(h.dueDate).toLocaleDateString('en-IN') : '—';
-                const pDateStr = h.paidAt ? new Date(h.paidAt).toLocaleDateString('en-IN') : '—';
-                const invNo = h.invoiceNumber || `INV-${h.id}`;
-
-                const row = document.createElement('tr');
-                row.innerHTML = `
-                  <td style="font-family:monospace; font-weight:700; color:var(--primary-deep);">${invNo}</td>
-                  <td><strong>${h.billingMonth}</strong></td>
-                  <td style="font-size:0.8rem; color:${isOverdueStatus ? '#dc2626' : 'inherit'}; font-weight:${isOverdueStatus ? '700' : 'normal'};">${dStr}</td>
-                  <td>₹${dueVal.toLocaleString('en-IN')}${lateVal > 0 ? ` <span style="color:#ef4444; font-size:0.75rem;">(+₹${lateVal})</span>` : ''}</td>
-                  <td>
-                    <span style="color:#10b981; font-weight:700;">₹${paidVal.toLocaleString('en-IN')}</span>
-                    ${balVal > 0 ? `<div style="font-size:0.75rem; color:#ef4444;">Due: ₹${balVal.toLocaleString('en-IN')}</div>` : ''}
-                  </td>
-                  <td>
-                    <span class="status-badge ${isPaidStatus ? 'active' : (isPartialStatus ? 'partially' : 'inactive')}" style="${isOverdueStatus ? 'background:#fee2e2; color:#b91c1c; border-color:#fca5a5;' : ''}">
-                      ${h.status.toUpperCase()}
-                    </span>
-                  </td>
-                  <td>${h.receiptNumber ? `<strong style="color:var(--primary-brand); font-size:0.8rem;">${h.receiptNumber}</strong>` : '--'}</td>
-                  <td style="font-size:0.8rem;">${pDateStr}</td>
-                  <td style="text-align:center;">
-                    <div style="display:flex; gap:6px; justify-content:center;">
-                      ${h.receiptNumber ? `
-                        <button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem; color:#2563eb; border-color:#93c5fd;" onclick="downloadReceiptPdf('${h.receiptNumber}')" title="Download Official Receipt PDF">
-                          <i data-lucide="download" style="width:13px; height:13px; margin-right:3px;"></i> Receipt PDF
-                        </button>
-                      ` : ''}
-                      ${!isPaidStatus && h.latestQrSubmission && h.latestQrSubmission.status === 'UNDER_REVIEW' ? `
-                        <span class="status-badge partially" style="background:#fef3c7; color:#92400e; border-color:#fcd34d; font-size:0.7rem;">Under Review</span>
-                      ` : ''}
-                      ${!isPaidStatus && (!h.latestQrSubmission || h.latestQrSubmission.status !== 'UNDER_REVIEW') ? `
-                        <button type="button" class="btn btn-primary" style="padding:4px 8px; font-size:0.75rem; background:#004D47; border-color:#004D47;" onclick='scrollToQrUploadForFee(${JSON.stringify(h)})'>
-                          QR Pay
-                        </button>
-                        <button type="button" class="btn btn-primary" style="padding:4px 8px; font-size:0.75rem; background:#16a34a; border-color:#16a34a;" onclick='openPaymentConfirmModal(${JSON.stringify(h)})'>
-                          Pay
-                        </button>
-                      ` : ''}
-                    </div>
-                  </td>
-                `;
-                tableBody.appendChild(row);
-              });
-            }
-          }
+          // 3. Render Transaction History Table with search, filter, pagination & mobile cards
+          window.cachedStudentFeeHistory = history || [];
+          filterAndRenderStudentFees(1);
 
           // Render Phase 4 Security Deposit Escrow & Table
           const info = data.studentInfo || {};
@@ -2648,29 +2963,65 @@ Thank you for staying with us!
           }
 
           const depTableBody = document.querySelector('#studentDepositTable tbody');
+          const depMobileList = document.getElementById('studentDepositMobileList');
           if (depTableBody) {
             depTableBody.innerHTML = '';
+            if (depMobileList) depMobileList.innerHTML = '';
             const depList = data.securityDeposits || [];
             if (depList.length === 0) {
-              depTableBody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:18px; color:var(--text-muted);">No security deposit transactions on record.</td></tr>';
+              depTableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:18px; color:var(--text-muted);">No security deposit transactions on record.</td></tr>';
+              if (depMobileList) {
+                depMobileList.innerHTML = '<div style="text-align:center; padding:18px; background:#f8fafc; border-radius:10px; border:1px dashed #cbd5e1; color:var(--text-muted);">No security deposit transactions on record.</div>';
+              }
             } else {
               depList.forEach(d => {
+                const esc = UiRender.escapeHtml;
                 const row = document.createElement('tr');
                 const dtStr = d.transactionDate || d.transactiondate || d.createdAt ? new Date(d.transactionDate || d.transactiondate || d.createdAt).toLocaleDateString('en-IN') : '—';
-                const typeColor = d.transactionType === 'COLLECTION' ? '#059669' : (d.transactionType === 'REFUND' ? '#2563eb' : '#dc2626');
-                const prefix = d.transactionType === 'COLLECTION' ? '+' : '-';
+                const txType = d.transactionType || d.transactiontype || '';
+                const typeColor = txType === 'COLLECTION' ? '#059669' : (txType === 'REFUND' ? '#2563eb' : '#dc2626');
+                const prefix = txType === 'COLLECTION' ? '+' : '-';
+                const depRefNo = d.depositNumber || d.depositnumber || '';
+                const catText = `${(d.category || '').replace(/_/g, ' ')}${d.reason ? ' • ' + d.reason : ''}`;
+                const statusBadge = `<span class="status-badge ${d.status === 'COMPLETED' ? 'active' : 'partially'}" style="font-size:0.65rem;">${esc(d.status || '')}</span>`;
 
                 row.innerHTML = `
-                  <td style="font-size:0.8rem; white-space:nowrap;">${dtStr}</td>
-                  <td style="font-family:monospace; font-weight:700; color:var(--primary-deep); font-size:0.8rem;">${d.depositNumber || d.depositnumber}</td>
-                  <td><span style="font-weight:700; font-size:0.7rem; color:${typeColor};">${d.transactionType || d.transactiontype}</span></td>
-                  <td>${(d.category || '').replace(/_/g, ' ')}${d.reason ? ' • ' + d.reason : ''}</td>
-                  <td style="text-align:right; font-weight:700; color:${typeColor};">${prefix}₹${Number(d.amount).toLocaleString('en-IN')}</td>
-                  <td style="text-align:right; font-weight:600;">₹${Number(d.balanceAfter || d.balanceafter || 0).toLocaleString('en-IN')}</td>
-                  <td style="font-size:0.8rem;">${d.paymentMode || d.paymentmode || '—'}</td>
-                  <td><span class="status-badge ${d.status === 'COMPLETED' ? 'active' : 'partially'}" style="font-size:0.65rem;">${d.status}</span></td>
+                  <td>
+                    <div style="font-family:monospace; font-weight:700; color:var(--primary-deep); font-size:0.8rem;">${esc(depRefNo)}</div>
+                    <div style="font-size:0.74rem; color:var(--text-muted);">${esc(dtStr)}</div>
+                  </td>
+                  <td>
+                    <div style="font-weight:700; font-size:0.72rem; color:${typeColor};">${esc(txType)}</div>
+                    <div style="font-size:0.78rem;">${esc(catText)}</div>
+                  </td>
+                  <td style="text-align:right;">
+                    <div style="font-weight:700; color:${typeColor};">${prefix}₹${Number(d.amount || 0).toLocaleString('en-IN')}</div>
+                    <div style="font-size:0.74rem; color:var(--text-muted);">Bal: ₹${Number(d.balanceAfter || d.balanceafter || 0).toLocaleString('en-IN')}</div>
+                  </td>
+                  <td style="font-size:0.8rem;">${esc(d.paymentMode || d.paymentmode || '—')}</td>
+                  <td>${statusBadge}</td>
                 `;
                 depTableBody.appendChild(row);
+
+                if (depMobileList) {
+                  const card = document.createElement('div');
+                  card.className = 'ui-mobile-card';
+                  card.innerHTML = `
+                    <div class="ui-mc-head">
+                      <div>
+                        <div class="ui-mc-title">${esc(depRefNo)}</div>
+                        <div class="ui-mc-sub">${esc(dtStr)} &bull; ${esc(txType)}</div>
+                      </div>
+                      ${statusBadge}
+                    </div>
+                    <div class="ui-mc-grid">
+                      <div><div class="ui-mc-label">Amount</div><div class="ui-mc-val" style="color:${typeColor};">${prefix}₹${Number(d.amount || 0).toLocaleString('en-IN')}</div></div>
+                      <div><div class="ui-mc-label">Balance</div><div class="ui-mc-val">₹${Number(d.balanceAfter || d.balanceafter || 0).toLocaleString('en-IN')}</div></div>
+                      <div style="grid-column:span 2;"><div class="ui-mc-label">Category</div><div class="ui-mc-val">${esc(catText)}</div></div>
+                    </div>
+                  `;
+                  depMobileList.appendChild(card);
+                }
               });
             }
           }
@@ -3150,15 +3501,35 @@ Thank you for staying with us!
       if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
-    function renderStudentQrSubmissions(list) {
+    window.cachedStudentQrSubs = [];
+    let currentStudentQrPage = 1;
+
+    function renderStudentQrSubmissions(list, page = 1) {
+      if (Array.isArray(list)) {
+        window.cachedStudentQrSubs = list;
+      }
+      const items = window.cachedStudentQrSubs || [];
       const tbody = document.querySelector('#studentQrSubmissionsTable tbody');
+      const mobileList = document.getElementById('studentQrMobileList');
       if (!tbody) return;
-      if (!list || list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:18px; color:var(--text-muted);">No QR payment receipts submitted yet.</td></tr>';
+      currentStudentQrPage = page;
+
+      if (items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:18px; color:var(--text-muted);">No QR payment receipts submitted yet.</td></tr>';
+        if (mobileList) {
+          mobileList.innerHTML = '<div style="text-align:center; padding:18px; background:#f8fafc; border-radius:10px; border:1px dashed #cbd5e1; color:var(--text-muted);">No QR payment receipts submitted yet.</div>';
+        }
+        if (typeof UiPagination !== 'undefined') {
+          UiPagination.render('studentQrPaginationBar', { total: 0, page: 1, totalPages: 1, startIdx: 0, endIdx: 0 }, (p) => renderStudentQrSubmissions(null, p));
+        }
         return;
       }
 
-      tbody.innerHTML = list.map(sub => {
+      const meta = (typeof UiPagination !== 'undefined')
+        ? UiPagination.paginate(items, page, 10)
+        : { slice: items, page: 1, totalPages: 1, total: items.length, startIdx: 0, endIdx: items.length };
+
+      tbody.innerHTML = meta.slice.map(sub => {
         const pDt = sub.paymentDate ? new Date(sub.paymentDate).toLocaleDateString('en-IN') : '—';
         const sDt = sub.submittedAt ? new Date(sub.submittedAt).toLocaleString('en-IN') : '—';
         let badgeHtml = `<span class="status-badge partially" style="background:#fef3c7; color:#92400e; border-color:#fcd34d;">${escapeStudentQrHtml(sub.statusLabel)}</span>`;
@@ -3173,15 +3544,29 @@ Thank you for staying with us!
         const canReupload = sub.status === 'REJECTED' || sub.status === 'REUPLOAD_REQUIRED' || sub.status === 'VERIFICATION_REQUIRED';
         const isApproved = sub.status === 'APPROVED';
 
+        const actionHtml = `
+          ${isApproved && sub.officialReceiptNumber ? `
+            <button type="button" class="btn btn-outline" style="padding:4px 9px; font-size:0.75rem; color:#2563eb; border-color:#93c5fd;" onclick="downloadReceiptPdf('${escapeStudentQrHtml(sub.officialReceiptNumber)}')">
+              <i data-lucide="download" style="width:13px; height:13px;"></i> Official PDF
+            </button>
+          ` : ''}
+          ${canReupload ? `
+            <button type="button" class="btn btn-primary" style="padding:4px 9px; font-size:0.75rem; background:#ea580c; border-color:#ea580c;" onclick='scrollToQrUploadForFee(${JSON.stringify({ id: sub.feeId, billingMonth: sub.billingMonth, amountDue: sub.amount })})'>
+              Upload New Receipt
+            </button>
+          ` : ''}
+          ${sub.status === 'UNDER_REVIEW' ? '<span style="font-size:0.74rem; color:#92400e; font-weight:600;">Waiting Verification</span>' : ''}
+        `;
+
         return `
           <tr>
-            <td style="font-family:monospace; font-weight:700; color:var(--primary-deep); font-size:0.8rem;">${escapeStudentQrHtml(sub.submissionNumber)}</td>
             <td>
-              <strong>${escapeStudentQrHtml(sub.billingMonth || 'Hostel Fee')}</strong>
-              ${sub.invoiceNumber ? `<div style="font-size:0.74rem; color:var(--text-muted); font-family:monospace;">${escapeStudentQrHtml(sub.invoiceNumber)}</div>` : ''}
+              <div style="font-family:monospace; font-weight:700; color:var(--primary-deep); font-size:0.8rem;">${escapeStudentQrHtml(sub.submissionNumber)}</div>
+              <div style="font-weight:700; font-size:0.84rem; margin-top:2px;">${escapeStudentQrHtml(sub.billingMonth || 'Hostel Fee')}</div>
+              ${sub.invoiceNumber ? `<div style="font-size:0.72rem; color:var(--text-muted); font-family:monospace;">${escapeStudentQrHtml(sub.invoiceNumber)}</div>` : ''}
             </td>
-            <td style="font-weight:700; color:#059669;">₹${Number(sub.amount || 0).toLocaleString('en-IN')}</td>
             <td style="font-size:0.78rem;">
+              <div style="font-weight:700; color:#059669; font-size:0.88rem;">₹${Number(sub.amount || 0).toLocaleString('en-IN')}</div>
               <div>Paid: ${pDt}</div>
               <div style="color:var(--text-muted);">Sub: ${sDt}</div>
             </td>
@@ -3190,25 +3575,50 @@ Thank you for staying with us!
                 View Uploaded Proof
               </a>
             </td>
-            <td>${badgeHtml}</td>
-            <td style="font-size:0.8rem; max-width:200px;">${escapeStudentQrHtml(sub.adminRemarks || (isApproved ? 'Verified by ' + (sub.reviewedBy || 'Admin') : 'Waiting admin review'))}</td>
-            <td style="text-align:center;">
-              ${isApproved && sub.officialReceiptNumber ? `
-                <button type="button" class="btn btn-outline" style="padding:4px 9px; font-size:0.75rem; color:#2563eb; border-color:#93c5fd;" onclick="downloadReceiptPdf('${escapeStudentQrHtml(sub.officialReceiptNumber)}')">
-                  <i data-lucide="download" style="width:13px; height:13px;"></i> Official PDF
-                </button>
-              ` : ''}
-              ${canReupload ? `
-                <button type="button" class="btn btn-primary" style="padding:4px 9px; font-size:0.75rem; background:#ea580c; border-color:#ea580c;" onclick='scrollToQrUploadForFee(${JSON.stringify({ id: sub.feeId, billingMonth: sub.billingMonth, amountDue: sub.amount })})'>
-                  Upload New Receipt
-                </button>
-              ` : ''}
-              ${sub.status === 'UNDER_REVIEW' ? '<span style="font-size:0.74rem; color:#92400e; font-weight:600;">Waiting Verification</span>' : ''}
+            <td style="font-size:0.8rem;">
+              <div style="margin-bottom:4px;">${badgeHtml}</div>
+              <div>${escapeStudentQrHtml(sub.adminRemarks || (isApproved ? 'Verified by ' + (sub.reviewedBy || 'Admin') : 'Waiting admin review'))}</div>
             </td>
+            <td style="text-align:center;">${actionHtml}</td>
           </tr>
         `;
       }).join('');
-      if (window.lucide) lucide.createIcons();
+
+      if (mobileList) {
+        mobileList.innerHTML = meta.slice.map(sub => {
+          const pDt = sub.paymentDate ? new Date(sub.paymentDate).toLocaleDateString('en-IN') : '—';
+          const canReupload = sub.status === 'REJECTED' || sub.status === 'REUPLOAD_REQUIRED' || sub.status === 'VERIFICATION_REQUIRED';
+          const isApproved = sub.status === 'APPROVED';
+          let badgeHtml = `<span class="status-badge partially" style="background:#fef3c7; color:#92400e; border-color:#fcd34d;">${escapeStudentQrHtml(sub.statusLabel)}</span>`;
+          if (sub.status === 'APPROVED') badgeHtml = `<span class="status-badge active">${escapeStudentQrHtml(sub.statusLabel)}</span>`;
+          else if (sub.status === 'REJECTED') badgeHtml = `<span class="status-badge inactive" style="background:#fee2e2; color:#b91c1c; border-color:#fca5a5;">${escapeStudentQrHtml(sub.statusLabel)}</span>`;
+          return `
+            <div class="ui-mobile-card">
+              <div class="ui-mc-head">
+                <div>
+                  <div class="ui-mc-title">${escapeStudentQrHtml(sub.submissionNumber)}</div>
+                  <div class="ui-mc-sub">${escapeStudentQrHtml(sub.billingMonth || 'Hostel Fee')} &bull; Paid ${pDt}</div>
+                </div>
+                ${badgeHtml}
+              </div>
+              <div class="ui-mc-grid">
+                <div><div class="ui-mc-label">Amount</div><div class="ui-mc-val" style="color:#059669;">₹${Number(sub.amount || 0).toLocaleString('en-IN')}</div></div>
+                <div><div class="ui-mc-label">Remarks</div><div class="ui-mc-val">${escapeStudentQrHtml(sub.adminRemarks || 'Waiting review')}</div></div>
+              </div>
+              <div class="ui-mc-actions">
+                <a href="${escapeStudentQrHtml(sub.receiptUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="text-decoration:none;">View Proof</a>
+                ${isApproved && sub.officialReceiptNumber ? `<button type="button" class="btn btn-outline btn-sm" style="color:#2563eb; border-color:#93c5fd;" onclick="downloadReceiptPdf('${escapeStudentQrHtml(sub.officialReceiptNumber)}')">Official PDF</button>` : ''}
+                ${canReupload ? `<button type="button" class="btn btn-primary btn-sm" style="background:#ea580c; border-color:#ea580c;" onclick='scrollToQrUploadForFee(${JSON.stringify({ id: sub.feeId, billingMonth: sub.billingMonth, amountDue: sub.amount })})'>Re-upload</button>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (typeof UiPagination !== 'undefined') {
+        UiPagination.render('studentQrPaginationBar', meta, (p) => renderStudentQrSubmissions(null, p));
+      }
+      if (window.lucide) window.lucide.createIcons();
     }
 
     async function submitStudentQrReceipt(e) {

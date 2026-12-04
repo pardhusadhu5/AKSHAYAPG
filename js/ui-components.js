@@ -445,8 +445,103 @@
     }
   };
 
+  const UiRender = {
+    escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    },
+    drawerSection(title, rows) {
+      const itemsHtml = (rows || []).map(([label, value]) => `
+        <div class="ui-mc-field">
+          <span class="ui-mc-label">${UiRender.escapeHtml(label)}</span>
+          <div class="ui-mc-val">${value == null || value === '' ? '—' : value}</div>
+        </div>
+      `).join('');
+      return `
+        <div class="ui-drawer-section">
+          <h4 class="ui-drawer-section-title">${UiRender.escapeHtml(title)}</h4>
+          <div class="ui-drawer-kv-grid">${itemsHtml}</div>
+        </div>
+      `;
+    }
+  };
+
+  const UiPagination = {
+    paginate(items, page = 1, pageSize = 15) {
+      const list = Array.isArray(items) ? items : [];
+      const total = list.length;
+      const size = Math.max(1, parseInt(pageSize, 10) || 15);
+      const totalPages = Math.max(1, Math.ceil(total / size));
+      const safePage = Math.min(Math.max(1, parseInt(page, 10) || 1), totalPages);
+      const startIdx = (safePage - 1) * size;
+      const endIdx = Math.min(total, startIdx + size);
+      return {
+        slice: list.slice(startIdx, endIdx),
+        page: safePage,
+        pageSize: size,
+        totalPages,
+        total,
+        startIdx,
+        endIdx
+      };
+    },
+    render(containerOrId, meta, onPageChange) {
+      const el = typeof containerOrId === 'string'
+        ? document.getElementById(containerOrId)
+        : containerOrId;
+      if (!el) return;
+      if (!meta || meta.total === 0) {
+        el.innerHTML = '';
+        el.style.display = 'none';
+        return;
+      }
+      el.style.display = 'flex';
+      el.className = 'ui-pagination-bar';
+
+      const from = meta.startIdx + 1;
+      const to = meta.endIdx;
+      const maxButtons = 5;
+      let startPage = Math.max(1, meta.page - 2);
+      let endPage = Math.min(meta.totalPages, startPage + maxButtons - 1);
+      if (endPage - startPage + 1 < maxButtons) {
+        startPage = Math.max(1, endPage - maxButtons + 1);
+      }
+
+      const pages = [];
+      for (let p = startPage; p <= endPage; p++) {
+        pages.push(`<button type="button" class="ui-page-btn ${p === meta.page ? 'is-active' : ''}" data-ui-page="${p}" aria-label="Page ${p}">${p}</button>`);
+      }
+
+      el.innerHTML = `
+        <span class="tabular-nums">Showing <strong>${from}–${to}</strong> of <strong>${meta.total}</strong> record(s)</span>
+        ${meta.totalPages > 1 ? `
+          <div class="ui-pagination-controls">
+            <button type="button" class="ui-page-btn" data-ui-page="${meta.page - 1}" ${meta.page <= 1 ? 'disabled' : ''} aria-label="Previous page">&lsaquo; Prev</button>
+            ${pages.join('')}
+            <button type="button" class="ui-page-btn" data-ui-page="${meta.page + 1}" ${meta.page >= meta.totalPages ? 'disabled' : ''} aria-label="Next page">Next &rsaquo;</button>
+          </div>
+        ` : ''}
+      `;
+
+      el.querySelectorAll('[data-ui-page]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const next = parseInt(btn.getAttribute('data-ui-page'), 10);
+          if (!Number.isNaN(next) && next !== meta.page && typeof onPageChange === 'function') {
+            onPageChange(next);
+          }
+        });
+      });
+    }
+  };
+
   global.AppToast = AppToast;
   global.AppDialog = AppDialog;
   global.ConfirmDialog = AppDialog;
   global.DetailDrawer = DetailDrawer;
+  global.UiRender = UiRender;
+  global.UiPagination = UiPagination;
 })(window);

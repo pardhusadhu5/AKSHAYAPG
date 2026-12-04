@@ -363,12 +363,13 @@
     }
 
     #studentsPanel .data-table tbody td {
-      padding: 10px 8px !important;
+      padding: 10px 10px !important;
       vertical-align: middle !important;
-      font-size: 0.8rem !important;
+      font-size: 0.82rem !important;
       color: var(--dark-slate-light) !important;
       border-bottom: 1px solid #F1F5F9 !important;
-      white-space: nowrap !important;
+      white-space: normal !important;
+      word-break: break-word;
     }
 
     #studentsPanel .text-truncate {
@@ -398,7 +399,7 @@
 
     #paymentsLedgerTable {
       width: 100% !important;
-      min-width: 880px !important;
+      min-width: 0 !important;
       border-collapse: separate !important;
       border-spacing: 0 !important;
       margin: 0 !important;
@@ -604,7 +605,7 @@
 
     #qrVerificationTable {
       width: 100%;
-      min-width: 740px;
+      min-width: 0;
       border-collapse: separate;
       border-spacing: 0;
       margin: 0;
@@ -1062,7 +1063,7 @@
     }
     .apps-table {
       width: 100%;
-      min-width: 1180px;
+      min-width: 0;
       border-collapse: separate;
       border-spacing: 0;
     }
@@ -2355,27 +2356,25 @@
           </div>
         </div>
         
-        <div class="table-responsive">
+        <div class="ui-desktop-only table-responsive">
           <table class="data-table" id="studentsListTable" style="width:100%; border-collapse:collapse;">
             <thead>
               <tr style="background:#f8fafc; text-align:left; font-size:0.75rem; text-transform:uppercase; color:var(--primary-deep);">
-                <th style="padding:12px; width:110px; vertical-align:middle;">Student ID</th>
-                <th style="padding:12px; width:160px; vertical-align:middle;">Name</th>
-                <th style="padding:12px; width:130px; vertical-align:middle;">Phone</th>
-                <th style="padding:12px; min-width:180px; vertical-align:middle;">College</th>
-                <th style="padding:12px; min-width:160px; vertical-align:middle;">Course</th>
-                <th style="padding:12px; width:110px; vertical-align:middle;">Room</th>
-                <th style="padding:12px; width:100px; vertical-align:middle;">Bed</th>
-                <th style="padding:12px; width:120px; vertical-align:middle;">Join Date</th>
-                <th style="padding:12px; width:110px; text-align:center; vertical-align:middle;">Fee Status</th>
-                <th style="padding:12px; width:120px; text-align:center; vertical-align:middle;">Actions</th>
+                <th style="padding:12px;">Student &amp; ID</th>
+                <th style="padding:12px;">Contact &amp; Parent</th>
+                <th style="padding:12px;">College &amp; Program</th>
+                <th style="padding:12px;">Room &amp; Bed</th>
+                <th style="padding:12px; text-align:center;">Fee Status</th>
+                <th style="padding:12px; text-align:center;">Actions</th>
               </tr>
             </thead>
             <tbody>
-              <tr><td colspan="10" style="text-align:center;">Fetching student database...</td></tr>
+              <tr><td colspan="6" style="text-align:center;">Fetching student database...</td></tr>
             </tbody>
           </table>
         </div>
+        <div id="studentsMobileList" class="ui-mobile-only"></div>
+        <div id="studentsPaginationBar"></div>
       </div>
     </div>
 
@@ -2581,27 +2580,25 @@
           </div>
         </div>
 
-        <div class="table-responsive">
+        <div class="ui-desktop-only table-responsive">
           <table class="data-table" id="paymentsLedgerTable">
             <thead>
               <tr>
-                <th style="min-width: 140px;">Invoice #</th>
-                <th style="min-width: 180px;">Student (ID)</th>
-                <th style="min-width: 90px;" class="text-center">Room</th>
-                <th style="min-width: 120px;" class="text-center">Fee Month</th>
-                <th style="min-width: 110px;" class="text-center">Due Date</th>
-                <th style="min-width: 110px;" class="text-right">Amount Due</th>
-                <th style="min-width: 110px;" class="text-right">Late Fee</th>
-                <th style="min-width: 120px;" class="text-right">Paid / Balance</th>
-                <th style="min-width: 110px;" class="text-center">Status</th>
-                <th style="min-width: 150px;" class="text-center">Actions</th>
+                <th>Invoice &amp; Cycle</th>
+                <th>Student &amp; Room</th>
+                <th class="text-right">Amounts &amp; Balance</th>
+                <th class="text-center">Due / Paid Date</th>
+                <th class="text-center">Status</th>
+                <th class="text-center">Actions</th>
               </tr>
             </thead>
             <tbody>
-              <tr><td colspan="10" style="text-align:center; padding:24px; color:var(--text-muted);">Loading ledger...</td></tr>
+              <tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">Loading ledger...</td></tr>
             </tbody>
           </table>
         </div>
+        <div id="paymentsMobileList" class="ui-mobile-only"></div>
+        <div id="paymentsPaginationBar"></div>
       </div>
       </div><!-- End #financeMonthlyRentSection -->
 
@@ -2674,28 +2671,25 @@
             </div>
           </div>
 
-          <div class="table-responsive">
+          <div class="ui-desktop-only table-responsive">
             <table class="data-table" id="securityDepositsTable">
               <thead>
                 <tr>
-                  <th style="min-width: 140px;">Deposit #</th>
-                  <th style="min-width: 170px;">Student (ID)</th>
-                  <th style="min-width: 90px;" class="text-center">Room</th>
-                  <th style="min-width: 110px;" class="text-center">Type</th>
-                  <th style="min-width: 130px;">Category / Reason</th>
-                  <th style="min-width: 100px;" class="text-right">Amount</th>
-                  <th style="min-width: 100px;" class="text-right">Balance</th>
-                  <th style="min-width: 130px;" class="text-center">Mode / Ref</th>
-                  <th style="min-width: 100px;" class="text-center">Status</th>
-                  <th style="min-width: 110px;" class="text-center">Date</th>
-                  <th style="min-width: 140px;" class="text-center">Actions</th>
+                  <th>Deposit # &amp; Date</th>
+                  <th>Student &amp; Room</th>
+                  <th>Type &amp; Category</th>
+                  <th class="text-right">Amount &amp; Balance</th>
+                  <th class="text-center">Mode &amp; Status</th>
+                  <th class="text-center">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                <tr><td colspan="11" style="text-align:center; padding:24px; color:var(--text-muted);">Loading deposit ledger...</td></tr>
+                <tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">Loading deposit ledger...</td></tr>
               </tbody>
             </table>
           </div>
+          <div id="depositsMobileList" class="ui-mobile-only"></div>
+          <div id="depositsPaginationBar"></div>
         </div>
       </div><!-- End #financeSecurityDepositSection -->
 
@@ -2822,16 +2816,16 @@
             <button type="button" class="btn btn-outline btn-sm qr-filter-btn" data-status="REJECTED" onclick="filterQrSubmissions('REJECTED', this)" style="color:var(--dark-slate);">Payment Rejected</button>
           </div>
 
-          <div class="table-responsive" style="overflow-x:auto;">
+          <div class="ui-desktop-only table-responsive" style="overflow-x:auto;">
             <table class="data-table" id="qrVerificationTable">
               <thead>
                 <tr>
-                  <th style="min-width:155px;">Submission &amp; Period</th>
-                  <th style="min-width:165px;">Student &amp; Room</th>
-                  <th style="min-width:185px;">Amount, Date &amp; UTR</th>
-                  <th style="min-width:210px;">Verification &amp; Remarks</th>
-                  <th style="min-width:105px; text-align:center;">Proof</th>
-                  <th style="min-width:130px; text-align:center;">Actions</th>
+                  <th>Submission &amp; Period</th>
+                  <th>Student &amp; Room</th>
+                  <th>Amount, Date &amp; UTR</th>
+                  <th>Verification &amp; Remarks</th>
+                  <th style="text-align:center;">Proof</th>
+                  <th style="text-align:center;">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -2839,6 +2833,8 @@
               </tbody>
             </table>
           </div>
+          <div id="qrVerificationMobileList" class="ui-mobile-only"></div>
+          <div id="qrVerificationPaginationBar"></div>
         </div>
       </div><!-- End #financeQrVerificationSection -->
     </div>
@@ -3058,28 +3054,25 @@
           <table class="apps-table" id="expensesTable">
             <thead>
               <tr>
-                <th style="width:105px;">Date</th>
-                <th>Title / Description</th>
-                <th style="width:130px;">Category</th>
-                <th>Vendor / Payee</th>
-                <th style="width:125px;">Payment Mode</th>
-                <th style="width:135px;">Ref / Inv #</th>
-                <th style="width:95px;" class="text-center">Status</th>
-                <th style="width:115px;" class="text-right">Amount (₹)</th>
-                <th style="width:95px;" class="text-center">Bill</th>
-                <th style="width:130px;" class="text-right">Actions</th>
+                <th>Date &amp; Mode</th>
+                <th>Expense &amp; Category</th>
+                <th>Vendor &amp; Ref</th>
+                <th class="text-center">Status</th>
+                <th class="text-right">Amount (₹)</th>
+                <th class="text-right">Actions</th>
               </tr>
             </thead>
             <tbody id="expensesTableBody">
-              <tr><td colspan="10" style="text-align:center; padding:24px; color:var(--text-muted);">Loading expenses...</td></tr>
+              <tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">Loading expenses...</td></tr>
             </tbody>
           </table>
         </div>
 
         <!-- Mobile Expenses Cards View -->
-        <div class="expense-mobile-list" id="expensesMobileList">
+        <div class="expense-mobile-list ui-mobile-only" id="expensesMobileList">
           <div style="text-align:center; padding:24px; color:var(--text-muted);">Loading expenses...</div>
         </div>
+        <div id="expensesPaginationBar"></div>
       </div>
     </div>
 
@@ -3447,19 +3440,17 @@
           <table class="data-table apps-table">
             <thead>
               <tr>
-                <th style="width:115px;">APP ID</th>
-                <th style="min-width:170px;">APPLICANT NAME</th>
-                <th style="width:125px;">MOBILE</th>
-                <th style="min-width:180px;">COLLEGE & BRANCH</th>
-                <th style="width:130px;">PREFERRED ROOM</th>
-                <th style="width:150px;">SUBMITTED AT</th>
-                <th style="width:130px; text-align:center;">STATUS</th>
-                <th style="width:315px; min-width:315px; text-align:right;">ACTIONS</th>
+                <th>Applicant &amp; ID</th>
+                <th>Mobile &amp; Email</th>
+                <th>College &amp; Room Pref</th>
+                <th>Submitted At</th>
+                <th style="text-align:center;">Status</th>
+                <th style="text-align:right;">Actions</th>
               </tr>
             </thead>
             <tbody id="applicationsTableBody">
               <tr>
-                <td colspan="8" style="text-align:center; padding:35px 20px; color:var(--text-muted);">Loading applications...</td>
+                <td colspan="6" style="text-align:center; padding:35px 20px; color:var(--text-muted);">Loading applications...</td>
               </tr>
             </tbody>
           </table>
@@ -3469,6 +3460,7 @@
         <div id="applicationsMobileList" class="apps-mobile-view">
           <div style="text-align:center; padding:30px; color:var(--text-muted);">Loading applications...</div>
         </div>
+        <div id="applicationsPaginationBar"></div>
       </div>
     </div>
 
@@ -3562,27 +3554,27 @@
         </div>
 
         <!-- Table Responsive -->
-        <div class="table-responsive" style="max-height:620px; overflow-x:auto; overflow-y:auto; border:1px solid #E5E7EB; border-radius:8px;">
-          <table class="data-table" id="complaintsLedgerTable" style="width:100%; min-width:1100px; border-collapse:collapse;">
+        <div class="ui-desktop-only table-responsive" style="max-height:620px; overflow-x:auto; overflow-y:auto; border:1px solid #E5E7EB; border-radius:8px;">
+          <table class="data-table" id="complaintsLedgerTable" style="width:100%; border-collapse:collapse;">
             <thead>
               <tr style="background:#f8fafc; text-align:left; font-size:0.75rem; text-transform:uppercase; color:var(--primary-deep); border-bottom:2px solid #E5E7EB;">
-                <th style="padding:12px 14px; width:120px;">Ticket #</th>
-                <th style="padding:12px 14px; width:130px;">Date & Priority</th>
-                <th style="padding:12px 14px; width:180px;">Student & Room</th>
-                <th style="padding:12px 14px; min-width:240px;">Category & Description</th>
-                <th style="padding:12px 14px; width:120px; text-align:center;">Status</th>
-                <th style="padding:12px 14px; width:160px;">Assigned Staff</th>
-                <th style="padding:12px 14px; width:130px; text-align:right;">Repair Cost</th>
-                <th style="padding:12px 14px; width:180px; text-align:right;">Actions</th>
+                <th style="padding:12px 14px;">Ticket &amp; Date</th>
+                <th style="padding:12px 14px;">Student &amp; Room</th>
+                <th style="padding:12px 14px;">Category &amp; Issue</th>
+                <th style="padding:12px 14px;">Staff &amp; Cost</th>
+                <th style="padding:12px 14px; text-align:center;">Status</th>
+                <th style="padding:12px 14px; text-align:right;">Actions</th>
               </tr>
             </thead>
             <tbody id="complaintsTableBody">
               <tr>
-                <td colspan="8" style="text-align:center; padding:30px; color:var(--text-muted);">Loading complaints ledger...</td>
+                <td colspan="6" style="text-align:center; padding:30px; color:var(--text-muted);">Loading complaints ledger...</td>
               </tr>
             </tbody>
           </table>
         </div>
+        <div id="complaintsMobileList" class="ui-mobile-only"></div>
+        <div id="complaintsPaginationBar"></div>
       </div>
     </div>
 
@@ -5534,89 +5526,187 @@
     async function fetchStudentsDatabase() {
       const token = localStorage.getItem('token');
       const tableBody = document.querySelector('#studentsListTable tbody');
-      
+      const mobileList = document.getElementById('studentsMobileList');
+
       const search = document.getElementById('studentSearchInput').value || '';
       const paymentStatus = document.getElementById('filterPayment').value || 'all';
       const roomId = document.getElementById('filterRoom').value || 'all';
       const collegeName = document.getElementById('filterCollege').value || 'all';
       const year = document.getElementById('filterYear').value || 'all';
- 
-      tableBody.innerHTML = '<tr><td colspan="10" style="text-align:center;">Filtering student records...</td></tr>';
- 
+
+      tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center;">Filtering student records...</td></tr>';
+      if (mobileList) mobileList.innerHTML = '<div class="ui-empty-state">Filtering student records...</div>';
+
       try {
         const url = `/api/admin/students?search=${encodeURIComponent(search)}&paymentStatus=${paymentStatus}&roomId=${roomId}&collegeName=${encodeURIComponent(collegeName)}&year=${year}`;
         const res = await fetch(url, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         const data = await res.json();
-        
+
         if (data.success) {
-          tableBody.innerHTML = '';
-          
-          if (data.students.length === 0) {
-            tableBody.innerHTML = '<tr><td colspan="10" style="text-align:center;">No students found matching current filters.</td></tr>';
-            return;
-          }
- 
-          data.students.forEach(stud => {
-            const row = document.createElement('tr');
-            
-            const sName = stud.studentName || stud.studentname || 'Student';
-            const escName = sName.replace(/'/g, "\\'");
-            const escEmail = (stud.email || '').replace(/'/g, "\\'");
-            const escParentName = (stud.parentName || stud.parentname || '').replace(/'/g, "\\'");
-            const escCollege = (stud.collegeName || stud.collegename || '').replace(/'/g, "\\'");
-            const escCourse = (stud.course || '').replace(/'/g, "\\'");
-            const sId = stud.studentCustomId || stud.studentcustomid || `AKS${String(stud.id).padStart(6, '0')}`;
-            const bNum = stud.bedNumber || stud.bednumber;
-            const bedStr = stud.bedLabel || stud.bedlabel || (bNum ? `Bed ${bNum}` : 'Unassigned');
-            const rNum = stud.roomNumber || stud.roomnumber;
-            const rentVal = parseFloat(stud.monthlyRent || stud.monthlyrent || 0);
-
-            const isCheckedIn = stud.stayStatus === 'CHECKED_IN';
-            const hasBed = !!(stud.bedId || stud.bedid);
-            const checkInOutBtn = isCheckedIn 
-              ? `<button class="btn-action" style="color:#d97706;" onclick="openCheckOutModal(${stud.id}, '${escName}')" title="Check Out & Settle"><i data-lucide="log-out" style="width:13px; height:13px;"></i></button>`
-              : (hasBed ? `<button class="btn-action" style="color:#10b981;" onclick="openCheckInModal(${stud.id}, '${escName}')" title="Check In Student"><i data-lucide="log-in" style="width:13px; height:13px;"></i></button>` : '');
-
-            const actionsCell = `
-              <div class="actions-cell" style="display:flex; gap:4px; justify-content:center; align-items:center;">
-                <button class="btn-action" onclick="viewStudentDetails(${stud.id})" title="View Details"><i data-lucide="eye" style="width:13px; height:13px;"></i></button>
-                ${checkInOutBtn}
-                <button class="btn-action btn-edit" onclick="openEditStudentModal(${stud.id}, '${escName}', '${sId}', '${escEmail}', '${stud.phone || ''}', '${escParentName}', '${stud.parentPhone || stud.parentphone || ''}', '${stud.aadhaarNumber || stud.aadhaarnumber || ''}', '${escCollege}', '${escCourse}', '${stud.year || ''}', ${rentVal}, '${stud.status || 'active'}')" title="Edit Profile"><i data-lucide="edit-2" style="width:13px; height:13px;"></i></button>
-                <button class="btn-action btn-delete" onclick="deleteStudent(${stud.id}, '${escName}')" title="Delete Profile"><i data-lucide="trash-2" style="width:13px; height:13px;"></i></button>
-              </div>
-            `;
- 
-            row.innerHTML = `
-              <td style="padding:12px; font-weight:700; color:var(--primary-deep); vertical-align:top; white-space:nowrap;">${sId}</td>
-              <td style="padding:12px; font-weight:700; vertical-align:top; word-break:break-word;">
-                <div>${sName}</div>
-                <div style="font-size:0.75rem; color:var(--text-muted); word-break:break-all;">${stud.email || ''}</div>
-              </td>
-              <td style="padding:12px; vertical-align:top; white-space:nowrap;">${stud.phone || 'N/A'}</td>
-              <td style="padding:12px; vertical-align:top; word-break:break-word;">${stud.collegeName || stud.collegename || 'N/A'}</td>
-              <td style="padding:12px; vertical-align:top; word-break:break-word;">${stud.course || ''} (${stud.year || ''})</td>
-              <td style="padding:12px; vertical-align:top; white-space:nowrap;">${rNum ? `<strong>Room ${rNum}</strong>` : '<span style="color:var(--text-muted); font-style:italic;">Unassigned</span>'}</td>
-              <td style="padding:12px; vertical-align:top; white-space:nowrap;">${(stud.bedId || stud.bedid) ? `<span class="status-badge active" style="font-size:0.7rem;">${bedStr}</span>` : '<span style="color:var(--text-muted); font-style:italic;">None</span>'}</td>
-              <td style="padding:12px; vertical-align:top; white-space:nowrap;">${stud.joinDate || '—'}</td>
-              <td style="padding:12px; text-align:center; vertical-align:top;">
-                <span class="status-badge ${stud.paymentStatus === 'paid' ? 'active' : 'inactive'}" style="display:inline-block; text-align:center; font-weight:700; cursor:pointer; padding: 2px 6px; font-size: 0.7rem;" onclick="togglePaymentStatus(${stud.id}, '${stud.paymentStatus}')" title="Click to toggle payment status">
-                  ${stud.paymentStatus === 'paid' ? 'Paid' : 'Unpaid'}
-                </span>
-              </td>
-              <td style="padding:12px; text-align:center; vertical-align:top;">${actionsCell}</td>
-            `;
-            tableBody.appendChild(row);
-          });
-          if (typeof lucide !== 'undefined') lucide.createIcons();
+          window.cachedAdminStudents = data.students || [];
+          window.adminStudentsPage = 1;
+          renderAdminStudentsPage(1);
         } else {
-          tableBody.innerHTML = `<tr><td colspan="10" style="text-align:center; color:var(--error);">${data.message}</td></tr>`;
+          tableBody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--error);">${UiRender.escapeHtml(data.message)}</td></tr>`;
+          if (mobileList) mobileList.innerHTML = `<div class="ui-empty-state" style="color:var(--error);">${UiRender.escapeHtml(data.message)}</div>`;
+          UiPagination.render('studentsPaginationBar', { total: 0 });
         }
       } catch (err) {
         console.error('Error loading student database:', err);
-        tableBody.innerHTML = '<tr><td colspan="10" style="text-align:center; color:#ef4444;">Failed to load students. Server error.</td></tr>';
+        tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#ef4444;">Failed to load students. Server error.</td></tr>';
+        if (mobileList) mobileList.innerHTML = '<div class="ui-empty-state" style="color:#ef4444;">Failed to load students. Server error.</div>';
+        UiPagination.render('studentsPaginationBar', { total: 0 });
       }
+    }
+
+    function openStudentQuickDrawer(studentId) {
+      const stud = (window.cachedAdminStudents || []).find(s => Number(s.id) === Number(studentId));
+      if (!stud) return viewStudentDetails(studentId);
+      const sName = stud.studentName || stud.studentname || 'Student';
+      const sId = stud.studentCustomId || stud.studentcustomid || `AKS${String(stud.id).padStart(6, '0')}`;
+      const rNum = stud.roomNumber || stud.roomnumber;
+      const bNum = stud.bedNumber || stud.bednumber;
+      const bedStr = stud.bedLabel || stud.bedlabel || (bNum ? `Bed ${bNum}` : 'Unassigned');
+      const rentVal = parseFloat(stud.monthlyRent || stud.monthlyrent || 0);
+      const depositVal = parseFloat(stud.depositAmount || stud.depositamount || 0);
+      const e = UiRender.escapeHtml;
+
+      const bodyHtml = [
+        UiRender.drawerSection('Identity & Admission', [
+          ['Student Name', e(sName)],
+          ['Student ID', `<strong style="color:var(--primary-deep);">${e(sId)}</strong>`],
+          ['Mobile', e(stud.phone || 'N/A')],
+          ['Email', e(stud.email || 'N/A')],
+          ['Aadhaar Number', e(stud.aadhaarNumber || stud.aadhaarnumber || 'N/A')],
+          ['Join Date', e(stud.joinDate || stud.joindate || '—')]
+        ]),
+        UiRender.drawerSection('Guardian & Academic Info', [
+          ['Parent Name', e(stud.parentName || stud.parentname || 'N/A')],
+          ['Parent Mobile', e(stud.parentPhone || stud.parentphone || 'N/A')],
+          ['College', e(stud.collegeName || stud.collegename || 'N/A')],
+          ['Course & Year', `${e(stud.course || '—')} (${e(stud.year || '—')})`]
+        ]),
+        UiRender.drawerSection('Hostel Allocation & Billing', [
+          ['Room / Floor', rNum ? `Room ${e(rNum)} (${e(stud.floor || 'Floor')})` : 'Unassigned'],
+          ['Assigned Bed', e(bedStr)],
+          ['Monthly Rent', `<span class="tabular-nums">₹${rentVal.toLocaleString('en-IN')}</span>`],
+          ['Security Deposit', `<span class="tabular-nums">₹${depositVal.toLocaleString('en-IN')}</span>`]
+        ])
+      ].join('');
+
+      DetailDrawer.open({
+        title: sName,
+        subtitle: `${sId} • ${stud.status || 'active'}`,
+        bodyHtml,
+        footerHtml: `
+          <button type="button" class="btn btn-outline" onclick="DetailDrawer.close(); viewStudentDetails(${stud.id})">Full Stay History</button>
+          <button type="button" class="btn btn-primary" onclick="DetailDrawer.close()">Close</button>
+        `
+      });
+    }
+
+    function renderAdminStudentsPage(page = 1) {
+      const tableBody = document.querySelector('#studentsListTable tbody');
+      const mobileList = document.getElementById('studentsMobileList');
+      const list = window.cachedAdminStudents || [];
+      window.adminStudentsPage = page;
+
+      if (!tableBody) return;
+      if (list.length === 0) {
+        tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:28px; color:var(--text-muted);">No students found matching current filters.</td></tr>';
+        if (mobileList) mobileList.innerHTML = '<div class="ui-empty-state">No students found matching current filters.</div>';
+        UiPagination.render('studentsPaginationBar', { total: 0 });
+        return;
+      }
+
+      const meta = UiPagination.paginate(list, page, 15);
+      tableBody.innerHTML = '';
+      if (mobileList) mobileList.innerHTML = '';
+
+      meta.slice.forEach(stud => {
+        const sName = stud.studentName || stud.studentname || 'Student';
+        const escName = sName.replace(/'/g, "\\'");
+        const escEmail = (stud.email || '').replace(/'/g, "\\'");
+        const escParentName = (stud.parentName || stud.parentname || '').replace(/'/g, "\\'");
+        const escCollege = (stud.collegeName || stud.collegename || '').replace(/'/g, "\\'");
+        const escCourse = (stud.course || '').replace(/'/g, "\\'");
+        const sId = stud.studentCustomId || stud.studentcustomid || `AKS${String(stud.id).padStart(6, '0')}`;
+        const bNum = stud.bedNumber || stud.bednumber;
+        const bedStr = stud.bedLabel || stud.bedlabel || (bNum ? `Bed ${bNum}` : 'Unassigned');
+        const rNum = stud.roomNumber || stud.roomnumber;
+        const rentVal = parseFloat(stud.monthlyRent || stud.monthlyrent || 0);
+        const parentName = stud.parentName || stud.parentname || '—';
+        const parentPhone = stud.parentPhone || stud.parentphone || '';
+
+        const isCheckedIn = stud.stayStatus === 'CHECKED_IN';
+        const hasBed = !!(stud.bedId || stud.bedid);
+        const checkInOutBtn = isCheckedIn
+          ? `<button class="btn-action" style="color:#d97706;" onclick="openCheckOutModal(${stud.id}, '${escName}')" title="Check Out & Settle"><i data-lucide="log-out" style="width:13px; height:13px;"></i></button>`
+          : (hasBed ? `<button class="btn-action" style="color:#10b981;" onclick="openCheckInModal(${stud.id}, '${escName}')" title="Check In Student"><i data-lucide="log-in" style="width:13px; height:13px;"></i></button>` : '');
+
+        const actionsCell = `
+          <div class="actions-cell" style="display:flex; gap:4px; justify-content:center; align-items:center;">
+            <button class="btn-action" onclick="openStudentQuickDrawer(${stud.id})" title="Quick Inspect"><i data-lucide="panel-right-open" style="width:13px; height:13px;"></i></button>
+            <button class="btn-action" onclick="viewStudentDetails(${stud.id})" title="View Stay History"><i data-lucide="eye" style="width:13px; height:13px;"></i></button>
+            ${checkInOutBtn}
+            <button class="btn-action btn-edit" onclick="openEditStudentModal(${stud.id}, '${escName}', '${sId}', '${escEmail}', '${stud.phone || ''}', '${escParentName}', '${parentPhone}', '${stud.aadhaarNumber || stud.aadhaarnumber || ''}', '${escCollege}', '${escCourse}', '${stud.year || ''}', ${rentVal}, '${stud.status || 'active'}')" title="Edit Profile"><i data-lucide="edit-2" style="width:13px; height:13px;"></i></button>
+            <button class="btn-action btn-delete" onclick="deleteStudent(${stud.id}, '${escName}')" title="Delete Profile"><i data-lucide="trash-2" style="width:13px; height:13px;"></i></button>
+          </div>
+        `;
+
+        const feeBadge = `<span class="status-badge ${stud.paymentStatus === 'paid' ? 'active' : 'inactive'}" style="display:inline-block; text-align:center; font-weight:700; cursor:pointer; padding:2px 8px; font-size:0.72rem;" onclick="togglePaymentStatus(${stud.id}, '${stud.paymentStatus}')" title="Click to toggle payment status">${stud.paymentStatus === 'paid' ? 'Paid' : 'Unpaid'}</span>`;
+
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td style="padding:10px 12px;">
+            <div style="font-weight:700; color:var(--dark-slate); cursor:pointer;" onclick="openStudentQuickDrawer(${stud.id})">${UiRender.escapeHtml(sName)}</div>
+            <div style="font-size:0.74rem; font-family:monospace; color:var(--primary-deep); font-weight:700;">${UiRender.escapeHtml(sId)}</div>
+          </td>
+          <td style="padding:10px 12px;">
+            <div style="font-weight:600; color:var(--dark-slate); white-space:nowrap;">${UiRender.escapeHtml(stud.phone || 'N/A')}</div>
+            <div style="font-size:0.73rem; color:var(--text-muted);">${UiRender.escapeHtml(stud.email || '')}</div>
+            <div style="font-size:0.72rem; color:#475569; margin-top:2px;">Parent: ${UiRender.escapeHtml(parentName)}${parentPhone ? ` (${UiRender.escapeHtml(parentPhone)})` : ''}</div>
+          </td>
+          <td style="padding:10px 12px;">
+            <div style="font-weight:600; color:#1e293b;">${UiRender.escapeHtml(stud.collegeName || stud.collegename || 'N/A')}</div>
+            <div style="font-size:0.74rem; color:var(--text-muted);">${UiRender.escapeHtml(stud.course || '')} ${stud.year ? `(${UiRender.escapeHtml(stud.year)})` : ''} • Joined ${UiRender.escapeHtml(stud.joinDate || '—')}</div>
+          </td>
+          <td style="padding:10px 12px;">
+            <div>${rNum ? `<strong style="color:var(--primary-deep);">Room ${UiRender.escapeHtml(rNum)}</strong>` : '<span style="color:var(--text-muted); font-style:italic;">Unassigned</span>'}</div>
+            <div style="margin-top:3px;">${hasBed ? `<span class="status-badge active" style="font-size:0.68rem;">${UiRender.escapeHtml(bedStr)}</span>` : '<span style="font-size:0.72rem; color:var(--text-muted);">No Bed</span>'}</div>
+          </td>
+          <td style="padding:10px 12px; text-align:center;">${feeBadge}</td>
+          <td style="padding:10px 12px; text-align:center;">${actionsCell}</td>
+        `;
+        tableBody.appendChild(row);
+
+        if (mobileList) {
+          const card = document.createElement('div');
+          card.className = 'ui-mobile-card';
+          card.innerHTML = `
+            <div class="ui-mc-head">
+              <div>
+                <h4 class="ui-mc-title">${UiRender.escapeHtml(sName)}</h4>
+                <div class="ui-mc-sub">${UiRender.escapeHtml(sId)} • ${UiRender.escapeHtml(stud.phone || 'N/A')}</div>
+              </div>
+              <div>${feeBadge}</div>
+            </div>
+            <div class="ui-mc-grid">
+              <div class="ui-mc-field"><span class="ui-mc-label">Room &amp; Bed</span><div class="ui-mc-val">${rNum ? `Room ${UiRender.escapeHtml(rNum)} (${UiRender.escapeHtml(bedStr)})` : 'Unassigned'}</div></div>
+              <div class="ui-mc-field"><span class="ui-mc-label">Monthly Rent</span><div class="ui-mc-val tabular-nums">₹${rentVal.toLocaleString('en-IN')}</div></div>
+              <div class="ui-mc-field"><span class="ui-mc-label">College</span><div class="ui-mc-val">${UiRender.escapeHtml(stud.collegeName || stud.collegename || 'N/A')}</div></div>
+              <div class="ui-mc-field"><span class="ui-mc-label">Parent</span><div class="ui-mc-val">${UiRender.escapeHtml(parentName)}${parentPhone ? `<br>${UiRender.escapeHtml(parentPhone)}` : ''}</div></div>
+            </div>
+            <div class="ui-mc-actions">${actionsCell}</div>
+          `;
+          mobileList.appendChild(card);
+        }
+      });
+
+      UiPagination.render('studentsPaginationBar', meta, renderAdminStudentsPage);
+      if (typeof lucide !== 'undefined') lucide.createIcons();
     }
 
     // View Student Details modal
@@ -7954,15 +8044,225 @@
     });
 
     // Payments Ledger Module Loader
-        let activePaymentStatusFilter = 'all';
+    let activePaymentStatusFilter = 'all';
     let paymentSearchQuery = '';
     let paymentSearchDebounceTimer = null;
+    window.cachedAdminPayments = [];
+    let currentAdminPaymentsPage = 1;
+
+    function openPaymentDetailDrawer(payId) {
+      const pay = (window.cachedAdminPayments || []).find(p => Number(p.id) === Number(payId));
+      if (!pay || typeof DetailDrawer === 'undefined') return;
+      const esc = UiRender.escapeHtml;
+      const invNumber = pay.invoiceNumber || `INV-${String(pay.id).padStart(5, '0')}`;
+      const studentName = (pay.studentName || 'Student').trim();
+      const displayId = pay.studentCustomId || (pay.studentId ? `AKS${String(pay.studentId).padStart(6, '0')}` : 'ID Pending');
+      const dueVal = Number(pay.amountDue || 0);
+      const lateVal = Number(pay.lateFee || 0);
+      const paidVal = Number(pay.amountPaid || 0);
+      const balanceVal = Number(pay.pendingAmount ?? Math.max(0, (dueVal + lateVal) - paidVal));
+      const statusStr = (pay.status || 'pending').toUpperCase();
+      const isAdmission = !pay.billingMonth || String(pay.billingMonth).toLowerCase() === 'admission';
+      const cycleLabel = isAdmission ? 'Admission Fee' : pay.billingMonth;
+
+      const bodyHtml = [
+        UiRender.drawerSection('Invoice Summary', [
+          ['Invoice #', `<span style="font-family:monospace; font-weight:700;">${esc(invNumber)}</span>`],
+          ['Billing Cycle', esc(cycleLabel)],
+          ['Status', `<strong>${esc(statusStr)}</strong>`],
+          ['Due Date', esc(pay.dueDate ? formatStandardDate(pay.dueDate) : '—')],
+          ['Paid Date', esc(pay.paidAt || pay.paidDate ? formatStandardDate(pay.paidAt || pay.paidDate) : '—')]
+        ]),
+        UiRender.drawerSection('Resident Details', [
+          ['Student', `${esc(studentName)} (${esc(displayId)})`],
+          ['Phone', esc(pay.phone || 'No phone')],
+          ['Room', pay.roomNumber ? `Room ${esc(pay.roomNumber)}` : 'Unassigned']
+        ]),
+        UiRender.drawerSection('Amount Breakdown', [
+          ['Base Rent / Due', `₹${dueVal.toLocaleString('en-IN')}`],
+          ['Late Fee', lateVal > 0 ? `<span style="color:#dc2626; font-weight:700;">+₹${lateVal.toLocaleString('en-IN')}</span>` : '₹0'],
+          ['Amount Paid', `<span style="color:#059669; font-weight:700;">₹${paidVal.toLocaleString('en-IN')}</span>`],
+          ['Pending Balance', `<span style="color:${balanceVal > 0 ? '#dc2626' : '#059669'}; font-weight:700;">₹${balanceVal.toLocaleString('en-IN')}</span>`],
+          ['Payment Mode', esc(pay.paymentMode || '—')],
+          ['Receipt #', pay.receiptNumber ? `<span style="font-family:monospace;">${esc(pay.receiptNumber)}</span>` : '—']
+        ])
+      ].join('');
+
+      const escName = studentName.replace(/'/g, "\\'");
+      const escRoom = (pay.roomNumber || 'Unassigned').replace(/'/g, "\\'");
+      const escMonth = (pay.billingMonth || '').replace(/'/g, "\\'");
+      const escInv = invNumber.replace(/'/g, "\\'");
+
+      const footerButtons = [
+        pay.status !== 'paid' ? `<button class="btn btn-primary" style="background:#10b981; border-color:#10b981;" onclick="DetailDrawer.close(); openRecordPaymentModal(${pay.id}, '${escInv}', '${escName}', '${escRoom}', '${escMonth}', ${dueVal}, ${lateVal}, ${paidVal})">Record Payment</button>` : '',
+        `<button class="btn btn-outline" onclick="DetailDrawer.close(); openStudentRentHistoryModal(${Number(pay.studentId)})">Rent History</button>`,
+        (paidVal > 0 && pay.receiptNumber) ? `<button class="btn btn-outline" style="color:#2563eb; border-color:#bfdbfe;" onclick="downloadAdminReceiptPdf('${esc(pay.receiptNumber)}')">Download Receipt PDF</button>` : '',
+        `<button class="btn btn-outline" onclick="DetailDrawer.close()">Close</button>`
+      ].filter(Boolean).join('');
+
+      DetailDrawer.open({
+        title: `Invoice ${invNumber}`,
+        subtitle: `${studentName} · ${cycleLabel}`,
+        bodyHtml,
+        footerHtml: footerButtons
+      });
+    }
+
+    function renderAdminPaymentsPage(page = 1) {
+      const tableBody = document.querySelector('#paymentsLedgerTable tbody');
+      const mobileList = document.getElementById('paymentsMobileList');
+      if (!tableBody) return;
+      currentAdminPaymentsPage = page;
+
+      const payments = window.cachedAdminPayments || [];
+      if (payments.length === 0) {
+        tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:32px; color:var(--text-muted);">No payment invoices matching criteria. Click <strong>Billing Invoice Run</strong> to generate invoices.</td></tr>';
+        if (mobileList) {
+          mobileList.innerHTML = '<div style="text-align:center; padding:28px; color:var(--text-muted); background:#f8fafc; border-radius:10px; border:1px dashed #cbd5e1;">No payment invoices matching criteria.</div>';
+        }
+        if (typeof UiPagination !== 'undefined') {
+          UiPagination.render('paymentsPaginationBar', { total: 0, page: 1, totalPages: 1, startIdx: 0, endIdx: 0 }, renderAdminPaymentsPage);
+        }
+        return;
+      }
+
+      const meta = (typeof UiPagination !== 'undefined')
+        ? UiPagination.paginate(payments, page, 15)
+        : { slice: payments, page: 1, totalPages: 1, total: payments.length, startIdx: 0, endIdx: payments.length };
+
+      tableBody.innerHTML = '';
+      if (mobileList) mobileList.innerHTML = '';
+
+      meta.slice.forEach(pay => {
+        const invNumber = pay.invoiceNumber || `INV-${String(pay.id).padStart(5, '0')}`;
+        const invHtml = `<span style="font-family:monospace; font-weight:700; color:var(--primary-deep); font-size:0.75rem; background:#f1f5f9; padding:3px 7px; border-radius:4px; border:1px solid #cbd5e1;">${UiRender.escapeHtml(invNumber)}</span>`;
+
+        const studentId = pay.studentId;
+        const studentName = (pay.studentName || 'Student').trim();
+        const displayId = pay.studentCustomId || (studentId ? `AKS${String(studentId).padStart(6, '0')}` : 'ID Pending');
+        const phone = pay.phone || 'No phone';
+
+        const rawRoom = pay.roomNumber;
+        const roomHtml = rawRoom
+          ? `<span class="room-pill"><i data-lucide="door-closed" style="width:12px; height:12px;"></i>Room ${UiRender.escapeHtml(rawRoom)}</span>`
+          : `<span class="room-pill unassigned"><i data-lucide="help-circle" style="width:12px; height:12px;"></i>Unassigned</span>`;
+
+        const rawMonth = pay.billingMonth || '';
+        let monthLabel = rawMonth;
+        let isAdmission = false;
+        if (!rawMonth || rawMonth === 'ADMISSION' || rawMonth.toLowerCase() === 'admission') {
+          monthLabel = 'Admission Fee';
+          isAdmission = true;
+        } else if (/^\d{4}-\d{2}$/.test(rawMonth)) {
+          try {
+            const [y, m] = rawMonth.split('-');
+            const monthDate = new Date(parseInt(y), parseInt(m) - 1, 1);
+            monthLabel = monthDate.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+          } catch (_) {
+            monthLabel = rawMonth;
+          }
+        }
+        const monthHtml = `<span class="month-pill ${isAdmission ? 'admission' : ''}">${UiRender.escapeHtml(monthLabel)}</span>`;
+
+        let dueHtml = '—';
+        if (pay.dueDate) {
+          const dDate = new Date(pay.dueDate);
+          const isPastDue = pay.status === 'overdue' || (pay.status !== 'paid' && new Date() > dDate);
+          dueHtml = `<div style="font-size:0.8rem; font-weight:${isPastDue ? '700' : '500'}; color:${isPastDue ? '#dc2626' : 'var(--dark-slate)'};">
+            ${formatStandardDate(pay.dueDate)}
+            ${isPastDue && pay.status !== 'paid' ? '<span style="display:block; font-size:0.65rem; color:#dc2626; font-weight:700;">OVERDUE</span>' : ''}
+          </div>`;
+        }
+        const paidDateStr = (pay.paidAt || pay.paidDate) ? `<div style="font-size:0.72rem; color:#059669;">Paid ${formatStandardDate(pay.paidAt || pay.paidDate)}</div>` : '';
+
+        const dueVal = Number(pay.amountDue || 0);
+        const lateVal = Number(pay.lateFee || 0);
+        const paidVal = Number(pay.amountPaid || 0);
+        const balanceVal = Number(pay.pendingAmount ?? Math.max(0, (dueVal + lateVal) - paidVal));
+
+        const statusStr = (pay.status || 'pending').toLowerCase();
+        let badgeClass = 'inactive';
+        let badgeText = 'PENDING';
+        if (statusStr === 'paid') { badgeClass = 'active'; badgeText = 'PAID'; }
+        else if (statusStr === 'partial') { badgeClass = 'partially'; badgeText = 'PARTIAL'; }
+        else if (statusStr === 'overdue') { badgeClass = 'inactive'; badgeText = 'OVERDUE'; }
+        const statusBadge = `<span class="status-badge ${badgeClass}" style="${statusStr === 'overdue' ? 'background:#fee2e2; color:#b91c1c; border-color:#fca5a5;' : ''}">${badgeText}</span>`;
+
+        const canRecord = statusStr !== 'paid';
+        const escName = studentName.replace(/'/g, "\\'");
+        const escRoom = (rawRoom || 'Unassigned').replace(/'/g, "\\'");
+        const escMonth = (rawMonth || '').replace(/'/g, "\\'");
+        const escInv = invNumber.replace(/'/g, "\\'");
+
+        const recordBtn = canRecord
+          ? `<button class="btn btn-primary" style="padding:4px 8px; font-size:0.72rem; background:#10b981; border-color:#10b981;" onclick="openRecordPaymentModal(${pay.id}, '${escInv}', '${escName}', '${escRoom}', '${escMonth}', ${dueVal}, ${lateVal}, ${paidVal})" title="Record Payment">Record</button>`
+          : '';
+        const ledgerBtn = `<button class="btn btn-outline" style="padding:4px 8px; font-size:0.72rem;" onclick="openStudentRentHistoryModal(${studentId})" title="View Student History"><i data-lucide="book-open" style="width:12px; height:12px;"></i></button>`;
+        const receiptBtn = (paidVal > 0 && pay.receiptNumber)
+          ? `<button class="btn btn-outline" style="padding:4px 8px; font-size:0.72rem; color:#2563eb; border-color:#bfdbfe;" onclick="downloadAdminReceiptPdf('${UiRender.escapeHtml(pay.receiptNumber)}')" title="PDF Receipt"><i data-lucide="file-text" style="width:12px; height:12px;"></i></button>`
+          : '';
+        const inspectBtn = `<button class="btn btn-outline" style="padding:4px 8px; font-size:0.72rem;" onclick="openPaymentDetailDrawer(${pay.id})" title="Invoice Details"><i data-lucide="eye" style="width:12px; height:12px;"></i></button>`;
+
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td style="vertical-align:middle;">
+            <div style="margin-bottom:4px;">${invHtml}</div>
+            <div>${monthHtml}</div>
+          </td>
+          <td style="vertical-align:middle;">
+            <div style="font-weight:700; color:var(--dark-slate); font-size:0.85rem;">${UiRender.escapeHtml(studentName)}</div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-bottom:4px;">${UiRender.escapeHtml(displayId)} &bull; ${UiRender.escapeHtml(phone)}</div>
+            <div>${roomHtml}</div>
+          </td>
+          <td class="text-right" style="vertical-align:middle;">
+            <div style="font-weight:700; font-size:0.85rem; color:var(--dark-slate);">Due: ₹${dueVal.toLocaleString('en-IN')}${lateVal > 0 ? ` <span style="color:#dc2626; font-size:0.74rem;">(+₹${lateVal.toLocaleString('en-IN')})</span>` : ''}</div>
+            <div style="font-size:0.76rem; color:#059669; font-weight:700;">Paid: ₹${paidVal.toLocaleString('en-IN')}</div>
+            ${balanceVal > 0 ? `<div style="font-size:0.74rem; color:#dc2626; font-weight:700;">Bal: ₹${balanceVal.toLocaleString('en-IN')}</div>` : ''}
+          </td>
+          <td class="text-center" style="vertical-align:middle;">${dueHtml}${paidDateStr}</td>
+          <td class="text-center" style="vertical-align:middle;">${statusBadge}</td>
+          <td class="text-center" style="vertical-align:middle;">
+            <div style="display:flex; gap:4px; justify-content:center; align-items:center; flex-wrap:wrap;">
+              ${recordBtn}${inspectBtn}${ledgerBtn}${receiptBtn}
+            </div>
+          </td>
+        `;
+        tableBody.appendChild(row);
+
+        if (mobileList) {
+          const card = document.createElement('div');
+          card.className = 'ui-mobile-card';
+          card.innerHTML = `
+            <div class="ui-mc-head">
+              <div>
+                <div class="ui-mc-title">${UiRender.escapeHtml(studentName)}</div>
+                <div class="ui-mc-sub">${UiRender.escapeHtml(invNumber)} &bull; ${UiRender.escapeHtml(monthLabel)}</div>
+              </div>
+              ${statusBadge}
+            </div>
+            <div class="ui-mc-grid">
+              <div><div class="ui-mc-label">Amount Due</div><div class="ui-mc-val">₹${(dueVal + lateVal).toLocaleString('en-IN')}</div></div>
+              <div><div class="ui-mc-label">Paid / Bal</div><div class="ui-mc-val">₹${paidVal.toLocaleString('en-IN')}${balanceVal > 0 ? ` / <span style="color:#dc2626;">₹${balanceVal.toLocaleString('en-IN')}</span>` : ''}</div></div>
+              <div><div class="ui-mc-label">Room</div><div class="ui-mc-val">${rawRoom ? `Room ${UiRender.escapeHtml(rawRoom)}` : 'Unassigned'}</div></div>
+              <div><div class="ui-mc-label">Due Date</div><div class="ui-mc-val">${pay.dueDate ? formatStandardDate(pay.dueDate) : '—'}</div></div>
+            </div>
+            <div class="ui-mc-actions">${recordBtn}${inspectBtn}${ledgerBtn}${receiptBtn}</div>
+          `;
+          mobileList.appendChild(card);
+        }
+      });
+
+      if (typeof UiPagination !== 'undefined') {
+        UiPagination.render('paymentsPaginationBar', meta, renderAdminPaymentsPage);
+      }
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
 
     async function fetchPaymentsLedger() {
       const token = localStorage.getItem('token');
       const tableBody = document.querySelector('#paymentsLedgerTable tbody');
       if (!tableBody) return;
-      tableBody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:24px; color:var(--text-muted);"><i data-lucide="loader-2" class="spin" style="margin-right:8px; display:inline-block; vertical-align:middle;"></i>Loading ledger...</td></tr>';
+      tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);"><i data-lucide="loader-2" class="spin" style="margin-right:8px; display:inline-block; vertical-align:middle;"></i>Loading ledger...</td></tr>';
       if (typeof lucide !== 'undefined') lucide.createIcons();
 
       try {
@@ -7980,142 +8280,13 @@
         const data = await res.json();
 
         if (data.success && Array.isArray(data.payments)) {
-          tableBody.innerHTML = '';
-          if (data.payments.length === 0) {
-            tableBody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:32px; color:var(--text-muted);">No payment invoices matching criteria. Click <strong>Billing Invoice Run</strong> to generate invoices.</td></tr>';
-            updatePaymentHeaderCards(data.stats);
-            return;
-          }
-
           updatePaymentHeaderCards(data.stats);
-
-          data.payments.forEach(pay => {
-            const row = document.createElement('tr');
-
-            // 1. Invoice Number
-            const invNumber = pay.invoiceNumber || `INV-${String(pay.id).padStart(5, '0')}`;
-            const invHtml = `<span style="font-family:monospace; font-weight:700; color:var(--primary-deep); font-size:0.75rem; background:#f1f5f9; padding:3px 7px; border-radius:4px; border:1px solid #cbd5e1;">${invNumber}</span>`;
-
-            // 2. Student details & ID mapping
-            const studentId = pay.studentId;
-            const studentName = (pay.studentName || 'Student').trim();
-            const displayId = pay.studentCustomId || (studentId ? `AKS${String(studentId).padStart(6, '0')}` : 'ID Pending');
-            const phone = pay.phone || 'No phone';
-
-            // 3. Room number mapping
-            const rawRoom = pay.roomNumber;
-            const roomHtml = rawRoom
-              ? `<span class="room-pill"><i data-lucide="door-closed" style="width:13px; height:13px;"></i>Room ${rawRoom}</span>`
-              : `<span class="room-pill unassigned"><i data-lucide="help-circle" style="width:13px; height:13px;"></i>Unassigned</span>`;
-
-            // 4. Fee month mapping
-            const rawMonth = pay.billingMonth || '';
-            let monthLabel = rawMonth;
-            let isAdmission = false;
-            if (!rawMonth || rawMonth === 'ADMISSION' || rawMonth.toLowerCase() === 'admission') {
-              monthLabel = 'Admission Fee';
-              isAdmission = true;
-            } else if (/^\d{4}-\d{2}$/.test(rawMonth)) {
-              try {
-                const [y, m] = rawMonth.split('-');
-                const monthDate = new Date(parseInt(y), parseInt(m) - 1, 1);
-                monthLabel = monthDate.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
-              } catch (_) {
-                monthLabel = rawMonth;
-              }
-            }
-            const monthHtml = `<span class="month-pill ${isAdmission ? 'admission' : ''}">${monthLabel}</span>`;
-
-            // 5. Due Date
-            let dueHtml = '—';
-            if (pay.dueDate) {
-              const dDate = new Date(pay.dueDate);
-              const isPastDue = pay.status === 'overdue' || (pay.status !== 'paid' && new Date() > dDate);
-              dueHtml = `<span style="font-size:0.8rem; font-weight:${isPastDue ? '700' : '500'}; color:${isPastDue ? '#dc2626' : 'var(--dark-slate)'}; white-space:nowrap;">
-                ${formatStandardDate(pay.dueDate)}
-                ${isPastDue && pay.status !== 'paid' ? '<span style="display:block; font-size:0.65rem; color:#dc2626; font-weight:700;">OVERDUE</span>' : ''}
-              </span>`;
-            }
-
-            // 6. Amounts & Late Fee
-            const dueVal = Number(pay.amountDue || 0);
-            const lateVal = Number(pay.lateFee || 0);
-            const paidVal = Number(pay.amountPaid || 0);
-            const balanceVal = Number(pay.pendingAmount ?? Math.max(0, (dueVal + lateVal) - paidVal));
-
-            const lateHtml = lateVal > 0 
-              ? `<span style="color:#dc2626; font-weight:700; font-size:0.8rem;">+₹${lateVal.toLocaleString('en-IN')}</span>` 
-              : `<span style="color:var(--text-muted); font-size:0.8rem;">—</span>`;
-
-            const paidBalanceHtml = `
-              <div style="font-size:0.8rem;">
-                <span style="color:#10b981; font-weight:700;">₹${paidVal.toLocaleString('en-IN')}</span>
-                ${balanceVal > 0 ? `<div style="color:#ef4444; font-size:0.75rem;">Due: ₹${balanceVal.toLocaleString('en-IN')}</div>` : ''}
-              </div>
-            `;
-
-            // 7. Status badge
-            const statusStr = (pay.status || 'pending').toLowerCase();
-            let badgeClass = 'inactive';
-            let badgeText = 'PENDING';
-            if (statusStr === 'paid') {
-              badgeClass = 'active';
-              badgeText = 'PAID';
-            } else if (statusStr === 'partial') {
-              badgeClass = 'partially';
-              badgeText = 'PARTIAL';
-            } else if (statusStr === 'overdue') {
-              badgeClass = 'inactive';
-              badgeText = 'OVERDUE';
-            }
-            const statusBadge = `<span class="status-badge ${badgeClass}" style="${statusStr === 'overdue' ? 'background:#fee2e2; color:#b91c1c; border-color:#fca5a5;' : ''}">${badgeText}</span>`;
-
-            // 8. Action Buttons
-            const canRecord = statusStr !== 'paid';
-            const escName = studentName.replace(/'/g, "\\'");
-            const escRoom = (rawRoom || 'Unassigned').replace(/'/g, "\\'");
-            const escMonth = (rawMonth || '').replace(/'/g, "\\'");
-            const escInv = invNumber.replace(/'/g, "\\'");
-
-            const recordBtn = canRecord
-              ? `<button class="btn btn-primary" style="padding:4px 8px; font-size:0.7rem; background:#10b981; border-color:#10b981;" onclick="openRecordPaymentModal(${pay.id}, '${escInv}', '${escName}', '${escRoom}', '${escMonth}', ${dueVal}, ${lateVal}, ${paidVal})" title="Record Payment">Record</button>`
-              : '';
-
-            const ledgerBtn = `<button class="btn btn-outline" style="padding:4px 8px; font-size:0.7rem;" onclick="openStudentRentHistoryModal(${studentId})" title="View Student History"><i data-lucide="book-open" style="width:12px; height:12px;"></i></button>`;
-
-            const receiptBtn = (paidVal > 0 && pay.receiptNumber)
-              ? `<button class="btn btn-outline" style="padding:4px 8px; font-size:0.7rem; color:#2563eb; border-color:#bfdbfe;" onclick="downloadAdminReceiptPdf('${pay.receiptNumber}')" title="PDF Receipt"><i data-lucide="file-text" style="width:12px; height:12px;"></i></button>`
-              : '';
-
-            row.innerHTML = `
-              <td style="vertical-align:middle;">${invHtml}</td>
-              <td style="vertical-align:middle;">
-                <div style="font-weight:700; color:var(--dark-slate); font-size:0.85rem;">${studentName}</div>
-                <div style="font-size:0.75rem; color:var(--text-muted);">${displayId} &bull; ${phone}</div>
-              </td>
-              <td class="text-center" style="vertical-align:middle;">${roomHtml}</td>
-              <td class="text-center" style="vertical-align:middle;">${monthHtml}</td>
-              <td class="text-center" style="vertical-align:middle;">${dueHtml}</td>
-              <td class="text-right" style="vertical-align:middle; font-weight:700; font-size:0.85rem;">₹${dueVal.toLocaleString('en-IN')}</td>
-              <td class="text-right" style="vertical-align:middle;">${lateHtml}</td>
-              <td class="text-right" style="vertical-align:middle;">${paidBalanceHtml}</td>
-              <td class="text-center" style="vertical-align:middle;">${statusBadge}</td>
-              <td class="text-center" style="vertical-align:middle;">
-                <div style="display:flex; gap:4px; justify-content:center; align-items:center;">
-                  ${recordBtn}
-                  ${ledgerBtn}
-                  ${receiptBtn}
-                </div>
-              </td>
-            `;
-            tableBody.appendChild(row);
-          });
-
-          if (typeof lucide !== 'undefined') lucide.createIcons();
+          window.cachedAdminPayments = data.payments;
+          renderAdminPaymentsPage(1);
         }
       } catch (err) {
         console.error('Fetch payments error:', err);
-        tableBody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:24px; color:#ef4444;">Failed to load rent ledger. Check backend connection.</td></tr>';
+        tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:#ef4444;">Failed to load rent ledger. Check backend connection.</td></tr>';
       }
     }
 
@@ -8412,7 +8583,7 @@
       if (statFilter && statFilter.value !== 'all') params.append('paymentStatus', statFilter.value);
 
       if (tbody) {
-        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:24px; color:var(--text-muted);"><i data-lucide="loader-2" class="spin" style="margin-right:8px; display:inline-block; vertical-align:middle;"></i>Loading expenses...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);"><i data-lucide="loader-2" class="spin" style="margin-right:8px; display:inline-block; vertical-align:middle;"></i>Loading expenses...</td></tr>';
       }
       if (mobileList) {
         mobileList.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-muted);">Loading expenses...</div>';
@@ -8430,149 +8601,172 @@
           allCurrentExpenses = data.expenses || [];
           if (countBadge) countBadge.innerText = data.count || 0;
           if (totalSumBadge) totalSumBadge.innerText = `₹${(data.totalAmount || 0).toLocaleString('en-IN')}`;
-
-          if (allCurrentExpenses.length === 0) {
-            const emptyHtml = `
-              <tr>
-                <td colspan="10" style="text-align:center; padding:36px 20px; color:var(--text-muted);">
-                  <i data-lucide="receipt" style="width:36px; height:36px; margin:0 auto 10px auto; color:#cbd5e1; display:block;"></i>
-                  <p style="margin:0 0 10px 0; font-weight:600;">No expenses found matching the current filters.</p>
-                  <button type="button" class="btn btn-primary" style="padding:6px 14px; font-size:0.8rem;" onclick="openAddExpenseModal()">+ Add New Expense</button>
-                </td>
-              </tr>
-            `;
-            if (tbody) tbody.innerHTML = emptyHtml;
-            if (mobileList) {
-              mobileList.innerHTML = `
-                <div style="text-align:center; padding:32px 16px; background:#fff; border-radius:12px; border:1px solid #E5E7EB; color:var(--text-muted);">
-                  <i data-lucide="receipt" style="width:36px; height:36px; margin:0 auto 10px auto; color:#cbd5e1; display:block;"></i>
-                  <p style="margin:0 0 12px 0; font-weight:600;">No expenses recorded yet.</p>
-                  <button type="button" class="btn btn-primary" style="padding:6px 14px; font-size:0.8rem;" onclick="openAddExpenseModal()">+ Add New Expense</button>
-                </div>
-              `;
-            }
-            if (typeof lucide !== 'undefined') lucide.createIcons();
-            return;
-          }
-
-          // Render Desktop Table
-          if (tbody) {
-            tbody.innerHTML = '';
-            allCurrentExpenses.forEach(exp => {
-              const tr = document.createElement('tr');
-              const iconName = categoryIcons[exp.category] || 'tag';
-              const isPaid = exp.paymentStatus === 'paid';
-              const statusBadge = isPaid
-                ? '<span class="status-badge badge-paid" style="background:#ecfdf5; color:#059669; border:1px solid #a7f3d0; font-size:0.72rem; padding:2px 8px; border-radius:6px; font-weight:700;">PAID</span>'
-                : '<span class="status-badge badge-pending" style="background:#fffbeb; color:#b45309; border:1px solid #fde68a; font-size:0.72rem; padding:2px 8px; border-radius:6px; font-weight:700;">PENDING</span>';
-
-              const billCell = exp.billUrl
-                ? `<button type="button" class="bill-link-pill" onclick="previewExpenseBill('${exp.billUrl.replace(/'/g, "\\'")}', '${(exp.title || '').replace(/'/g, "\\'")}')" title="Preview receipt"><i data-lucide="paperclip"></i><span>View</span></button>`
-                : `<span style="font-size:0.75rem; color:#94a3b8;">—</span>`;
-
-              tr.innerHTML = `
-                <td style="white-space:nowrap; font-weight:600; color:var(--dark-slate);">${exp.expenseDate}</td>
-                <td>
-                  <strong style="color:var(--dark-slate); font-size:0.86rem; display:block;">${exp.title}</strong>
-                  ${exp.notes ? `<span style="font-size:0.76rem; color:var(--text-muted); display:block; margin-top:2px;">${exp.notes}</span>` : ''}
-                </td>
-                <td>
-                  <span class="cat-badge cat-${exp.category}">
-                    <i data-lucide="${iconName}"></i>
-                    <span>${exp.category}</span>
-                  </span>
-                </td>
-                <td style="font-size:0.84rem; color:var(--dark-slate);">${exp.vendorName || '<span style="color:#94a3b8;">—</span>'}</td>
-                <td style="font-size:0.82rem; color:var(--dark-slate);">${exp.paymentMode || 'Cash'}</td>
-                <td style="font-size:0.8rem; font-family:monospace; color:#475569;">${exp.referenceNumber || '—'}</td>
-                <td class="text-center">${statusBadge}</td>
-                <td class="text-right" style="font-weight:700; font-size:0.92rem; color:var(--primary-deep); white-space:nowrap;">₹${parseFloat(exp.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                <td class="text-center">${billCell}</td>
-                <td style="text-align:right; white-space:nowrap;">
-                  <div class="app-actions-group">
-                    <button type="button" class="app-action-btn" style="background:#f0fdfa; color:#0f766e; border-color:#99f6e4;" onclick="openEditExpenseModal(${exp.id})" title="Edit expense details">
-                      <i data-lucide="edit-3"></i>
-                      <span>Edit</span>
-                    </button>
-                    <button type="button" class="app-action-btn" style="background:#fef2f2; color:#dc2626; border-color:#fecaca;" onclick="deleteExpenseItem(${exp.id}, '${(exp.title || '').replace(/'/g, "\\'")}')" title="Delete expense record">
-                      <i data-lucide="trash-2"></i>
-                      <span>Delete</span>
-                    </button>
-                  </div>
-                </td>
-              `;
-              tbody.appendChild(tr);
-            });
-          }
-
-          // Render Mobile Cards View
-          if (mobileList) {
-            mobileList.innerHTML = '';
-            allCurrentExpenses.forEach(exp => {
-              const card = document.createElement('div');
-              card.className = 'expense-mobile-card';
-              const iconName = categoryIcons[exp.category] || 'tag';
-              const isPaid = exp.paymentStatus === 'paid';
-              const statusBadge = isPaid
-                ? '<span class="status-badge badge-paid" style="background:#ecfdf5; color:#059669; border:1px solid #a7f3d0; font-size:0.72rem; padding:2px 8px; border-radius:6px; font-weight:700;">PAID</span>'
-                : '<span class="status-badge badge-pending" style="background:#fffbeb; color:#b45309; border:1px solid #fde68a; font-size:0.72rem; padding:2px 8px; border-radius:6px; font-weight:700;">PENDING</span>';
-
-              const billBtn = exp.billUrl
-                ? `<button type="button" class="bill-link-pill" onclick="previewExpenseBill('${exp.billUrl.replace(/'/g, "\\'")}', '${(exp.title || '').replace(/'/g, "\\'")}')"><i data-lucide="paperclip"></i><span>Receipt Attached</span></button>`
-                : '';
-
-              card.innerHTML = `
-                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px;">
-                  <div>
-                    <span class="cat-badge cat-${exp.category}" style="margin-bottom:6px;">
-                      <i data-lucide="${iconName}"></i>
-                      <span>${exp.category}</span>
-                    </span>
-                    <h4 style="margin:0; font-size:0.95rem; font-weight:800; color:var(--dark-slate);">${exp.title}</h4>
-                    <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:2px;">${exp.expenseDate} • ${exp.paymentMode}</span>
-                  </div>
-                  <div style="text-align:right;">
-                    <div style="font-size:1.1rem; font-weight:800; color:var(--primary-deep);">₹${parseFloat(exp.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
-                    <div style="margin-top:4px;">${statusBadge}</div>
-                  </div>
-                </div>
-
-                <div style="background:#f8fafc; border-radius:8px; padding:10px; font-size:0.78rem; display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-bottom:12px;">
-                  <div>
-                    <span style="color:var(--text-muted); display:block;">Vendor / Payee</span>
-                    <strong style="color:var(--dark-slate);">${exp.vendorName || '—'}</strong>
-                  </div>
-                  <div>
-                    <span style="color:var(--text-muted); display:block;">Ref / Invoice #</span>
-                    <span style="font-family:monospace; color:#475569;">${exp.referenceNumber || '—'}</span>
-                  </div>
-                  ${exp.notes ? `<div style="grid-column: span 2;"><span style="color:var(--text-muted); display:block;">Notes:</span><span>${exp.notes}</span></div>` : ''}
-                </div>
-
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                  <div>${billBtn}</div>
-                  <div style="display:flex; gap:8px; margin-left:auto;">
-                    <button type="button" class="app-action-btn" style="background:#f0fdfa; color:#0f766e; border-color:#99f6e4;" onclick="openEditExpenseModal(${exp.id})">
-                      <i data-lucide="edit-3"></i>
-                      <span>Edit</span>
-                    </button>
-                    <button type="button" class="app-action-btn" style="background:#fef2f2; color:#dc2626; border-color:#fecaca;" onclick="deleteExpenseItem(${exp.id}, '${(exp.title || '').replace(/'/g, "\\'")}')">
-                      <i data-lucide="trash-2"></i>
-                      <span>Delete</span>
-                    </button>
-                  </div>
-                </div>
-              `;
-              mobileList.appendChild(card);
-            });
-          }
-
-          if (typeof lucide !== 'undefined') lucide.createIcons();
+          renderAdminExpensesPage(1);
         }
       } catch (err) {
         console.error('fetchExpensesDatabase error:', err);
-        if (tbody) tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:20px; color:#ef4444;">Failed to load expenses.</td></tr>';
+        if (tbody) tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px; color:#ef4444;">Failed to load expenses.</td></tr>';
+        UiPagination.render('expensesPaginationBar', { total: 0 });
       }
+    }
+
+    function openExpenseDetailDrawer(expId) {
+      const exp = (allCurrentExpenses || []).find(x => Number(x.id) === Number(expId));
+      if (!exp) return;
+      const e = UiRender.escapeHtml;
+      const bodyHtml = [
+        UiRender.drawerSection('Expense Details', [
+          ['Title', e(exp.title || '—')],
+          ['Category', e(exp.category || '—')],
+          ['Amount', `<strong class="tabular-nums">₹${parseFloat(exp.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong>`],
+          ['Status', e((exp.paymentStatus || 'pending').toUpperCase())],
+          ['Expense Date', e(exp.expenseDate || '—')],
+          ['Vendor / Payee', e(exp.vendorName || '—')],
+          ['Payment Mode', e(exp.paymentMode || 'Cash')],
+          ['Reference / Inv #', `<span style="font-family:monospace;">${e(exp.referenceNumber || '—')}</span>`]
+        ]),
+        exp.notes ? UiRender.drawerSection('Notes', [['Admin Note', e(exp.notes)]]) : ''
+      ].join('');
+
+      DetailDrawer.open({
+        title: exp.title || 'Expense Record',
+        subtitle: `${exp.category || 'Expense'} • ${exp.expenseDate || ''}`,
+        bodyHtml,
+        footerHtml: `
+          ${exp.billUrl ? `<button type="button" class="btn btn-outline" onclick="DetailDrawer.close(); previewExpenseBill('${(exp.billUrl || '').replace(/'/g, "\\'")}', '${(exp.title || '').replace(/'/g, "\\'")}')">View Bill</button>` : ''}
+          <button type="button" class="btn btn-primary" onclick="DetailDrawer.close()">Close</button>
+        `
+      });
+    }
+
+    function renderAdminExpensesPage(page = 1) {
+      const tbody = document.getElementById('expensesTableBody');
+      const mobileList = document.getElementById('expensesMobileList');
+      const list = allCurrentExpenses || [];
+      window.adminExpensesPage = page;
+
+      if (list.length === 0) {
+        const emptyHtml = `
+          <tr>
+            <td colspan="6" style="text-align:center; padding:36px 20px; color:var(--text-muted);">
+              <i data-lucide="receipt" style="width:36px; height:36px; margin:0 auto 10px auto; color:#cbd5e1; display:block;"></i>
+              <p style="margin:0 0 10px 0; font-weight:600;">No expenses found matching the current filters.</p>
+              <button type="button" class="btn btn-primary" style="padding:6px 14px; font-size:0.8rem;" onclick="openAddExpenseModal()">+ Add New Expense</button>
+            </td>
+          </tr>
+        `;
+        if (tbody) tbody.innerHTML = emptyHtml;
+        if (mobileList) {
+          mobileList.innerHTML = `
+            <div style="text-align:center; padding:32px 16px; background:#fff; border-radius:12px; border:1px solid #E5E7EB; color:var(--text-muted);">
+              <i data-lucide="receipt" style="width:36px; height:36px; margin:0 auto 10px auto; color:#cbd5e1; display:block;"></i>
+              <p style="margin:0 0 12px 0; font-weight:600;">No expenses recorded yet.</p>
+              <button type="button" class="btn btn-primary" style="padding:6px 14px; font-size:0.8rem;" onclick="openAddExpenseModal()">+ Add New Expense</button>
+            </div>
+          `;
+        }
+        UiPagination.render('expensesPaginationBar', { total: 0 });
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+        return;
+      }
+
+      const meta = UiPagination.paginate(list, page, 15);
+      if (tbody) {
+        tbody.innerHTML = '';
+        meta.slice.forEach(exp => {
+          const tr = document.createElement('tr');
+          const iconName = categoryIcons[exp.category] || 'tag';
+          const isPaid = exp.paymentStatus === 'paid';
+          const statusBadge = isPaid
+            ? '<span class="status-badge badge-paid" style="background:#ecfdf5; color:#059669; border:1px solid #a7f3d0; font-size:0.72rem; padding:2px 8px; border-radius:6px; font-weight:700;">PAID</span>'
+            : '<span class="status-badge badge-pending" style="background:#fffbeb; color:#b45309; border:1px solid #fde68a; font-size:0.72rem; padding:2px 8px; border-radius:6px; font-weight:700;">PENDING</span>';
+          const billBtn = exp.billUrl
+            ? `<button type="button" class="bill-link-pill" onclick="previewExpenseBill('${exp.billUrl.replace(/'/g, "\\'")}', '${(exp.title || '').replace(/'/g, "\\'")}')" title="Preview receipt"><i data-lucide="paperclip"></i><span>Bill</span></button>`
+            : '';
+
+          tr.innerHTML = `
+            <td>
+              <div style="font-weight:700; color:var(--dark-slate); font-size:0.84rem; white-space:nowrap;">${UiRender.escapeHtml(exp.expenseDate)}</div>
+              <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">${UiRender.escapeHtml(exp.paymentMode || 'Cash')}</div>
+            </td>
+            <td>
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <strong style="color:var(--dark-slate); font-size:0.86rem; cursor:pointer;" onclick="openExpenseDetailDrawer(${exp.id})">${UiRender.escapeHtml(exp.title)}</strong>
+                <span class="cat-badge cat-${exp.category}" style="padding:2px 7px; font-size:0.68rem;">
+                  <i data-lucide="${iconName}"></i>
+                  <span>${UiRender.escapeHtml(exp.category)}</span>
+                </span>
+              </div>
+              ${exp.notes ? `<span style="font-size:0.74rem; color:var(--text-muted); display:block; margin-top:2px;">${UiRender.escapeHtml(exp.notes)}</span>` : ''}
+            </td>
+            <td>
+              <div style="font-size:0.82rem; font-weight:600; color:var(--dark-slate);">${UiRender.escapeHtml(exp.vendorName || '—')}</div>
+              <div style="font-size:0.74rem; font-family:monospace; color:#475569; margin-top:2px;">${UiRender.escapeHtml(exp.referenceNumber || '—')}</div>
+            </td>
+            <td class="text-center">${statusBadge}</td>
+            <td class="text-right tabular-nums" style="font-weight:800; font-size:0.9rem; color:var(--primary-deep); white-space:nowrap;">₹${parseFloat(exp.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+            <td style="text-align:right; white-space:nowrap;">
+              <div class="app-actions-group">
+                ${billBtn}
+                <button type="button" class="app-action-btn" style="background:#f8fafc; color:#334155; border-color:#cbd5e1;" onclick="openExpenseDetailDrawer(${exp.id})" title="Inspect Expense"><i data-lucide="panel-right-open"></i></button>
+                <button type="button" class="app-action-btn" style="background:#f0fdfa; color:#0f766e; border-color:#99f6e4;" onclick="openEditExpenseModal(${exp.id})" title="Edit expense details"><i data-lucide="edit-3"></i><span>Edit</span></button>
+                <button type="button" class="app-action-btn" style="background:#fef2f2; color:#dc2626; border-color:#fecaca;" onclick="deleteExpenseItem(${exp.id}, '${(exp.title || '').replace(/'/g, "\\'")}')" title="Delete expense record"><i data-lucide="trash-2"></i></button>
+              </div>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      if (mobileList) {
+        mobileList.innerHTML = '';
+        meta.slice.forEach(exp => {
+          const card = document.createElement('div');
+          card.className = 'expense-mobile-card';
+          const iconName = categoryIcons[exp.category] || 'tag';
+          const isPaid = exp.paymentStatus === 'paid';
+          const statusBadge = isPaid
+            ? '<span class="status-badge badge-paid" style="background:#ecfdf5; color:#059669; border:1px solid #a7f3d0; font-size:0.72rem; padding:2px 8px; border-radius:6px; font-weight:700;">PAID</span>'
+            : '<span class="status-badge badge-pending" style="background:#fffbeb; color:#b45309; border:1px solid #fde68a; font-size:0.72rem; padding:2px 8px; border-radius:6px; font-weight:700;">PENDING</span>';
+
+          const billBtn = exp.billUrl
+            ? `<button type="button" class="bill-link-pill" onclick="previewExpenseBill('${exp.billUrl.replace(/'/g, "\\'")}', '${(exp.title || '').replace(/'/g, "\\'")}')"><i data-lucide="paperclip"></i><span>Receipt Attached</span></button>`
+            : '';
+
+          card.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px;">
+              <div>
+                <span class="cat-badge cat-${exp.category}" style="margin-bottom:6px;">
+                  <i data-lucide="${iconName}"></i>
+                  <span>${UiRender.escapeHtml(exp.category)}</span>
+                </span>
+                <h4 style="margin:0; font-size:0.95rem; font-weight:800; color:var(--dark-slate);">${UiRender.escapeHtml(exp.title)}</h4>
+                <span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:2px;">${UiRender.escapeHtml(exp.expenseDate)} • ${UiRender.escapeHtml(exp.paymentMode || 'Cash')}</span>
+              </div>
+              <div style="text-align:right;">
+                <div class="tabular-nums" style="font-size:1.1rem; font-weight:800; color:var(--primary-deep);">₹${parseFloat(exp.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+                <div style="margin-top:4px;">${statusBadge}</div>
+              </div>
+            </div>
+            <div style="background:#f8fafc; border-radius:8px; padding:10px; font-size:0.78rem; display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-bottom:12px;">
+              <div><span style="color:var(--text-muted); display:block;">Vendor / Payee</span><strong style="color:var(--dark-slate);">${UiRender.escapeHtml(exp.vendorName || '—')}</strong></div>
+              <div><span style="color:var(--text-muted); display:block;">Ref / Invoice #</span><span style="font-family:monospace; color:#475569;">${UiRender.escapeHtml(exp.referenceNumber || '—')}</span></div>
+              ${exp.notes ? `<div style="grid-column: span 2;"><span style="color:var(--text-muted); display:block;">Notes:</span><span>${UiRender.escapeHtml(exp.notes)}</span></div>` : ''}
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <div>${billBtn}</div>
+              <div style="display:flex; gap:8px; margin-left:auto;">
+                <button type="button" class="app-action-btn" style="background:#f0fdfa; color:#0f766e; border-color:#99f6e4;" onclick="openEditExpenseModal(${exp.id})"><i data-lucide="edit-3"></i><span>Edit</span></button>
+                <button type="button" class="app-action-btn" style="background:#fef2f2; color:#dc2626; border-color:#fecaca;" onclick="deleteExpenseItem(${exp.id}, '${(exp.title || '').replace(/'/g, "\\'")}')"><i data-lucide="trash-2"></i><span>Delete</span></button>
+              </div>
+            </div>
+          `;
+          mobileList.appendChild(card);
+        });
+      }
+
+      UiPagination.render('expensesPaginationBar', meta, renderAdminExpensesPage);
+      if (typeof lucide !== 'undefined') lucide.createIcons();
     }
 
     function openAddExpenseModal() {
@@ -10022,6 +10216,218 @@
       }
     }
 
+    window.cachedAdminApps = [];
+    let currentAdminAppsPage = 1;
+
+    function openAppDetailDrawer(appId) {
+      const app = (window.cachedAdminApps || []).find(a => Number(a.id) === Number(appId));
+      if (!app || typeof DetailDrawer === 'undefined') return;
+      const esc = UiRender.escapeHtml;
+      const appCode = app.applicationId || app.applicationid || `AKS-APP-${app.id}`;
+      const name = app.studentName || app.studentname || 'N/A';
+      const phone = app.phone || 'N/A';
+      const college = app.collegeName || app.collegename || 'N/A';
+      const course = app.course || app.branch || '—';
+      const prefRoom = app.preferredSharingType || app.preferredroomtype || app.preferredRoomType || '3 Sharing';
+      const status = (app.applicationStatus || app.applicationstatus || 'PENDING').toUpperCase();
+      const submittedStr = formatISTDateTime(app.submittedAt || app.submittedat || app.createdAt || app.createdat);
+      const escapedName = name.replace(/'/g, "\\'");
+
+      const bodyHtml = [
+        UiRender.drawerSection('Application Info', [
+          ['Application ID', `<span style="font-family:monospace; font-weight:700;">${esc(appCode)}</span>`],
+          ['Status', `<strong>${esc(status.replace(/_/g, ' '))}</strong>`],
+          ['Submitted', esc(submittedStr)],
+          ['WhatsApp', esc(app.whatsappStatus || 'NONE')]
+        ]),
+        UiRender.drawerSection('Applicant Profile', [
+          ['Name', esc(name)],
+          ['Phone', `<a href="tel:${esc(phone)}" style="color:var(--primary-brand); font-weight:600;">${esc(phone)}</a>`],
+          ['Email', esc(app.email || '—')],
+          ['Parent Name', esc(app.parentName || app.parentname || '—')],
+          ['Parent Phone', esc(app.parentPhone || app.parentphone || '—')]
+        ]),
+        UiRender.drawerSection('Academic & Room Preference', [
+          ['College', esc(college)],
+          ['Course / Year', `${esc(course)}${app.yearOfStudy ? ' · ' + esc(app.yearOfStudy) : ''}`],
+          ['Preferred Room', esc(prefRoom)],
+          ['Stay Status', esc(app.stayStatus || '—')]
+        ])
+      ].join('');
+
+      const footerHtml = [
+        `<button type="button" class="btn btn-outline" onclick="DetailDrawer.close(); openAppReviewModal(${app.id})">Review Docs</button>`,
+        `<button type="button" class="btn btn-primary" onclick="DetailDrawer.close(); openAllocateModalForApp(${app.id}, '${escapedName}')">Allocate</button>`,
+        ((app.roomId || app.roomid) && app.stayStatus !== 'CHECKED_IN') ? `<button type="button" class="btn btn-primary" style="background:#059669; border-color:#059669;" onclick="DetailDrawer.close(); openCheckInModal(${app.id}, '${escapedName}')">Check In</button>` : '',
+        `<button type="button" class="btn btn-outline" onclick="DetailDrawer.close(); openResetPasswordModal(${app.id}, '${escapedName}')">Reset Pass</button>`,
+        `<button type="button" class="btn btn-outline" onclick="DetailDrawer.close()">Close</button>`
+      ].filter(Boolean).join('');
+
+      DetailDrawer.open({
+        title: name,
+        subtitle: `${appCode} · ${status.replace(/_/g, ' ')}`,
+        bodyHtml,
+        footerHtml
+      });
+    }
+
+    function renderAdminApplicationsPage(page = 1) {
+      const tableBody = document.getElementById('applicationsTableBody');
+      const mobileList = document.getElementById('applicationsMobileList');
+      const statusFilterEl = document.getElementById('appStatusFilter');
+      const statusFilter = statusFilterEl ? statusFilterEl.value : 'all';
+      if (!tableBody) return;
+      currentAdminAppsPage = page;
+
+      const apps = window.cachedAdminApps || [];
+      if (apps.length === 0) {
+        const emptyMsg = `No applications found${statusFilter !== 'all' ? ` for filter "${UiRender.escapeHtml(statusFilter)}"` : ''}.`;
+        tableBody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:35px 20px; color:var(--text-muted); font-size:0.9rem;">${emptyMsg}</td></tr>`;
+        if (mobileList) {
+          mobileList.innerHTML = `<div style="text-align:center; padding:35px 20px; background:#f8fafc; border-radius:12px; border:1px dashed #cbd5e1; color:var(--text-muted); font-size:0.9rem;">${emptyMsg}</div>`;
+        }
+        if (typeof UiPagination !== 'undefined') {
+          UiPagination.render('applicationsPaginationBar', { total: 0, page: 1, totalPages: 1, startIdx: 0, endIdx: 0 }, renderAdminApplicationsPage);
+        }
+        return;
+      }
+
+      const meta = (typeof UiPagination !== 'undefined')
+        ? UiPagination.paginate(apps, page, 15)
+        : { slice: apps, page: 1, totalPages: 1, total: apps.length, startIdx: 0, endIdx: apps.length };
+
+      tableBody.innerHTML = '';
+      if (mobileList) mobileList.innerHTML = '';
+
+      meta.slice.forEach(app => {
+        const appId = app.applicationId || app.applicationid || `AKS-APP-${app.id}`;
+        const name = app.studentName || app.studentname || 'N/A';
+        const phone = app.phone || 'N/A';
+        const college = app.collegeName || app.collegename || 'N/A';
+        const course = app.course || app.branch || '';
+        const prefRoom = app.preferredSharingType || app.preferredroomtype || app.preferredRoomType || '3 Sharing';
+        const status = (app.applicationStatus || app.applicationstatus || 'PENDING').toUpperCase();
+        const dateStr = formatISTDateTime(app.submittedAt || app.submittedat || app.createdAt || app.createdat);
+        const escapedName = name.replace(/'/g, "\\'");
+
+        let statusBadgeClass = 'inactive';
+        if (status === 'APPROVED' || status === 'ADMISSION_CONFIRMED') statusBadgeClass = 'active';
+        else if (status === 'PENDING' || status === 'CORRECTION_REQUIRED') statusBadgeClass = 'partially';
+
+        let waStatusBadge = '';
+        if (app.whatsappStatus && app.whatsappStatus !== 'NONE') {
+          const waColor = app.whatsappStatus === 'SENT' ? '#10b981' : (app.whatsappStatus === 'FAILED' ? '#ef4444' : '#f59e0b');
+          waStatusBadge = `<div style="font-size:0.68rem; color:${waColor}; font-weight:700; margin-top:3px; letter-spacing:0.3px;">WA: ${UiRender.escapeHtml(app.whatsappStatus)}</div>`;
+        }
+
+        // Desktop Row (6 compact columns)
+        const tr = document.createElement('tr');
+        tr.dataset.appData = JSON.stringify(app);
+        tr.innerHTML = `
+          <td style="padding:12px 14px; vertical-align:middle;">
+            <div style="font-weight:700; color:var(--dark-slate); font-size:0.88rem; line-height:1.3;">${UiRender.escapeHtml(name)}</div>
+            <div style="font-family:monospace; font-size:0.75rem; font-weight:700; color:var(--primary-brand); margin-top:2px;">${UiRender.escapeHtml(appId)}</div>
+          </td>
+          <td style="padding:12px 14px; vertical-align:middle;">
+            <div style="font-size:0.84rem; font-weight:600; color:#334155;">${UiRender.escapeHtml(phone)}</div>
+            ${app.email ? `<div style="font-size:0.74rem; color:var(--text-muted); word-break:break-all; margin-top:2px;">${UiRender.escapeHtml(app.email)}</div>` : ''}
+          </td>
+          <td style="padding:12px 14px; vertical-align:middle;">
+            <div style="font-weight:600; color:#1e293b; font-size:0.83rem; line-height:1.3;">${UiRender.escapeHtml(college)}${course ? ` &bull; <span style="color:var(--text-muted); font-weight:500;">${UiRender.escapeHtml(course)}</span>` : ''}</div>
+            <div style="margin-top:4px;"><span style="display:inline-block; padding:2px 8px; background:#f1f5f9; border-radius:6px; font-weight:600; font-size:0.74rem; color:#334155; border:1px solid #e2e8f0;">${UiRender.escapeHtml(prefRoom)}</span></div>
+          </td>
+          <td style="padding:12px 14px; vertical-align:middle; font-size:0.78rem; color:#64748b; font-weight:500;">${UiRender.escapeHtml(dateStr)}</td>
+          <td style="padding:12px 14px; text-align:center; vertical-align:middle;">
+            <span class="status-badge ${statusBadgeClass}">${UiRender.escapeHtml(status.replace(/_/g, ' '))}</span>
+            ${waStatusBadge}
+          </td>
+          <td style="padding:12px 14px; text-align:right; vertical-align:middle;">
+            <div class="app-actions-group">
+              <button type="button" class="app-action-btn app-btn-review" onclick="openAppDetailDrawer(${app.id})" title="Quick summary">
+                <i data-lucide="eye"></i>
+                <span>Details</span>
+              </button>
+              <button type="button" class="app-action-btn app-btn-review" onclick="openAppReviewModal(${app.id})" title="Review submitted verification documents">
+                <i data-lucide="file-text"></i>
+                <span>Review Docs</span>
+              </button>
+              <button type="button" class="app-action-btn app-btn-allocate" onclick="openAllocateModalForApp(${app.id}, '${escapedName}')" title="Allocate room and bed">
+                <i data-lucide="check-circle"></i>
+                <span>Allocate</span>
+              </button>
+              ${(app.roomId || app.roomid) && app.stayStatus !== 'CHECKED_IN' ? `<button type="button" class="app-action-btn" style="background:#ecfdf5; color:#059669; border-color:#a7f3d0;" onclick="openCheckInModal(${app.id}, '${escapedName}')" title="Check in resident"><i data-lucide="log-in"></i><span>Check In</span></button>` : ''}
+              <button type="button" class="app-action-btn app-btn-reset" onclick="openResetPasswordModal(${app.id}, '${escapedName}')" title="Set temporary student login password">
+                <i data-lucide="key-round"></i>
+                <span>Reset Pass</span>
+              </button>
+            </div>
+          </td>
+        `;
+        tableBody.appendChild(tr);
+
+        // Mobile Card
+        if (mobileList) {
+          const card = document.createElement('div');
+          card.className = 'app-mobile-card';
+          card.dataset.appData = JSON.stringify(app);
+          card.innerHTML = `
+            <div class="app-card-header">
+              <div class="app-card-id-block">
+                <span class="app-card-id">${UiRender.escapeHtml(appId)}</span>
+                <h4 class="app-card-name">${UiRender.escapeHtml(name)}</h4>
+                ${app.email ? `<span class="app-card-email">${UiRender.escapeHtml(app.email)}</span>` : ''}
+              </div>
+              <div class="app-card-status-block">
+                <span class="status-badge ${statusBadgeClass}">${UiRender.escapeHtml(status.replace(/_/g, ' '))}</span>
+                ${waStatusBadge}
+              </div>
+            </div>
+
+            <div class="app-card-grid">
+              <div class="app-card-field">
+                <span class="app-field-label"><i data-lucide="phone"></i> Mobile</span>
+                <a href="tel:${UiRender.escapeHtml(phone)}" class="app-field-value app-phone-link">${UiRender.escapeHtml(phone)}</a>
+              </div>
+              <div class="app-card-field">
+                <span class="app-field-label"><i data-lucide="bed"></i> Preferred Room</span>
+                <span class="app-field-value">${UiRender.escapeHtml(prefRoom)}</span>
+              </div>
+              <div class="app-card-field" style="grid-column: span 2;">
+                <span class="app-field-label"><i data-lucide="graduation-cap"></i> College & Branch</span>
+                <span class="app-field-value">${UiRender.escapeHtml(college)}${course ? ` • ${UiRender.escapeHtml(course)}` : ''}</span>
+              </div>
+              <div class="app-card-field" style="grid-column: span 2;">
+                <span class="app-field-label"><i data-lucide="calendar"></i> Submitted</span>
+                <span class="app-field-value app-date-val">${UiRender.escapeHtml(dateStr)}</span>
+              </div>
+            </div>
+
+            <div class="app-card-actions">
+              <button type="button" class="app-action-btn app-btn-review" onclick="openAppReviewModal(${app.id})">
+                <i data-lucide="file-text"></i>
+                <span>Review Docs</span>
+              </button>
+              <button type="button" class="app-action-btn app-btn-allocate" onclick="openAllocateModalForApp(${app.id}, '${escapedName}')">
+                <i data-lucide="check-circle"></i>
+                <span>Allocate</span>
+              </button>
+              ${(app.roomId || app.roomid) && app.stayStatus !== 'CHECKED_IN' ? `<button type="button" class="app-action-btn" style="background:#ecfdf5; color:#059669; border-color:#a7f3d0;" onclick="openCheckInModal(${app.id}, '${escapedName}')"><i data-lucide="log-in"></i><span>Check In</span></button>` : ''}
+              <button type="button" class="app-action-btn app-btn-reset" onclick="openResetPasswordModal(${app.id}, '${escapedName}')">
+                <i data-lucide="key-round"></i>
+                <span>Reset Pass</span>
+              </button>
+            </div>
+          `;
+          mobileList.appendChild(card);
+        }
+      });
+
+      if (typeof UiPagination !== 'undefined') {
+        UiPagination.render('applicationsPaginationBar', meta, renderAdminApplicationsPage);
+      }
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
     async function fetchApplications(silent = false) {
       const token = localStorage.getItem('token');
       const tableBody = document.getElementById('applicationsTableBody');
@@ -10031,7 +10437,7 @@
       if (!tableBody) return;
 
       if (!silent) {
-        tableBody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:35px 20px; color:var(--text-muted);"><i data-lucide="loader" style="width:18px; height:18px; animation:spin 1s linear infinite; vertical-align:middle; margin-right:6px;"></i> Fetching applications...</td></tr>';
+        tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:35px 20px; color:var(--text-muted);"><i data-lucide="loader" style="width:18px; height:18px; animation:spin 1s linear infinite; vertical-align:middle; margin-right:6px;"></i> Fetching applications...</td></tr>';
         if (mobileList) {
           mobileList.innerHTML = '<div style="text-align:center; padding:35px 20px; color:var(--text-muted);"><i data-lucide="loader" style="width:18px; height:18px; animation:spin 1s linear infinite; vertical-align:middle; margin-right:6px;"></i> Fetching applications...</div>';
         }
@@ -10063,147 +10469,13 @@
             }
           }
 
-          if (apps.length === 0) {
-            const emptyMsg = `No applications found${statusFilter !== 'all' ? ` for filter "${statusFilter}"` : ''}.`;
-            tableBody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:35px 20px; color:var(--text-muted); font-size:0.9rem;">${emptyMsg}</td></tr>`;
-            if (mobileList) {
-              mobileList.innerHTML = `<div style="text-align:center; padding:35px 20px; background:#f8fafc; border-radius:12px; border:1px dashed #cbd5e1; color:var(--text-muted); font-size:0.9rem;">${emptyMsg}</div>`;
-            }
-            return;
-          }
-
-          tableBody.innerHTML = '';
-          if (mobileList) mobileList.innerHTML = '';
-
-          apps.forEach(app => {
-            const appId = app.applicationId || app.applicationid || `AKS-APP-${app.id}`;
-            const name = app.studentName || app.studentname || 'N/A';
-            const phone = app.phone || 'N/A';
-            const college = app.collegeName || app.collegename || 'N/A';
-            const course = app.course || app.branch || '';
-            const prefRoom = app.preferredSharingType || app.preferredroomtype || app.preferredRoomType || '3 Sharing';
-            const status = (app.applicationStatus || app.applicationstatus || 'PENDING').toUpperCase();
-            const dateStr = formatISTDateTime(app.submittedAt || app.submittedat || app.createdAt || app.createdat);
-            const escapedName = name.replace(/'/g, "\\'");
-
-            let statusBadgeClass = 'inactive';
-            if (status === 'APPROVED' || status === 'ADMISSION_CONFIRMED') statusBadgeClass = 'active';
-            else if (status === 'PENDING') statusBadgeClass = 'partially';
-            else if (status === 'CORRECTION_REQUIRED') statusBadgeClass = 'partially';
-
-            let waStatusBadge = '';
-            if (app.whatsappStatus && app.whatsappStatus !== 'NONE') {
-              const waColor = app.whatsappStatus === 'SENT' ? '#10b981' : (app.whatsappStatus === 'FAILED' ? '#ef4444' : '#f59e0b');
-              waStatusBadge = `<div style="font-size:0.68rem; color:${waColor}; font-weight:700; margin-top:3px; letter-spacing:0.3px;">WA: ${app.whatsappStatus}</div>`;
-            }
-
-            // Desktop Row
-            const tr = document.createElement('tr');
-            tr.dataset.appData = JSON.stringify(app);
-            tr.innerHTML = `
-              <td style="padding:12px 14px; font-weight:700; color:var(--primary-brand); vertical-align:middle; white-space:nowrap; font-size:0.85rem;">${appId}</td>
-              <td style="padding:12px 14px; vertical-align:middle;">
-                <div style="font-weight:700; color:var(--dark-slate); font-size:0.9rem; line-height:1.3;">${name}</div>
-                ${app.email ? `<div style="font-size:0.75rem; color:var(--text-muted); word-break:break-all; margin-top:2px;">${app.email}</div>` : ''}
-              </td>
-              <td style="padding:12px 14px; vertical-align:middle; white-space:nowrap; font-size:0.85rem; font-weight:600; color:#334155;">${phone}</td>
-              <td style="padding:12px 14px; vertical-align:middle; max-width:240px;">
-                <div style="font-weight:600; color:#1e293b; font-size:0.85rem; line-height:1.3;">${college}</div>
-                ${course ? `<div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">${course}</div>` : ''}
-              </td>
-              <td style="padding:12px 14px; vertical-align:middle; white-space:nowrap; font-size:0.85rem;">
-                <span style="display:inline-block; padding:3px 9px; background:#f1f5f9; border-radius:6px; font-weight:600; font-size:0.78rem; color:#334155; border:1px solid #e2e8f0;">${prefRoom}</span>
-              </td>
-              <td style="padding:12px 14px; vertical-align:middle; white-space:nowrap; font-size:0.8rem; color:#64748b; font-weight:500;">${dateStr}</td>
-              <td style="padding:12px 14px; text-align:center; vertical-align:middle;">
-                <span class="status-badge ${statusBadgeClass}">${status.replace(/_/g, ' ')}</span>
-                ${waStatusBadge}
-              </td>
-              <td style="padding:12px 14px; text-align:right; vertical-align:middle;">
-                <div class="app-actions-group">
-                  <button type="button" class="app-action-btn app-btn-review" onclick="openAppReviewModal(${app.id})" title="Review submitted verification documents">
-                    <i data-lucide="file-text"></i>
-                    <span>Review Docs</span>
-                  </button>
-                  <button type="button" class="app-action-btn app-btn-allocate" onclick="openAllocateModalForApp(${app.id}, '${escapedName}')" title="Allocate room and bed">
-                    <i data-lucide="check-circle"></i>
-                    <span>Allocate</span>
-                  </button>
-                  ${(app.roomId || app.roomid) && app.stayStatus !== 'CHECKED_IN' ? `<button type="button" class="app-action-btn" style="background:#ecfdf5; color:#059669; border-color:#a7f3d0;" onclick="openCheckInModal(${app.id}, '${escapedName}')" title="Check in resident"><i data-lucide="log-in"></i><span>Check In</span></button>` : ''}
-                  <button type="button" class="app-action-btn app-btn-reset" onclick="openResetPasswordModal(${app.id}, '${escapedName}')" title="Set temporary student login password">
-                    <i data-lucide="key-round"></i>
-                    <span>Reset Pass</span>
-                  </button>
-                </div>
-              </td>
-            `;
-            tableBody.appendChild(tr);
-
-            // Mobile Card
-            if (mobileList) {
-              const card = document.createElement('div');
-              card.className = 'app-mobile-card';
-              card.dataset.appData = JSON.stringify(app);
-              card.innerHTML = `
-                <div class="app-card-header">
-                  <div class="app-card-id-block">
-                    <span class="app-card-id">${appId}</span>
-                    <h4 class="app-card-name">${name}</h4>
-                    ${app.email ? `<span class="app-card-email">${app.email}</span>` : ''}
-                  </div>
-                  <div class="app-card-status-block">
-                    <span class="status-badge ${statusBadgeClass}">${status.replace(/_/g, ' ')}</span>
-                    ${waStatusBadge}
-                  </div>
-                </div>
-
-                <div class="app-card-grid">
-                  <div class="app-card-field">
-                    <span class="app-field-label"><i data-lucide="phone"></i> Mobile</span>
-                    <a href="tel:${phone}" class="app-field-value app-phone-link">${phone}</a>
-                  </div>
-                  <div class="app-card-field">
-                    <span class="app-field-label"><i data-lucide="bed"></i> Preferred Room</span>
-                    <span class="app-field-value">${prefRoom}</span>
-                  </div>
-                  <div class="app-card-field" style="grid-column: span 2;">
-                    <span class="app-field-label"><i data-lucide="graduation-cap"></i> College & Branch</span>
-                    <span class="app-field-value">${college}${course ? ` • ${course}` : ''}</span>
-                  </div>
-                  <div class="app-card-field" style="grid-column: span 2;">
-                    <span class="app-field-label"><i data-lucide="calendar"></i> Submitted</span>
-                    <span class="app-field-value app-date-val">${dateStr}</span>
-                  </div>
-                </div>
-
-                <div class="app-card-actions">
-                  <button type="button" class="app-action-btn app-btn-review" onclick="openAppReviewModal(${app.id})">
-                    <i data-lucide="file-text"></i>
-                    <span>Review Docs</span>
-                  </button>
-                  <button type="button" class="app-action-btn app-btn-allocate" onclick="openAllocateModalForApp(${app.id}, '${escapedName}')">
-                    <i data-lucide="check-circle"></i>
-                    <span>Allocate</span>
-                  </button>
-                  ${(app.roomId || app.roomid) && app.stayStatus !== 'CHECKED_IN' ? `<button type="button" class="app-action-btn" style="background:#ecfdf5; color:#059669; border-color:#a7f3d0;" onclick="openCheckInModal(${app.id}, '${escapedName}')"><i data-lucide="log-in"></i><span>Check In</span></button>` : ''}
-                  <button type="button" class="app-action-btn app-btn-reset" onclick="openResetPasswordModal(${app.id}, '${escapedName}')">
-                    <i data-lucide="key-round"></i>
-                    <span>Reset Pass</span>
-                  </button>
-                </div>
-              `;
-              mobileList.appendChild(card);
-            }
-          });
-
-          if (typeof lucide !== 'undefined') {
-            lucide.createIcons();
-          }
+          window.cachedAdminApps = apps;
+          renderAdminApplicationsPage(1);
         }
       } catch (err) {
         console.error('Fetch applications error:', err);
         if (!silent) {
-          tableBody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px; color:#ef4444;">Failed to load applications.</td></tr>';
+          tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px; color:#ef4444;">Failed to load applications.</td></tr>';
           if (mobileList) {
             mobileList.innerHTML = '<div style="text-align:center; padding:20px; color:#ef4444;">Failed to load applications.</div>';
           }
@@ -10692,12 +10964,177 @@
       }
     }
 
+    window.cachedAdminDeposits = [];
+    let currentAdminDepositsPage = 1;
+
+    function openDepositDetailDrawer(txId) {
+      const tx = (window.cachedAdminDeposits || []).find(t => Number(t.id) === Number(txId));
+      if (!tx || typeof DetailDrawer === 'undefined') return;
+      const esc = UiRender.escapeHtml;
+      const amtPrefix = tx.transactionType === 'COLLECTION' ? '+' : '-';
+      const dtStr = tx.transactionDate ? formatStandardDate(tx.transactionDate) : '—';
+
+      const bodyHtml = [
+        UiRender.drawerSection('Transaction Summary', [
+          ['Deposit #', `<span style="font-family:monospace; font-weight:700;">${esc(tx.depositNumber)}</span>`],
+          ['Type', `<strong>${esc(tx.transactionType)}</strong>`],
+          ['Category', esc((tx.category || '').replace(/_/g, ' '))],
+          ['Date', esc(dtStr)],
+          ['Status', `<strong>${esc(tx.status)}</strong>`]
+        ]),
+        UiRender.drawerSection('Resident Info', [
+          ['Student', `${esc(tx.studentName)} (${esc(tx.studentCustomId || '')})`],
+          ['Phone', esc(tx.phone || '—')],
+          ['Room', tx.roomNumber && tx.roomNumber !== '—' ? `Room ${esc(tx.roomNumber)}` : 'Unassigned']
+        ]),
+        UiRender.drawerSection('Financials & Reference', [
+          ['Amount', `<strong>${amtPrefix}₹${Number(tx.amount || 0).toLocaleString('en-IN')}</strong>`],
+          ['Balance After', `₹${Number(tx.balanceAfter || 0).toLocaleString('en-IN')}`],
+          ['Payment Mode', esc(tx.paymentMode || '—')],
+          ['Reference #', tx.referenceNumber ? `<span style="font-family:monospace;">${esc(tx.referenceNumber)}</span>` : '—'],
+          ['Notes / Reason', esc(tx.reason || '—')]
+        ])
+      ].join('');
+
+      const footerButtons = [
+        `<button type="button" class="btn btn-outline" onclick="DetailDrawer.close(); openStudentDepositHistoryModal(${Number(tx.studentId)})">Audit Ledger</button>`,
+        (tx.status === 'PENDING' && tx.transactionType === 'REFUND') ? `<button type="button" class="btn btn-primary" style="background:#2563eb; border-color:#2563eb;" onclick="DetailDrawer.close(); openProcessDepositRefundModal(${tx.id}, ${tx.studentId}, ${tx.amount})">Disburse Refund</button>` : '',
+        `<button type="button" class="btn btn-outline" onclick="DetailDrawer.close()">Close</button>`
+      ].filter(Boolean).join('');
+
+      DetailDrawer.open({
+        title: `Deposit ${tx.depositNumber}`,
+        subtitle: `${tx.studentName} · ${tx.transactionType}`,
+        bodyHtml,
+        footerHtml: footerButtons
+      });
+    }
+
+    function renderAdminDepositsPage(page = 1) {
+      const tableBody = document.querySelector('#securityDepositsTable tbody');
+      const mobileList = document.getElementById('depositsMobileList');
+      if (!tableBody) return;
+      currentAdminDepositsPage = page;
+
+      const txs = window.cachedAdminDeposits || [];
+      if (txs.length === 0) {
+        tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:32px; color:var(--text-muted);">No security deposit transactions matching criteria.</td></tr>';
+        if (mobileList) {
+          mobileList.innerHTML = '<div style="text-align:center; padding:28px; color:var(--text-muted); background:#f8fafc; border-radius:10px; border:1px dashed #cbd5e1;">No security deposit transactions matching criteria.</div>';
+        }
+        if (typeof UiPagination !== 'undefined') {
+          UiPagination.render('depositsPaginationBar', { total: 0, page: 1, totalPages: 1, startIdx: 0, endIdx: 0 }, renderAdminDepositsPage);
+        }
+        return;
+      }
+
+      const meta = (typeof UiPagination !== 'undefined')
+        ? UiPagination.paginate(txs, page, 15)
+        : { slice: txs, page: 1, totalPages: 1, total: txs.length, startIdx: 0, endIdx: txs.length };
+
+      tableBody.innerHTML = '';
+      if (mobileList) mobileList.innerHTML = '';
+
+      meta.slice.forEach(tx => {
+        const esc = UiRender.escapeHtml;
+        const depNumHtml = `<span style="font-family:monospace; font-weight:700; color:var(--primary-deep); font-size:0.75rem; background:#f1f5f9; padding:3px 7px; border-radius:4px; border:1px solid #cbd5e1;">${esc(tx.depositNumber)}</span>`;
+        const dtStr = tx.transactionDate ? formatStandardDate(tx.transactionDate) : '—';
+
+        const roomHtml = tx.roomNumber && tx.roomNumber !== '—'
+          ? `<span class="room-pill"><i data-lucide="door-closed" style="width:12px; height:12px;"></i>Room ${esc(tx.roomNumber)}</span>`
+          : `<span class="room-pill unassigned">Unassigned</span>`;
+
+        let typeColor = '#059669', typeBg = '#ecfdf5', typeBorder = '#a7f3d0';
+        if (tx.transactionType === 'DEDUCTION') { typeColor = '#dc2626'; typeBg = '#fef2f2'; typeBorder = '#fecaca'; }
+        else if (tx.transactionType === 'REFUND') { typeColor = '#2563eb'; typeBg = '#eff6ff'; typeBorder = '#bfdbfe'; }
+        else if (tx.transactionType === 'ADJUSTMENT') { typeColor = '#d97706'; typeBg = '#fffbeb'; typeBorder = '#fde68a'; }
+        const typePill = `<span style="background:${typeBg}; color:${typeColor}; border:1px solid ${typeBorder}; padding:2px 8px; border-radius:12px; font-size:0.7rem; font-weight:700;">${esc(tx.transactionType)}</span>`;
+
+        const catLabel = (tx.category || '').replace(/_/g, ' ');
+        const amtPrefix = tx.transactionType === 'COLLECTION' ? '+' : '-';
+        const amtColor = tx.transactionType === 'COLLECTION' ? '#059669' : (tx.transactionType === 'REFUND' ? '#2563eb' : '#dc2626');
+
+        let statusBadge = `<span class="status-badge inactive" style="font-size:0.65rem;">${esc(tx.status)}</span>`;
+        if (tx.status === 'COMPLETED') {
+          statusBadge = `<span class="status-badge active" style="font-size:0.65rem;">COMPLETED</span>`;
+        } else if (tx.status === 'PENDING') {
+          statusBadge = `<span class="status-badge partially" style="font-size:0.65rem; background:#fef3c7; color:#b45309; border:1px solid #fde68a;">PENDING</span>`;
+        }
+
+        const actionsHtml = `
+          <div style="display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+            <button class="btn btn-outline btn-sm" style="padding:4px 8px; font-size:0.72rem;" onclick="openDepositDetailDrawer(${tx.id})" title="View Details"><i data-lucide="eye" style="width:12px; height:12px;"></i></button>
+            <button class="btn btn-outline btn-sm" style="padding:4px 8px; font-size:0.72rem;" onclick="openStudentDepositHistoryModal(${tx.studentId})" title="View Student Deposit Ledger">
+              <i data-lucide="history" style="width:12px; height:12px;"></i> Audit
+            </button>
+            ${tx.status === 'PENDING' && tx.transactionType === 'REFUND' ? `
+              <button class="btn btn-primary btn-sm" style="padding:4px 8px; font-size:0.72rem; background:#2563eb; border-color:#2563eb;" onclick="openProcessDepositRefundModal(${tx.id}, ${tx.studentId}, ${tx.amount})" title="Disburse Refund Now">
+                <i data-lucide="check-circle" style="width:12px; height:12px;"></i> Disburse
+              </button>` : ''}
+          </div>`;
+
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td style="vertical-align:middle;">
+            <div style="margin-bottom:4px;">${depNumHtml}</div>
+            <div style="font-size:0.75rem; color:var(--text-muted);">${esc(dtStr)}</div>
+          </td>
+          <td style="vertical-align:middle;">
+            <div style="font-weight:700; color:var(--dark-slate); font-size:0.85rem;">${esc(tx.studentName)}</div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-bottom:4px;">${esc(tx.studentCustomId || '')}${tx.phone ? ' • ' + esc(tx.phone) : ''}</div>
+            <div>${roomHtml}</div>
+          </td>
+          <td style="vertical-align:middle;">
+            <div style="margin-bottom:4px;">${typePill} <span style="font-weight:600; font-size:0.78rem; color:var(--dark-slate); margin-left:4px;">${esc(catLabel)}</span></div>
+            ${tx.reason ? `<div style="font-size:0.72rem; color:var(--text-muted);">${esc(tx.reason)}</div>` : ''}
+          </td>
+          <td class="text-right" style="vertical-align:middle;">
+            <div style="font-weight:700; color:${amtColor}; font-size:0.9rem;">${amtPrefix}₹${Number(tx.amount || 0).toLocaleString('en-IN')}</div>
+            <div style="font-size:0.74rem; color:var(--text-muted);">Bal: ₹${Number(tx.balanceAfter || 0).toLocaleString('en-IN')}</div>
+          </td>
+          <td class="text-center" style="vertical-align:middle;">
+            <div style="font-size:0.76rem; font-weight:700; margin-bottom:4px;">${esc(tx.paymentMode || '—')}</div>
+            ${statusBadge}
+          </td>
+          <td class="text-center" style="vertical-align:middle;">${actionsHtml}</td>
+        `;
+        tableBody.appendChild(row);
+
+        if (mobileList) {
+          const card = document.createElement('div');
+          card.className = 'ui-mobile-card';
+          card.innerHTML = `
+            <div class="ui-mc-head">
+              <div>
+                <div class="ui-mc-title">${esc(tx.studentName)}</div>
+                <div class="ui-mc-sub">${esc(tx.depositNumber)} &bull; ${esc(dtStr)}</div>
+              </div>
+              ${statusBadge}
+            </div>
+            <div class="ui-mc-grid">
+              <div><div class="ui-mc-label">Amount</div><div class="ui-mc-val" style="color:${amtColor};">${amtPrefix}₹${Number(tx.amount || 0).toLocaleString('en-IN')}</div></div>
+              <div><div class="ui-mc-label">Balance</div><div class="ui-mc-val">₹${Number(tx.balanceAfter || 0).toLocaleString('en-IN')}</div></div>
+              <div><div class="ui-mc-label">Type</div><div class="ui-mc-val">${esc(tx.transactionType)} (${esc(catLabel)})</div></div>
+              <div><div class="ui-mc-label">Mode</div><div class="ui-mc-val">${esc(tx.paymentMode || '—')}</div></div>
+            </div>
+            <div class="ui-mc-actions">${actionsHtml}</div>
+          `;
+          mobileList.appendChild(card);
+        }
+      });
+
+      if (typeof UiPagination !== 'undefined') {
+        UiPagination.render('depositsPaginationBar', meta, renderAdminDepositsPage);
+      }
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
     async function fetchDepositLedger() {
       const token = localStorage.getItem('token');
       const tableBody = document.querySelector('#securityDepositsTable tbody');
       if (!tableBody) return;
 
-      tableBody.innerHTML = '<tr><td colspan="11" style="text-align:center; padding:24px; color:var(--text-muted);"><i data-lucide="loader-2" class="spin"></i> Loading deposit transactions...</td></tr>';
+      tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);"><i data-lucide="loader-2" class="spin"></i> Loading deposit transactions...</td></tr>';
       if (typeof lucide !== 'undefined') lucide.createIcons();
 
       try {
@@ -10715,121 +11152,12 @@
         const data = await res.json();
 
         if (data.success && Array.isArray(data.transactions)) {
-          tableBody.innerHTML = '';
-          if (data.transactions.length === 0) {
-            tableBody.innerHTML = '<tr><td colspan="11" style="text-align:center; padding:32px; color:var(--text-muted);">No security deposit transactions matching criteria.</td></tr>';
-            return;
-          }
-
-          data.transactions.forEach(tx => {
-            const row = document.createElement('tr');
-
-            // 1. Deposit #
-            const depNumHtml = `<span style="font-family:monospace; font-weight:700; color:var(--primary-deep); font-size:0.75rem; background:#f1f5f9; padding:3px 7px; border-radius:4px; border:1px solid #cbd5e1;">${tx.depositNumber}</span>`;
-
-            // 2. Student (ID)
-            const sHtml = `
-              <div>
-                <strong style="color:var(--dark-slate); font-size:0.85rem;">${tx.studentName}</strong>
-                <div style="font-size:0.75rem; color:var(--text-muted);">${tx.studentCustomId} • ${tx.phone || ''}</div>
-              </div>`;
-
-            // 3. Room
-            const roomHtml = tx.roomNumber && tx.roomNumber !== '—'
-              ? `<span class="room-pill"><i data-lucide="door-closed" style="width:13px; height:13px;"></i>Room ${tx.roomNumber}</span>`
-              : `<span class="room-pill unassigned">—</span>`;
-
-            // 4. Type pill
-            let typeColor = '#059669';
-            let typeBg = '#ecfdf5';
-            let typeBorder = '#a7f3d0';
-            if (tx.transactionType === 'DEDUCTION') {
-              typeColor = '#dc2626';
-              typeBg = '#fef2f2';
-              typeBorder = '#fecaca';
-            } else if (tx.transactionType === 'REFUND') {
-              typeColor = '#2563eb';
-              typeBg = '#eff6ff';
-              typeBorder = '#bfdbfe';
-            } else if (tx.transactionType === 'ADJUSTMENT') {
-              typeColor = '#d97706';
-              typeBg = '#fffbeb';
-              typeBorder = '#fde68a';
-            }
-            const typePill = `<span style="background:${typeBg}; color:${typeColor}; border:1px solid ${typeBorder}; padding:2px 8px; border-radius:12px; font-size:0.7rem; font-weight:700;">${tx.transactionType}</span>`;
-
-            // 5. Category / Reason
-            const catLabel = (tx.category || '').replace(/_/g, ' ');
-            const reasonHtml = `
-              <div>
-                <span style="font-weight:600; font-size:0.8rem; color:var(--dark-slate);">${catLabel}</span>
-                ${tx.reason ? `<div style="font-size:0.72rem; color:var(--text-muted); max-width:200px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${tx.reason}">${tx.reason}</div>` : ''}
-              </div>`;
-
-            // 6. Amount
-            const amtPrefix = tx.transactionType === 'COLLECTION' ? '+' : '-';
-            const amtColor = tx.transactionType === 'COLLECTION' ? '#059669' : (tx.transactionType === 'REFUND' ? '#2563eb' : '#dc2626');
-            const amtHtml = `<span style="font-weight:700; color:${amtColor}; font-size:0.9rem;">${amtPrefix}₹${tx.amount.toLocaleString('en-IN')}</span>`;
-
-            // 7. Balance After
-            const balHtml = `<span style="font-weight:600; color:var(--dark-slate); font-size:0.85rem;">₹${tx.balanceAfter.toLocaleString('en-IN')}</span>`;
-
-            // 8. Mode / Ref
-            const modeHtml = `
-              <div style="font-size:0.75rem;">
-                <strong>${tx.paymentMode}</strong>
-                ${tx.referenceNumber ? `<div style="color:var(--text-muted); font-size:0.7rem; font-family:monospace;">Ref: ${tx.referenceNumber}</div>` : ''}
-              </div>`;
-
-            // 9. Status
-            let statusBadge = '';
-            if (tx.status === 'COMPLETED') {
-              statusBadge = `<span class="status-badge active" style="font-size:0.65rem;">COMPLETED</span>`;
-            } else if (tx.status === 'PENDING') {
-              statusBadge = `<span class="status-badge partially" style="font-size:0.65rem; background:#fef3c7; color:#b45309; border:1px solid #fde68a;">PENDING</span>`;
-            } else {
-              statusBadge = `<span class="status-badge inactive" style="font-size:0.65rem;">${tx.status}</span>`;
-            }
-
-            // 10. Date
-            const dtStr = tx.transactionDate ? formatStandardDate(tx.transactionDate) : '—';
-
-            // 11. Actions
-            let actionsHtml = `
-              <div style="display:flex; gap:6px; justify-content:center;">
-                <button class="btn btn-outline btn-sm" style="padding:4px 8px; font-size:0.75rem;" onclick="openStudentDepositHistoryModal(${tx.studentId})" title="View Student Deposit Ledger">
-                  <i data-lucide="history" style="width:13px; height:13px;"></i> Audit
-                </button>
-            `;
-            if (tx.status === 'PENDING' && tx.transactionType === 'REFUND') {
-              actionsHtml += `
-                <button class="btn btn-primary btn-sm" style="padding:4px 8px; font-size:0.75rem; background:#2563eb; border-color:#2563eb;" onclick="openProcessDepositRefundModal(${tx.id}, ${tx.studentId}, ${tx.amount})" title="Disburse Refund Now">
-                  <i data-lucide="check-circle" style="width:13px; height:13px;"></i> Disburse
-                </button>
-              `;
-            }
-            actionsHtml += `</div>`;
-
-            row.innerHTML = `
-              <td>${depNumHtml}</td>
-              <td>${sHtml}</td>
-              <td class="text-center">${roomHtml}</td>
-              <td class="text-center">${typePill}</td>
-              <td>${reasonHtml}</td>
-              <td class="text-right">${amtHtml}</td>
-              <td class="text-right">${balHtml}</td>
-              <td class="text-center">${modeHtml}</td>
-              <td class="text-center">${statusBadge}</td>
-              <td class="text-center" style="font-size:0.8rem;">${dtStr}</td>
-              <td class="text-center">${actionsHtml}</td>
-            `;
-            tableBody.appendChild(row);
-          });
-          if (typeof lucide !== 'undefined') lucide.createIcons();
+          window.cachedAdminDeposits = data.transactions;
+          renderAdminDepositsPage(1);
         }
       } catch (err) {
         console.error('fetchDepositLedger error:', err);
-        tableBody.innerHTML = '<tr><td colspan="11" style="text-align:center; padding:24px; color:#ef4444;">Failed to load deposit ledger. Please try again.</td></tr>';
+        tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:#ef4444;">Failed to load deposit ledger. Please try again.</td></tr>';
       }
     }
 
@@ -12205,13 +12533,136 @@
       return '<span style="color:#f59e0b; font-weight:600; font-size:0.75rem;">🟡 Medium</span>';
     }
 
+    let currentAdminComplaintsPage = 1;
+
+    function renderAdminComplaintsPage(page = 1) {
+      const tbody = document.getElementById('complaintsTableBody');
+      const mobileList = document.getElementById('complaintsMobileList');
+      if (!tbody) return;
+      currentAdminComplaintsPage = page;
+
+      const list = cachedAdminComplaints || [];
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:34px; color:var(--text-muted);">No complaints matching the current filters.</td></tr>';
+        if (mobileList) {
+          mobileList.innerHTML = '<div style="text-align:center; padding:28px; color:var(--text-muted); background:#f8fafc; border-radius:10px; border:1px dashed #cbd5e1;">No complaints matching the current filters.</div>';
+        }
+        if (typeof UiPagination !== 'undefined') {
+          UiPagination.render('complaintsPaginationBar', { total: 0, page: 1, totalPages: 1, startIdx: 0, endIdx: 0 }, renderAdminComplaintsPage);
+        }
+        return;
+      }
+
+      const meta = (typeof UiPagination !== 'undefined')
+        ? UiPagination.paginate(list, page, 15)
+        : { slice: list, page: 1, totalPages: 1, total: list.length, startIdx: 0, endIdx: list.length };
+
+      tbody.innerHTML = meta.slice.map(c => {
+        const ticketNo = escapeComplaintHtml(c.complaintnumber || c.complaintNumber || `CMP-${c.id}`);
+        const studentName = escapeComplaintHtml(c.studentname || c.studentName || 'Unknown Student');
+        const studentCid = escapeComplaintHtml(c.studentcustomid || c.studentCustomId || c.phone || '');
+        const roomNo = c.roomnumber || c.roomNumber;
+        const bedLbl = c.bedlabel || c.bedLabel || (c.bednumber || c.bedNumber ? `Bed ${c.bednumber || c.bedNumber}` : '');
+        const roomStr = roomNo ? `Room ${escapeComplaintHtml(roomNo)}${bedLbl ? ' • ' + escapeComplaintHtml(bedLbl) : ''}` : 'Unassigned';
+        const createdStr = formatISTDateTime(c.createdat || c.createdAt);
+        const categoryStr = escapeComplaintHtml(c.category || 'General');
+        const titleStr = escapeComplaintHtml(c.title || c.category || 'Maintenance Issue');
+        const descStr = escapeComplaintHtml(c.description || '');
+        const imgUrl = c.imageurl || c.imageUrl;
+        const assignedTo = c.assignedto || c.assignedTo;
+        const assignedPhone = c.assignedphone || c.assignedPhone;
+        const repairCost = parseFloat(c.repaircost ?? c.repairCost ?? 0) || 0;
+        const costPaidBy = escapeComplaintHtml(c.costpaidby || c.costPaidBy || 'Hostel');
+
+        return `
+          <tr style="border-bottom:1px solid #f1f5f9;">
+            <td style="padding:12px 14px; vertical-align:middle;">
+              <div style="font-family:monospace; font-weight:800; color:var(--primary-deep); cursor:pointer;" onclick="openViewComplaintModal(${c.id})">${ticketNo}</div>
+              <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">${createdStr}</div>
+              <div style="margin-top:3px;">${getComplaintPriorityBadgeHtml(c.priority)}</div>
+            </td>
+            <td style="padding:12px 14px; vertical-align:middle;">
+              <div style="font-weight:700; color:var(--primary-deep); font-size:0.86rem;">${studentName}</div>
+              <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">${studentCid}</div>
+              <div style="font-size:0.74rem; color:#334155; font-weight:600; margin-top:2px;">${roomStr}</div>
+            </td>
+            <td style="padding:12px 14px; vertical-align:middle;">
+              <div style="font-size:0.7rem; font-weight:700; color:#2563eb; text-transform:uppercase; margin-bottom:2px;">${categoryStr}</div>
+              <div style="font-weight:600; font-size:0.84rem; color:#1e293b;">${titleStr}</div>
+              <div style="font-size:0.76rem; color:#475569;" title="${descStr}">${descStr.length > 90 ? descStr.slice(0, 90) + '...' : descStr}</div>
+              ${imgUrl ? `<div style="margin-top:4px;"><a href="${escapeComplaintHtml(imgUrl)}" target="_blank" style="font-size:0.73rem; color:#2563eb; text-decoration:none; font-weight:600;">📎 View Attachment</a></div>` : ''}
+            </td>
+            <td style="padding:12px 14px; vertical-align:middle;">
+              ${assignedTo
+                ? `<div style="font-weight:600; font-size:0.82rem; color:#0f172a;">${escapeComplaintHtml(assignedTo)}</div>
+                   <div style="font-size:0.72rem; color:var(--text-muted);">${escapeComplaintHtml(assignedPhone || '')}</div>`
+                : '<span style="font-size:0.78rem; color:#94a3b8; font-style:italic;">Unassigned</span>'
+              }
+              <div style="margin-top:4px; font-weight:700; font-size:0.8rem; color:${repairCost > 0 ? '#059669' : '#64748b'};">₹${repairCost.toLocaleString('en-IN')} <span style="font-weight:500; font-size:0.72rem; color:var(--text-muted);">(${costPaidBy})</span></div>
+            </td>
+            <td style="padding:12px 14px; text-align:center; vertical-align:middle;">
+              ${getComplaintStatusBadgeHtml(c.status)}
+            </td>
+            <td style="padding:12px 14px; text-align:right; vertical-align:middle;">
+              <div style="display:flex; gap:5px; justify-content:flex-end; flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:0.74rem;" onclick="openViewComplaintModal(${c.id})">View</button>
+                <button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:0.74rem; color:#2563eb; border-color:#bfdbfe;" onclick="openAssignStaffModal(${c.id})">Assign</button>
+                <button type="button" class="btn btn-primary" style="padding:4px 8px; font-size:0.74rem;" onclick="openUpdateStatusModal(${c.id})">Update</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      if (mobileList) {
+        mobileList.innerHTML = meta.slice.map(c => {
+          const ticketNo = escapeComplaintHtml(c.complaintnumber || c.complaintNumber || `CMP-${c.id}`);
+          const studentName = escapeComplaintHtml(c.studentname || c.studentName || 'Unknown Student');
+          const roomNo = c.roomnumber || c.roomNumber;
+          const roomStr = roomNo ? `Room ${escapeComplaintHtml(roomNo)}` : 'Unassigned';
+          const categoryStr = escapeComplaintHtml(c.category || 'General');
+          const titleStr = escapeComplaintHtml(c.title || c.category || 'Maintenance Issue');
+          const assignedTo = c.assignedto || c.assignedTo || 'Unassigned';
+          const repairCost = parseFloat(c.repaircost ?? c.repairCost ?? 0) || 0;
+          return `
+            <div class="ui-mobile-card">
+              <div class="ui-mc-head">
+                <div>
+                  <div class="ui-mc-title">${ticketNo} &bull; ${studentName}</div>
+                  <div class="ui-mc-sub">${categoryStr} · ${roomStr}</div>
+                </div>
+                ${getComplaintStatusBadgeHtml(c.status)}
+              </div>
+              <div style="font-size:0.84rem; font-weight:600; color:#1e293b; margin-bottom:8px;">${titleStr}</div>
+              <div class="ui-mc-grid">
+                <div><div class="ui-mc-label">Priority</div><div class="ui-mc-val">${getComplaintPriorityBadgeHtml(c.priority)}</div></div>
+                <div><div class="ui-mc-label">Staff</div><div class="ui-mc-val">${escapeComplaintHtml(assignedTo)}</div></div>
+                <div><div class="ui-mc-label">Repair Cost</div><div class="ui-mc-val">₹${repairCost.toLocaleString('en-IN')}</div></div>
+                <div><div class="ui-mc-label">Created</div><div class="ui-mc-val">${formatISTDateTime(c.createdat || c.createdAt)}</div></div>
+              </div>
+              <div class="ui-mc-actions">
+                <button type="button" class="btn btn-outline btn-sm" onclick="openViewComplaintModal(${c.id})">View</button>
+                <button type="button" class="btn btn-outline btn-sm" style="color:#2563eb; border-color:#bfdbfe;" onclick="openAssignStaffModal(${c.id})">Assign</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="openUpdateStatusModal(${c.id})">Update</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (typeof UiPagination !== 'undefined') {
+        UiPagination.render('complaintsPaginationBar', meta, renderAdminComplaintsPage);
+      }
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
     async function fetchComplaintsManagement(silent = false) {
       const token = localStorage.getItem('token');
       const tbody = document.getElementById('complaintsTableBody');
       if (!token) return;
 
       if (tbody && !silent) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:30px; color:var(--text-muted);">Loading complaints ledger...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:30px; color:var(--text-muted);">Loading complaints ledger...</td></tr>';
       }
 
       const search = document.getElementById('cpSearchInput')?.value?.trim() || '';
@@ -12240,83 +12691,16 @@
         if (!tbody) return;
 
         if (!listData || !listData.success) {
-          tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:30px; color:#ef4444;">${escapeComplaintHtml(listData?.message || 'Failed to load complaints.')}</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:30px; color:#ef4444;">${escapeComplaintHtml(listData?.message || 'Failed to load complaints.')}</td></tr>`;
           return;
         }
 
         cachedAdminComplaints = listData.complaints || [];
-
-        if (cachedAdminComplaints.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:34px; color:var(--text-muted);">No complaints matching the current filters.</td></tr>';
-          return;
-        }
-
-        tbody.innerHTML = cachedAdminComplaints.map(c => {
-          const ticketNo = escapeComplaintHtml(c.complaintnumber || c.complaintNumber || `CMP-${c.id}`);
-          const studentName = escapeComplaintHtml(c.studentname || c.studentName || 'Unknown Student');
-          const studentCid = escapeComplaintHtml(c.studentcustomid || c.studentCustomId || c.phone || '');
-          const roomNo = c.roomnumber || c.roomNumber;
-          const bedLbl = c.bedlabel || c.bedLabel || (c.bednumber || c.bedNumber ? `Bed ${c.bednumber || c.bedNumber}` : '');
-          const roomStr = roomNo ? `Room ${escapeComplaintHtml(roomNo)}${bedLbl ? ' • ' + escapeComplaintHtml(bedLbl) : ''}` : 'Unassigned';
-          const createdStr = formatISTDateTime(c.createdat || c.createdAt);
-          const categoryStr = escapeComplaintHtml(c.category || 'General');
-          const titleStr = escapeComplaintHtml(c.title || c.category || 'Maintenance Issue');
-          const descStr = escapeComplaintHtml(c.description || '');
-          const imgUrl = c.imageurl || c.imageUrl;
-          const assignedTo = c.assignedto || c.assignedTo;
-          const assignedPhone = c.assignedphone || c.assignedPhone;
-          const repairCost = parseFloat(c.repaircost ?? c.repairCost ?? 0) || 0;
-          const costPaidBy = escapeComplaintHtml(c.costpaidby || c.costPaidBy || 'Hostel');
-
-          return `
-            <tr style="border-bottom:1px solid #f1f5f9;">
-              <td style="padding:12px 14px; font-family:monospace; font-weight:800; color:var(--primary-deep); cursor:pointer;" onclick="openViewComplaintModal(${c.id})">
-                ${ticketNo}
-              </td>
-              <td style="padding:12px 14px;">
-                <div style="font-size:0.8rem; color:var(--dark-slate); font-weight:600;">${createdStr}</div>
-                <div style="margin-top:3px;">${getComplaintPriorityBadgeHtml(c.priority)}</div>
-              </td>
-              <td style="padding:12px 14px;">
-                <div style="font-weight:700; color:var(--primary-deep); font-size:0.88rem;">${studentName}</div>
-                <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">${studentCid} &bull; ${roomStr}</div>
-              </td>
-              <td style="padding:12px 14px;">
-                <div style="font-size:0.72rem; font-weight:700; color:#2563eb; text-transform:uppercase; margin-bottom:2px;">${categoryStr}</div>
-                <div style="font-weight:600; font-size:0.85rem; color:#1e293b;">${titleStr}</div>
-                <div style="font-size:0.78rem; color:#475569; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${descStr}">${descStr}</div>
-                ${imgUrl ? `<div style="margin-top:4px;"><a href="${escapeComplaintHtml(imgUrl)}" target="_blank" style="font-size:0.74rem; color:#2563eb; text-decoration:none; font-weight:600;">📎 View Attachment</a></div>` : ''}
-              </td>
-              <td style="padding:12px 14px; text-align:center;">
-                ${getComplaintStatusBadgeHtml(c.status)}
-              </td>
-              <td style="padding:12px 14px;">
-                ${assignedTo
-                  ? `<div style="font-weight:600; font-size:0.84rem; color:#0f172a;">${escapeComplaintHtml(assignedTo)}</div>
-                     <div style="font-size:0.74rem; color:var(--text-muted);">${escapeComplaintHtml(assignedPhone || '')}</div>`
-                  : '<span style="font-size:0.8rem; color:#94a3b8; font-style:italic;">Unassigned</span>'
-                }
-              </td>
-              <td style="padding:12px 14px; text-align:right;">
-                <div style="font-weight:700; color:${repairCost > 0 ? '#059669' : '#64748b'};">₹${repairCost.toLocaleString('en-IN')}</div>
-                <div style="font-size:0.72rem; color:var(--text-muted);">${costPaidBy}</div>
-              </td>
-              <td style="padding:12px 14px; text-align:right;">
-                <div style="display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap;">
-                  <button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem;" onclick="openViewComplaintModal(${c.id})">View</button>
-                  <button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem; color:#2563eb; border-color:#bfdbfe;" onclick="openAssignStaffModal(${c.id})">Assign</button>
-                  <button type="button" class="btn btn-primary" style="padding:4px 8px; font-size:0.75rem;" onclick="openUpdateStatusModal(${c.id})">Update</button>
-                </div>
-              </td>
-            </tr>
-          `;
-        }).join('');
-
-        if (typeof lucide !== 'undefined') lucide.createIcons();
+        renderAdminComplaintsPage(1);
       } catch (err) {
         console.error('fetchComplaintsManagement error:', err);
         if (tbody) {
-          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:30px; color:#ef4444;">Failed to load complaints from server.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:30px; color:#ef4444;">Failed to load complaints from server.</td></tr>';
         }
       }
     }
@@ -13471,36 +13855,60 @@
         return;
       }
       container.innerHTML = `
-        <table class="data-table" style="font-size:0.8rem; min-width:680px;">
-          <thead>
-            <tr>
-              <th>Version</th>
-              <th>Merchant &amp; UPI ID</th>
-              <th>Status</th>
-              <th>Activated At</th>
-              <th>Deactivated At</th>
-              <th>Linked Payments</th>
-              <th style="text-align:right;">Controls</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${history.map(h => `
+        <div class="ui-desktop-only table-responsive">
+          <table class="data-table" style="font-size:0.8rem; width:100%;">
+            <thead>
               <tr>
-                <td><strong>v${h.versionNumber}</strong></td>
-                <td>${escapeQrHtml(h.merchantName)} <div style="font-family:monospace; color:var(--text-muted);">${escapeQrHtml(h.upiId || '—')}</div></td>
-                <td>${h.isActive ? '<span class="status-badge active">ACTIVE</span>' : '<span class="status-badge inactive">DEACTIVATED</span>'}</td>
-                <td style="white-space:nowrap;">${h.activatedAt ? formatStandardDateTime(h.activatedAt) : '—'}</td>
-                <td style="white-space:nowrap;">${h.deactivatedAt ? formatStandardDateTime(h.deactivatedAt) : '—'}</td>
-                <td>${h.linkedSubmissionsCount || 0}</td>
-                <td style="text-align:right;">
-                  <button type="button" class="btn btn-outline btn-sm" style="padding:4px 10px; font-size:0.74rem;" onclick="toggleAdminQrVersion(${h.id}, ${!h.isActive})">
-                    ${h.isActive ? 'Deactivate' : 'Activate'}
-                  </button>
-                </td>
+                <th>Version &amp; Merchant</th>
+                <th>Status &amp; Links</th>
+                <th>Activated</th>
+                <th>Deactivated</th>
+                <th style="text-align:right;">Controls</th>
               </tr>
-            `).join('')}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              ${history.map(h => `
+                <tr>
+                  <td>
+                    <strong>v${h.versionNumber}</strong> &bull; ${escapeQrHtml(h.merchantName)}
+                    <div style="font-family:monospace; color:var(--text-muted); font-size:0.74rem;">${escapeQrHtml(h.upiId || '—')}</div>
+                  </td>
+                  <td>
+                    ${h.isActive ? '<span class="status-badge active">ACTIVE</span>' : '<span class="status-badge inactive">DEACTIVATED</span>'}
+                    <div style="font-size:0.72rem; color:var(--text-muted); margin-top:3px;">${h.linkedSubmissionsCount || 0} linked payment(s)</div>
+                  </td>
+                  <td style="font-size:0.76rem;">${h.activatedAt ? formatStandardDateTime(h.activatedAt) : '—'}</td>
+                  <td style="font-size:0.76rem;">${h.deactivatedAt ? formatStandardDateTime(h.deactivatedAt) : '—'}</td>
+                  <td style="text-align:right;">
+                    <button type="button" class="btn btn-outline btn-sm" style="padding:4px 10px; font-size:0.74rem;" onclick="toggleAdminQrVersion(${h.id}, ${!h.isActive})">
+                      ${h.isActive ? 'Deactivate' : 'Activate'}
+                    </button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div class="ui-mobile-only">
+          ${history.map(h => `
+            <div class="ui-mobile-card">
+              <div class="ui-mc-head">
+                <div>
+                  <div class="ui-mc-title">v${h.versionNumber} &bull; ${escapeQrHtml(h.merchantName)}</div>
+                  <div class="ui-mc-sub" style="font-family:monospace;">${escapeQrHtml(h.upiId || '—')}</div>
+                </div>
+                ${h.isActive ? '<span class="status-badge active">ACTIVE</span>' : '<span class="status-badge inactive">DEACTIVATED</span>'}
+              </div>
+              <div class="ui-mc-grid">
+                <div><div class="ui-mc-label">Activated</div><div class="ui-mc-val">${h.activatedAt ? formatStandardDateTime(h.activatedAt) : '—'}</div></div>
+                <div><div class="ui-mc-label">Linked Payments</div><div class="ui-mc-val">${h.linkedSubmissionsCount || 0}</div></div>
+              </div>
+              <div class="ui-mc-actions">
+                <button type="button" class="btn btn-outline btn-sm" onclick="toggleAdminQrVersion(${h.id}, ${!h.isActive})">${h.isActive ? 'Deactivate' : 'Activate'}</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
       `;
     }
 
@@ -13670,6 +14078,153 @@
       qrSearchDebounce = setTimeout(() => fetchAdminQrSubmissions(), 300);
     }
 
+    let currentAdminQrPage = 1;
+
+    function renderAdminQrPage(page = 1) {
+      const tbody = document.querySelector('#qrVerificationTable tbody');
+      const mobileList = document.getElementById('qrVerificationMobileList');
+      if (!tbody) return;
+      currentAdminQrPage = page;
+
+      const list = cachedQrSubmissions || [];
+      if (list.length === 0) {
+        const hasFilter = (activeQrSubStatusFilter && activeQrSubStatusFilter !== 'all') || (qrSubSearchQuery && qrSubSearchQuery.trim() !== '');
+        const emptyActionsHtml = `
+          <div class="qr-empty-actions">
+            ${hasFilter ? `<button type="button" class="btn btn-primary btn-sm" onclick="resetQrSubmissionFilters()" style="display:inline-flex; align-items:center; gap:5px;"><i data-lucide="rotate-ccw" style="width:13px; height:13px;"></i> Reset Filters</button>` : ''}
+            <button type="button" class="btn btn-outline btn-sm" onclick="fetchAdminQrSubmissions()" style="display:inline-flex; align-items:center; gap:5px;"><i data-lucide="refresh-cw" style="width:13px; height:13px;"></i> Refresh Receipts</button>
+          </div>
+        `;
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6">
+              <div class="qr-empty-state">
+                <i data-lucide="inbox" style="width:28px; height:28px; opacity:0.45;"></i>
+                <div style="font-weight:700; color:var(--dark-slate); font-size:0.9rem;">No student payment receipts found for this filter.</div>
+                <div style="font-size:0.78rem; color:var(--text-muted);">
+                  ${hasFilter ? 'Try clearing active status or search filters to view all submitted receipts.' : 'Submitted student QR/UPI receipts will appear here for review.'}
+                </div>
+                ${emptyActionsHtml}
+              </div>
+            </td>
+          </tr>
+        `;
+        if (mobileList) {
+          mobileList.innerHTML = `
+            <div class="qr-empty-state" style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px; padding:24px;">
+              <div style="font-weight:700; color:var(--dark-slate); font-size:0.9rem;">No student payment receipts found for this filter.</div>
+              ${emptyActionsHtml}
+            </div>
+          `;
+        }
+        if (typeof UiPagination !== 'undefined') {
+          UiPagination.render('qrVerificationPaginationBar', { total: 0, page: 1, totalPages: 1, startIdx: 0, endIdx: 0 }, renderAdminQrPage);
+        }
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+        return;
+      }
+
+      const meta = (typeof UiPagination !== 'undefined')
+        ? UiPagination.paginate(list, page, 15)
+        : { slice: list, page: 1, totalPages: 1, total: list.length, startIdx: 0, endIdx: list.length };
+
+      tbody.innerHTML = meta.slice.map(sub => {
+        const subDt = sub.submittedAt ? formatStandardDateTime(sub.submittedAt) : '—';
+        const payDt = sub.paymentDate ? formatStandardDate(sub.paymentDate) : '—';
+        const isApproved = sub.status === 'APPROVED';
+        const remarksText = sub.adminRemarks ? escapeQrHtml(sub.adminRemarks) : (sub.notes ? `Student Note: ${escapeQrHtml(sub.notes)}` : '—');
+        const reviewerText = sub.reviewedBy ? `By ${escapeQrHtml(sub.reviewedBy)}` : 'Awaiting Review';
+
+        return `
+          <tr>
+            <td>
+              <div style="font-family:monospace; font-weight:700; color:var(--primary-deep); font-size:0.78rem;">${escapeQrHtml(sub.submissionNumber)}</div>
+              <div style="font-size:0.73rem; color:var(--text-muted); margin-top:2px;">${subDt}</div>
+              <div style="margin-top:5px; padding-top:4px; border-top:1px dashed #e2e8f0;">
+                <span style="font-weight:700; font-size:0.78rem; color:var(--dark-slate);">${escapeQrHtml(sub.billingMonth || 'Hostel Fee')}</span>
+                <span style="display:block; font-size:0.71rem; color:var(--text-muted); font-family:monospace;">${escapeQrHtml(sub.invoiceNumber || 'Direct / Custom')}</span>
+              </div>
+            </td>
+            <td>
+              <div style="font-weight:700; color:var(--dark-slate); font-size:0.84rem;">${escapeQrHtml(sub.studentName || 'Student')}</div>
+              <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">${escapeQrHtml(sub.studentCustomId || 'ID Pending')}</div>
+              <div style="margin-top:4px;">
+                ${sub.roomNumber
+                  ? `<span style="display:inline-block; background:#eff6ff; color:#1d4ed8; border:1px solid #dbeafe; padding:2px 7px; border-radius:6px; font-size:0.72rem; font-weight:600;">Room ${escapeQrHtml(sub.roomNumber)}</span>`
+                  : `<span style="display:inline-block; background:#f1f5f9; color:#64748b; padding:2px 7px; border-radius:6px; font-size:0.72rem;">Unassigned</span>`}
+              </div>
+            </td>
+            <td>
+              <div style="font-weight:800; color:#059669; font-size:0.88rem;">Claimed: ₹${Number(sub.amount || 0).toLocaleString('en-IN')}</div>
+              ${sub.expectedAmount != null && Math.abs(sub.expectedAmount - sub.amount) >= 0.01 ? `<div style="font-size:0.72rem; color:#dc2626; font-weight:700;">Expected: ₹${Number(sub.expectedAmount).toLocaleString('en-IN')}</div>` : ''}
+              <div style="font-size:0.73rem; color:var(--text-muted); margin-top:2px;">Paid: ${payDt}</div>
+              ${sub.referenceNumber ? `<div style="font-size:0.72rem; font-family:monospace; color:#0f172a; margin-top:2px;"><strong>Confirmed UTR:</strong> ${escapeQrHtml(sub.referenceNumber)}</div>` : ''}
+              ${sub.ocrExtractedUtr ? `<div style="font-size:0.7rem; font-family:monospace; color:#475569;">OCR UTR: ${escapeQrHtml(sub.ocrExtractedUtr)}</div>` : ''}
+              ${sub.fraudFlags && sub.fraudFlags.length > 0 ? `<div style="display:inline-block; font-size:0.68rem; background:#fee2e2; color:#991b1b; padding:2px 6px; border-radius:4px; margin-top:4px; font-weight:700;">⚠ ${sub.fraudFlags.length} Alert(s)</div>` : ''}
+            </td>
+            <td>
+              <div style="margin-bottom:5px;">${getQrStatusBadgeHtml(sub.status, sub.statusLabel)}</div>
+              <div style="font-size:0.72rem; font-weight:600; color:var(--text-muted);">${reviewerText}</div>
+              <div style="font-size:0.77rem; color:var(--dark-slate); margin-top:3px; line-height:1.35;">${remarksText}</div>
+            </td>
+            <td style="text-align:center;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="openQrReviewModal(${sub.id})" style="padding:5px 10px; font-size:0.75rem; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;">
+                <i data-lucide="eye" style="width:13px; height:13px;"></i> View Receipt
+              </button>
+            </td>
+            <td style="text-align:center;">
+              <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap;">
+                ${!isApproved ? `
+                  <button type="button" class="btn btn-primary btn-sm" style="padding:5px 11px; font-size:0.74rem; background:#059669; border-color:#059669; white-space:nowrap;" onclick="openQrReviewModal(${sub.id})">
+                    Verify / Review
+                  </button>
+                ` : ''}
+                ${isApproved && sub.officialReceiptNumber ? `
+                  <button type="button" class="btn btn-outline btn-sm" style="padding:5px 10px; font-size:0.74rem; color:#2563eb; border-color:#93c5fd; white-space:nowrap; display:inline-flex; align-items:center; gap:4px;" onclick="downloadAdminReceiptPdf('${escapeQrHtml(sub.officialReceiptNumber)}')">
+                    <i data-lucide="file-text" style="width:13px; height:13px;"></i> ${escapeQrHtml(sub.officialReceiptNumber)}
+                  </button>
+                ` : ''}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      if (mobileList) {
+        mobileList.innerHTML = meta.slice.map(sub => {
+          const payDt = sub.paymentDate ? formatStandardDate(sub.paymentDate) : '—';
+          const isApproved = sub.status === 'APPROVED';
+          return `
+            <div class="ui-mobile-card">
+              <div class="ui-mc-head">
+                <div>
+                  <div class="ui-mc-title">${escapeQrHtml(sub.studentName || 'Student')}</div>
+                  <div class="ui-mc-sub">${escapeQrHtml(sub.submissionNumber)} &bull; ${escapeQrHtml(sub.billingMonth || 'Hostel Fee')}</div>
+                </div>
+                ${getQrStatusBadgeHtml(sub.status, sub.statusLabel)}
+              </div>
+              <div class="ui-mc-grid">
+                <div><div class="ui-mc-label">Amount</div><div class="ui-mc-val" style="color:#059669;">₹${Number(sub.amount || 0).toLocaleString('en-IN')}</div></div>
+                <div><div class="ui-mc-label">Paid Date</div><div class="ui-mc-val">${payDt}</div></div>
+                <div><div class="ui-mc-label">UTR</div><div class="ui-mc-val" style="font-family:monospace;">${escapeQrHtml(sub.referenceNumber || sub.ocrExtractedUtr || '—')}</div></div>
+                <div><div class="ui-mc-label">Room</div><div class="ui-mc-val">${sub.roomNumber ? `Room ${escapeQrHtml(sub.roomNumber)}` : 'Unassigned'}</div></div>
+              </div>
+              <div class="ui-mc-actions">
+                <button type="button" class="btn btn-outline btn-sm" onclick="openQrReviewModal(${sub.id})">View Receipt</button>
+                ${!isApproved ? `<button type="button" class="btn btn-primary btn-sm" style="background:#059669; border-color:#059669;" onclick="openQrReviewModal(${sub.id})">Verify / Review</button>` : ''}
+                ${isApproved && sub.officialReceiptNumber ? `<button type="button" class="btn btn-outline btn-sm" style="color:#2563eb; border-color:#93c5fd;" onclick="downloadAdminReceiptPdf('${escapeQrHtml(sub.officialReceiptNumber)}')">PDF Receipt</button>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (typeof UiPagination !== 'undefined') {
+        UiPagination.render('qrVerificationPaginationBar', meta, renderAdminQrPage);
+      }
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
     async function fetchAdminQrSubmissions(silent = false) {
       const token = localStorage.getItem('token');
       const tbody = document.querySelector('#qrVerificationTable tbody');
@@ -13692,92 +14247,7 @@
         }
         updateQrBadgeAndStats(data.summary);
         cachedQrSubmissions = data.submissions || [];
-
-        if (cachedQrSubmissions.length === 0) {
-          const hasFilter = (activeQrSubStatusFilter && activeQrSubStatusFilter !== 'all') || (qrSubSearchQuery && qrSubSearchQuery.trim() !== '');
-          tbody.innerHTML = `
-            <tr>
-              <td colspan="6">
-                <div class="qr-empty-state">
-                  <i data-lucide="inbox" style="width:28px; height:28px; opacity:0.45;"></i>
-                  <div style="font-weight:700; color:var(--dark-slate); font-size:0.9rem;">No student payment receipts found for this filter.</div>
-                  <div style="font-size:0.78rem; color:var(--text-muted);">
-                    ${hasFilter ? 'Try clearing active status or search filters to view all submitted receipts.' : 'Submitted student QR/UPI receipts will appear here for review.'}
-                  </div>
-                  <div class="qr-empty-actions">
-                    ${hasFilter ? `<button type="button" class="btn btn-primary btn-sm" onclick="resetQrSubmissionFilters()" style="display:inline-flex; align-items:center; gap:5px;"><i data-lucide="rotate-ccw" style="width:13px; height:13px;"></i> Reset Filters</button>` : ''}
-                    <button type="button" class="btn btn-outline btn-sm" onclick="fetchAdminQrSubmissions()" style="display:inline-flex; align-items:center; gap:5px;"><i data-lucide="refresh-cw" style="width:13px; height:13px;"></i> Refresh Receipts</button>
-                  </div>
-                </div>
-              </td>
-            </tr>
-          `;
-          if (typeof lucide !== 'undefined') lucide.createIcons();
-          return;
-        }
-
-        tbody.innerHTML = cachedQrSubmissions.map(sub => {
-          const subDt = sub.submittedAt ? formatStandardDateTime(sub.submittedAt) : '—';
-          const payDt = sub.paymentDate ? formatStandardDate(sub.paymentDate) : '—';
-          const isApproved = sub.status === 'APPROVED';
-          const remarksText = sub.adminRemarks ? escapeQrHtml(sub.adminRemarks) : (sub.notes ? `Student Note: ${escapeQrHtml(sub.notes)}` : '—');
-          const reviewerText = sub.reviewedBy ? `By ${escapeQrHtml(sub.reviewedBy)}` : 'Awaiting Review';
-
-          return `
-            <tr>
-              <td>
-                <div style="font-family:monospace; font-weight:700; color:var(--primary-deep); font-size:0.78rem;">${escapeQrHtml(sub.submissionNumber)}</div>
-                <div style="font-size:0.73rem; color:var(--text-muted); margin-top:2px; white-space:nowrap;">${subDt}</div>
-                <div style="margin-top:5px; padding-top:4px; border-top:1px dashed #e2e8f0;">
-                  <span style="font-weight:700; font-size:0.78rem; color:var(--dark-slate);">${escapeQrHtml(sub.billingMonth || 'Hostel Fee')}</span>
-                  <span style="display:block; font-size:0.71rem; color:var(--text-muted); font-family:monospace;">${escapeQrHtml(sub.invoiceNumber || 'Direct / Custom')}</span>
-                </div>
-              </td>
-              <td>
-                <div style="font-weight:700; color:var(--dark-slate); font-size:0.84rem;">${escapeQrHtml(sub.studentName || 'Student')}</div>
-                <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">${escapeQrHtml(sub.studentCustomId || 'ID Pending')}</div>
-                <div style="margin-top:4px;">
-                  ${sub.roomNumber
-                    ? `<span style="display:inline-block; background:#eff6ff; color:#1d4ed8; border:1px solid #dbeafe; padding:2px 7px; border-radius:6px; font-size:0.72rem; font-weight:600;">Room ${escapeQrHtml(sub.roomNumber)}</span>`
-                    : `<span style="display:inline-block; background:#f1f5f9; color:#64748b; padding:2px 7px; border-radius:6px; font-size:0.72rem;">Unassigned</span>`}
-                </div>
-              </td>
-              <td>
-                <div style="font-weight:800; color:#059669; font-size:0.88rem;">Claimed: ₹${Number(sub.amount || 0).toLocaleString('en-IN')}</div>
-                ${sub.expectedAmount != null && Math.abs(sub.expectedAmount - sub.amount) >= 0.01 ? `<div style="font-size:0.72rem; color:#dc2626; font-weight:700;">Expected: ₹${Number(sub.expectedAmount).toLocaleString('en-IN')}</div>` : ''}
-                <div style="font-size:0.73rem; color:var(--text-muted); margin-top:2px; white-space:nowrap;">Paid: ${payDt}</div>
-                ${sub.referenceNumber ? `<div style="font-size:0.72rem; font-family:monospace; color:#0f172a; margin-top:2px;"><strong>Confirmed UTR:</strong> ${escapeQrHtml(sub.referenceNumber)}</div>` : ''}
-                ${sub.ocrExtractedUtr ? `<div style="font-size:0.7rem; font-family:monospace; color:#475569;">OCR UTR: ${escapeQrHtml(sub.ocrExtractedUtr)}</div>` : ''}
-                ${sub.fraudFlags && sub.fraudFlags.length > 0 ? `<div style="display:inline-block; font-size:0.68rem; background:#fee2e2; color:#991b1b; padding:2px 6px; border-radius:4px; margin-top:4px; font-weight:700;">⚠ ${sub.fraudFlags.length} Alert(s)</div>` : ''}
-              </td>
-              <td>
-                <div style="margin-bottom:5px;">${getQrStatusBadgeHtml(sub.status, sub.statusLabel)}</div>
-                <div style="font-size:0.72rem; font-weight:600; color:var(--text-muted);">${reviewerText}</div>
-                <div style="font-size:0.77rem; color:var(--dark-slate); margin-top:3px; line-height:1.35;">${remarksText}</div>
-              </td>
-              <td style="text-align:center;">
-                <button type="button" class="btn btn-outline btn-sm" onclick="openQrReviewModal(${sub.id})" style="padding:5px 10px; font-size:0.75rem; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;">
-                  <i data-lucide="eye" style="width:13px; height:13px;"></i> View Receipt
-                </button>
-              </td>
-              <td style="text-align:center;">
-                <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap;">
-                  ${!isApproved ? `
-                    <button type="button" class="btn btn-primary btn-sm" style="padding:5px 11px; font-size:0.74rem; background:#059669; border-color:#059669; white-space:nowrap;" onclick="openQrReviewModal(${sub.id})">
-                      Verify / Review
-                    </button>
-                  ` : ''}
-                  ${isApproved && sub.officialReceiptNumber ? `
-                    <button type="button" class="btn btn-outline btn-sm" style="padding:5px 10px; font-size:0.74rem; color:#2563eb; border-color:#93c5fd; white-space:nowrap; display:inline-flex; align-items:center; gap:4px;" onclick="downloadAdminReceiptPdf('${escapeQrHtml(sub.officialReceiptNumber)}')">
-                      <i data-lucide="file-text" style="width:13px; height:13px;"></i> ${escapeQrHtml(sub.officialReceiptNumber)}
-                    </button>
-                  ` : ''}
-                </div>
-              </td>
-            </tr>
-          `;
-        }).join('');
-        if (typeof lucide !== 'undefined') lucide.createIcons();
+        renderAdminQrPage(1);
       } catch (err) {
         tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:#dc2626;">Error loading submitted payment receipts.</td></tr>';
       }
