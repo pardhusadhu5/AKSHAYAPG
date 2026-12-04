@@ -472,30 +472,33 @@
       <div style="display:flex; align-items:center; gap:16px;">
         <!-- Student In-App Notification Center -->
         <div style="position:relative;">
-          <button id="studentNotiBtn" style="background:none; border:none; color:var(--dark-slate); cursor:pointer; position:relative; padding:8px; display:flex; align-items:center; justify-content:center; border-radius:8px; transition:all 0.2s;" aria-label="Notifications">
+          <button type="button" id="studentNotiBtn" aria-haspopup="true" aria-expanded="false" style="background:none; border:none; color:var(--dark-slate); cursor:pointer; position:relative; padding:8px; display:flex; align-items:center; justify-content:center; border-radius:8px; transition:all 0.2s;" aria-label="Notifications">
             <i data-lucide="bell" style="width:22px; height:22px;"></i>
-            <span id="studentNotiBadge" style="position:absolute; top:-2px; right:-2px; background:#ef4444; color:white; font-size:0.65rem; font-weight:700; width:18px; height:18px; border-radius:50%; display:none; align-items:center; justify-content:center; border:2px solid white;">0</span>
+            <span id="studentNotiBadge" style="position:absolute; top:-2px; right:-2px; background:#ef4444; color:white; font-size:0.65rem; font-weight:700; min-width:18px; height:18px; padding:0 4px; border-radius:999px; display:none; align-items:center; justify-content:center; border:2px solid white; box-sizing:border-box;">0</span>
           </button>
           
           <!-- Student Notification Dropdown -->
           <div id="studentNotiDropdown" style="position:absolute; right:0; top:44px; width:340px; max-width:90vw; background:white; border-radius:12px; box-shadow:0 10px 25px rgba(0,0,0,0.15); border:1px solid #e2e8f0; padding:16px; display:none; flex-direction:column; gap:10px; z-index:1000;">
             <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #f1f5f9; padding-bottom:8px;">
-              <h4 style="margin:0; font-weight:800; font-size:0.95rem; color:#0f172a;">Notifications</h4>
-              <button onclick="markAllStudentNotisRead()" style="background:none; border:none; color:#004D47; font-size:0.75rem; cursor:pointer; font-weight:700;">Mark all read</button>
+              <div>
+                <h4 style="margin:0; font-weight:800; font-size:0.95rem; color:#0f172a;">Notifications</h4>
+                <span id="studentNotiSubCount" style="font-size:0.72rem; color:#64748B;">0 unread alerts</span>
+              </div>
+              <button type="button" onclick="markAllStudentNotisRead()" style="background:none; border:none; color:#004D47; font-size:0.75rem; cursor:pointer; font-weight:700;">Mark all read</button>
             </div>
             <div id="studentNotiList" style="max-height:360px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;">
-              <div style="text-align:center; padding:16px; color:#64748B; font-size:0.85rem;">No new notifications</div>
+              <div style="text-align:center; padding:16px; color:#64748B; font-size:0.85rem;">Loading alerts...</div>
             </div>
           </div>
         </div>
 
-        <div class="user-profile-badge">
+        <button type="button" class="user-profile-badge" onclick="switchPanel('settingsPanel')" title="Open Profile Settings" style="background:transparent; border:none; cursor:pointer; text-align:left;">
           <img src="" alt="avatar" class="upb-avatar-img" id="headerAvatar">
           <div class="upb-info">
             <h4 id="profileName">Loading...</h4>
             <span id="profileRole">Student</span>
           </div>
-        </div>
+        </button>
       </div>
     </header>
 
@@ -3715,12 +3718,165 @@
       });
     });
 
+    // Student Notification Center (Phase 4)
+    async function fetchStudentNotifications() {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+      try {
+        const res = await fetch('/api/notifications/my', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        if (data.success) {
+          renderStudentNotifications(data.notifications || [], data.unreadCount || 0);
+        }
+      } catch (err) {
+        console.error('Fetch student notifications error:', err);
+      }
+    }
+
+    function renderStudentNotifications(notifications, unreadCount) {
+      const badge = document.getElementById('studentNotiBadge');
+      const btn = document.getElementById('studentNotiBtn');
+      const subCount = document.getElementById('studentNotiSubCount');
+      const listEl = document.getElementById('studentNotiList');
+      const unread = Math.max(0, Number(unreadCount || 0));
+
+      if (badge) {
+        if (unread > 0) {
+          badge.innerText = unread > 99 ? '99+' : String(unread);
+          badge.style.display = 'flex';
+        } else {
+          badge.style.display = 'none';
+        }
+      }
+      if (btn) {
+        btn.title = `${unread} unread alert${unread === 1 ? '' : 's'}`;
+        btn.setAttribute('aria-label', btn.title);
+      }
+      if (subCount) {
+        subCount.innerText = `${unread} unread alert${unread === 1 ? '' : 's'}`;
+      }
+      if (!listEl) return;
+
+      if (!notifications || notifications.length === 0) {
+        listEl.innerHTML = '<div style="text-align:center; padding:18px; color:#64748B; font-size:0.85rem;">No notifications yet.</div>';
+        return;
+      }
+
+      const esc = UiRender.escapeHtml;
+      listEl.innerHTML = notifications.slice(0, 15).map(n => {
+        const isUnread = n.isread === 0 || n.isRead === 0;
+        const cat = String(n.category || 'GENERAL').toUpperCase();
+        let dotColor = '#004D47';
+        if (cat === 'PAYMENT' || cat === 'RENT_OVERDUE') dotColor = '#10b981';
+        else if (cat === 'COMPLAINT' || cat === 'MAINTENANCE') dotColor = '#f59e0b';
+        else if (cat === 'DINING') dotColor = '#ea580c';
+
+        const dtRaw = n.createdat || n.createdAt;
+        const dtLabel = dtRaw ? new Date(dtRaw).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '';
+        return `
+          <div onclick="handleStudentNotificationClick(${Number(n.id)}, '${esc(n.category || '')}', '${esc(n.type || '')}')" style="display:flex; gap:10px; align-items:flex-start; padding:9px 10px; border-radius:8px; cursor:pointer; background:${isUnread ? '#f0fdf4' : '#ffffff'}; border:1px solid ${isUnread ? '#bbf7d0' : '#f1f5f9'};">
+            <span style="width:8px; height:8px; border-radius:50%; background:${isUnread ? dotColor : '#cbd5e1'}; margin-top:5px; flex-shrink:0;"></span>
+            <div style="flex:1; min-width:0;">
+              <div style="display:flex; justify-content:space-between; gap:6px; font-size:0.68rem;">
+                <span style="font-weight:700; color:${dotColor}; text-transform:uppercase;">${esc(cat)}</span>
+                <span style="color:#94a3b8;">${esc(dtLabel)}</span>
+              </div>
+              <div style="font-size:0.82rem; font-weight:${isUnread ? '700' : '600'}; color:#0f172a; margin-top:2px;">${esc(n.title || n.message || '')}</div>
+              ${n.title && n.message ? `<div style="font-size:0.75rem; color:#475569; margin-top:2px; word-break:break-word;">${esc(n.message)}</div>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function markStudentNotiRead(id) {
+      const token = localStorage.getItem('token');
+      if (!token || !id) return;
+      try {
+        await fetch(`/api/notifications/${id}/read`, {
+          method: 'PUT',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        await fetchStudentNotifications();
+      } catch (err) {
+        console.error('Mark student notification read error:', err);
+      }
+    }
+
+    async function markAllStudentNotisRead() {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+      try {
+        await fetch('/api/notifications/read-all', {
+          method: 'PUT',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        renderStudentNotifications([], 0);
+        await fetchStudentNotifications();
+      } catch (err) {
+        console.error('Mark all student notifications read error:', err);
+      }
+    }
+
+    async function handleStudentNotificationClick(id, category, type) {
+      await markStudentNotiRead(id);
+      const dd = document.getElementById('studentNotiDropdown');
+      const btn = document.getElementById('studentNotiBtn');
+      if (dd) dd.style.display = 'none';
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+
+      const c = String(category || '').toUpperCase();
+      const t = String(type || '').toLowerCase();
+      if (c === 'PAYMENT' || c === 'RENT_OVERDUE' || t.includes('payment') || t.includes('qr')) {
+        switchPanel('paymentsPanel');
+      } else if (c === 'COMPLAINT' || t.includes('complaint')) {
+        switchPanel('complaintsPanel');
+      } else if (c === 'DINING' || t.includes('food')) {
+        switchPanel('foodMenuPanel');
+      } else if (c === 'ANNOUNCEMENT' || c === 'MAINTENANCE' || c === 'HOSTEL') {
+        switchPanel('announcementsPanel');
+      }
+    }
+
+    (function initStudentNotiDropdown() {
+      const btn = document.getElementById('studentNotiBtn');
+      const dd = document.getElementById('studentNotiDropdown');
+      if (!btn || !dd) return;
+
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = dd.style.display === 'flex';
+        dd.style.display = isOpen ? 'none' : 'flex';
+        btn.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+        if (!isOpen) fetchStudentNotifications();
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!dd.contains(e.target) && !btn.contains(e.target)) {
+          dd.style.display = 'none';
+          btn.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && dd.style.display === 'flex') {
+          dd.style.display = 'none';
+          btn.setAttribute('aria-expanded', 'false');
+          btn.focus();
+        }
+      });
+    })();
+
     // Trigger initial load
     loadStudentProfile();
     fetchStudentFees();
+    fetchStudentNotifications();
 
-    // Auto-sync complaint and live food menu updates when panels are open or tab becomes visible
+    // Auto-sync complaint, notifications, fees, and live food menu updates when panels are open or tab becomes visible
     setInterval(() => {
+      fetchStudentNotifications();
       const cp = document.getElementById('complaintsPanel');
       if (cp && cp.classList.contains('active')) {
         fetchMyComplaints(true);
@@ -3737,6 +3893,7 @@
 
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
+        fetchStudentNotifications();
         const cp = document.getElementById('complaintsPanel');
         if (cp && cp.classList.contains('active')) {
           fetchMyComplaints(true);

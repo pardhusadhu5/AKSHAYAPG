@@ -67,7 +67,7 @@ async function getMyNotifications(req, res) {
     let query = `
       SELECT n.*
       FROM notifications n
-      WHERE (n.userId = $1 ${studentId ? 'OR n.studentId = $2' : ''} OR (n.userId IS NULL AND n.studentId IS NULL AND n.category IN ('ANNOUNCEMENT', 'MAINTENANCE', 'HOSTEL', 'DINING', 'GENERAL')))
+      WHERE (n.userId = $1 ${studentId ? 'OR n.studentId = $2' : ''})
       ORDER BY n.id DESC
       LIMIT 50
     `;
@@ -78,7 +78,7 @@ async function getMyNotifications(req, res) {
     let countQuery = `
       SELECT COUNT(*) as count
       FROM notifications n
-      WHERE (n.userId = $1 ${studentId ? 'OR n.studentId = $2' : ''} OR (n.userId IS NULL AND n.studentId IS NULL AND n.category IN ('ANNOUNCEMENT', 'MAINTENANCE', 'HOSTEL', 'DINING', 'GENERAL')))
+      WHERE (n.userId = $1 ${studentId ? 'OR n.studentId = $2' : ''})
         AND n.isRead = 0
     `;
     const { rows: unreadRows } = await db.query(countQuery, params);

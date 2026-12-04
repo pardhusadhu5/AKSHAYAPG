@@ -2184,14 +2184,33 @@
         </div>
 
         <!-- Admin Profile Dropdown Container -->
-        <div style="position:relative;">
-          <div class="user-profile-badge" id="profileDropdownBtn" style="cursor:pointer; display:flex; align-items:center; gap:10px;">
+        <div style="position:relative;" id="adminProfileWrap">
+          <button type="button" class="user-profile-badge" id="profileDropdownBtn" aria-haspopup="true" aria-expanded="false" style="background:transparent; border:none; padding:4px 8px; border-radius:10px; cursor:pointer; display:flex; align-items:center; gap:10px;">
             <div class="upb-avatar" id="avatarText" style="width:36px; height:36px; border-radius:50%; background:var(--primary-brand); color:white; display:flex; align-items:center; justify-content:center; font-weight:800;">J</div>
-            <div class="upb-info">
+            <div class="upb-info" style="text-align:left;">
               <h4 id="profileName" style="margin:0; font-size:0.9rem; font-weight:700;">Joel Ramireddy</h4>
               <span id="profileRole" style="font-size:0.75rem; color:var(--text-muted);">Admin</span>
             </div>
             <i data-lucide="chevron-down" style="width:16px; height:16px; color:var(--text-muted); margin-left:4px;"></i>
+          </button>
+          <div id="adminProfileDropdown" class="ui-profile-dropdown" role="menu" aria-label="Admin Account Menu">
+            <div class="ui-dropdown-header">
+              <strong id="dropdownAdminName">Admin</strong>
+              <span id="dropdownAdminEmail">Signed in</span>
+            </div>
+            <button type="button" class="ui-dropdown-item" role="menuitem" onclick="closeAdminProfileMenu(); switchPanel('settingsPanel'); switchAdminSettingsTab('hostel');">
+              <i data-lucide="settings" style="width:15px; height:15px;"></i> Hostel Settings
+            </button>
+            <button type="button" class="ui-dropdown-item" role="menuitem" onclick="closeAdminProfileMenu(); switchPanel('settingsPanel'); switchAdminSettingsTab('billing');">
+              <i data-lucide="indian-rupee" style="width:15px; height:15px;"></i> Billing &amp; Deposit Rules
+            </button>
+            <button type="button" class="ui-dropdown-item" role="menuitem" onclick="closeAdminProfileMenu(); switchPanel('settingsPanel'); switchAdminSettingsTab('account');">
+              <i data-lucide="key-round" style="width:15px; height:15px;"></i> Security &amp; Backup
+            </button>
+            <div class="ui-dropdown-divider"></div>
+            <button type="button" class="ui-dropdown-item danger" role="menuitem" onclick="adminSignOut()">
+              <i data-lucide="log-out" style="width:15px; height:15px;"></i> Sign Out
+            </button>
           </div>
         </div>
       </div>
@@ -3274,10 +3293,9 @@
             <div>
               <label class="form-label">Communication Channel</label>
               <select id="reminderChannelSelect" class="form-input">
-                <option value="whatsapp" selected>WhatsApp Message</option>
+                <option value="whatsapp" selected>WhatsApp Message (Parents / Guardian)</option>
                 <option value="in_app">In-App Notification</option>
-                <option value="sms">SMS Text Alert</option>
-                <option value="email">Email Alert</option>
+                <option value="email">Email Alert (Gmail)</option>
               </select>
             </div>
           </div>
@@ -3293,13 +3311,13 @@
 
         <!-- Reminder Audit History Logs -->
         <h4 style="margin-top:20px; margin-bottom:12px; font-size:1.1rem; font-weight:800; color:var(--primary-deep);">Reminder History Log</h4>
-        <div class="table-responsive" style="max-height:400px; overflow-y:auto; border:1px solid #E5E7EB; border-radius:8px;">
+        <div class="ui-desktop-only table-responsive" style="max-height:420px; overflow-y:auto; border:1px solid #E5E7EB; border-radius:8px;">
           <table class="data-table" id="remindersLogsTable" style="width:100%;">
             <thead>
               <tr style="background:#f8fafc; text-align:left; font-size:0.75rem; text-transform:uppercase; color:var(--primary-deep);">
                 <th style="padding:12px;">Recipient Student</th>
                 <th style="padding:12px;">Parent Contact</th>
-                <th style="padding:12px;">Reminder Title & Message</th>
+                <th style="padding:12px;">Reminder Title &amp; Message</th>
                 <th style="padding:12px;">Channel</th>
                 <th style="padding:12px;">Sent Time</th>
                 <th style="padding:12px; text-align:center;">Status</th>
@@ -3310,6 +3328,8 @@
             </tbody>
           </table>
         </div>
+        <div id="reminderLogsMobileList" class="ui-mobile-only"></div>
+        <div id="reminderLogsPaginationBar"></div>
       </div>
 
       <!-- Announcements Manager Card (Phase 10) -->
@@ -3381,11 +3401,11 @@
         </div>
 
         <!-- Announcements Table -->
-        <div style="overflow-x:auto;">
-          <table class="data-table" style="width:100%; border-collapse:collapse;">
+        <div class="ui-desktop-only table-responsive">
+          <table class="data-table" id="adminAnnouncementsTable" style="width:100%; border-collapse:collapse;">
             <thead>
               <tr style="background:#f8fafc; border-bottom:2px solid #e2e8f0; text-align:left;">
-                <th style="padding:10px 12px; font-size:0.8rem; font-weight:800; color:#475569;">TITLE & CONTENT</th>
+                <th style="padding:10px 12px; font-size:0.8rem; font-weight:800; color:#475569;">TITLE &amp; CONTENT</th>
                 <th style="padding:10px 12px; font-size:0.8rem; font-weight:800; color:#475569;">CATEGORY</th>
                 <th style="padding:10px 12px; font-size:0.8rem; font-weight:800; color:#475569;">PRIORITY</th>
                 <th style="padding:10px 12px; font-size:0.8rem; font-weight:800; color:#475569;">TARGET</th>
@@ -3400,14 +3420,140 @@
             </tbody>
           </table>
         </div>
+        <div id="adminAnnouncementsMobileList" class="ui-mobile-only"></div>
       </div>
     </div>
 
     <!-- 7. SETTINGS PANEL -->
     <div class="panel-view" id="settingsPanel">
-      <div style="background:white; padding:24px; border-radius:12px; border:1px solid #E5E7EB; max-width:600px;">
-        <h3 style="margin-top:0; margin-bottom:16px; font-size:1.1rem; font-weight:800;">Console & System Settings</h3>
-        <button class="btn btn-secondary" onclick="triggerDbBackup()" style="margin-bottom:20px;">Download Database Backup (.db)</button>
+      <div class="ui-settings-shell">
+        <div class="ui-settings-tabs" role="tablist" aria-label="Settings Categories">
+          <button type="button" class="ui-settings-tab active" data-settings-tab="hostel" role="tab" aria-selected="true" onclick="switchAdminSettingsTab('hostel')">
+            <i data-lucide="building-2" style="width:15px; height:15px;"></i> Hostel Profile
+          </button>
+          <button type="button" class="ui-settings-tab" data-settings-tab="billing" role="tab" aria-selected="false" onclick="switchAdminSettingsTab('billing')">
+            <i data-lucide="indian-rupee" style="width:15px; height:15px;"></i> Billing &amp; Deposit Rules
+          </button>
+          <button type="button" class="ui-settings-tab" data-settings-tab="account" role="tab" aria-selected="false" onclick="switchAdminSettingsTab('account')">
+            <i data-lucide="shield-check" style="width:15px; height:15px;"></i> Account Security &amp; Backup
+          </button>
+        </div>
+
+        <!-- Tab 1: Hostel Profile -->
+        <div class="ui-settings-card" id="settingsHostelTab">
+          <h3 style="margin:0 0 6px 0; font-size:1.1rem; font-weight:800; color:var(--primary-deep);">Hostel Property Details</h3>
+          <p style="margin:0 0 18px 0; font-size:0.85rem; color:var(--text-muted);">Configured hostel identity and contact metadata displayed across receipts and resident portals.</p>
+          <form id="hostelSettingsForm" onsubmit="saveHostelProfileSettings(event)">
+            <div class="ui-settings-grid">
+              <div class="form-group">
+                <label class="form-label" for="cfgHostelName">Hostel Name</label>
+                <input type="text" id="cfgHostelName" class="form-input" placeholder="Akshaya Deluxe Boys Hostel" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="cfgOwnerName">Owner / Manager Name</label>
+                <input type="text" id="cfgOwnerName" class="form-input" placeholder="Murali" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="cfgContactPhone">Official Contact Number</label>
+                <input type="text" id="cfgContactPhone" class="form-input" placeholder="98852 97517" required>
+              </div>
+            </div>
+            <div class="form-group" style="margin-top:14px;">
+              <label class="form-label" for="cfgAddress">Hostel Address</label>
+              <textarea id="cfgAddress" class="form-input" rows="2" placeholder="Opp Aurora Engineering College, Ghatkesar, Hyderabad"></textarea>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px;">
+              <button type="button" class="btn btn-outline" onclick="loadAdminSettings()">Reload</button>
+              <button type="submit" id="saveHostelSettingsBtn" class="btn btn-primary">Save Hostel Settings</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Tab 2: Billing & Deposit Rules -->
+        <div class="ui-settings-card" id="settingsBillingTab" style="display:none;">
+          <h3 style="margin:0 0 6px 0; font-size:1.1rem; font-weight:800; color:var(--primary-deep);">Monthly Billing &amp; Security Deposit Rules</h3>
+          <p style="margin:0 0 18px 0; font-size:0.85rem; color:var(--text-muted);">Configure rent due dates, automated late fees, reminders, and standard security deposit defaults.</p>
+          <form id="billingSettingsForm" onsubmit="saveBillingDepositSettings(event)">
+            <div class="ui-settings-grid">
+              <div class="form-group">
+                <label class="form-label" for="cfgBillingCycleType">Billing Cycle Type</label>
+                <select id="cfgBillingCycleType" class="form-input">
+                  <option value="CALENDAR_MONTH">Calendar Month (1st–Last)</option>
+                  <option value="ROLLING_ADMISSION">Rolling from Admission Date</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="cfgRentDueDay">Monthly Due Day (1–28)</label>
+                <input type="number" id="cfgRentDueDay" class="form-input" min="1" max="28" value="5" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="cfgGracePeriodDays">Grace Period (Days)</label>
+                <input type="number" id="cfgGracePeriodDays" class="form-input" min="0" max="15" value="3" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="cfgLateFeeType">Late Fee Policy</label>
+                <select id="cfgLateFeeType" class="form-input">
+                  <option value="FIXED">Fixed Flat Fee (₹)</option>
+                  <option value="PER_DAY">Per-Day Penalty (₹/day)</option>
+                  <option value="NONE">Disabled</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="cfgLateFeeAmount">Late Fee Amount (₹)</label>
+                <input type="number" id="cfgLateFeeAmount" class="form-input" min="0" value="200" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="cfgAutoReminderDays">Remind Days Before Due</label>
+                <input type="number" id="cfgAutoReminderDays" class="form-input" min="0" max="15" value="2">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="cfgDefaultDepositAmount">Standard Security Deposit (₹)</label>
+                <input type="number" id="cfgDefaultDepositAmount" class="form-input" min="0" value="3000" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="cfgAutoReminderEnabled">Auto Reminders</label>
+                <select id="cfgAutoReminderEnabled" class="form-input">
+                  <option value="true">Enabled</option>
+                  <option value="false">Disabled</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group" style="margin-top:14px;">
+              <label class="form-label" for="cfgDepositRefundPolicy">Deposit Refund Policy Notes</label>
+              <textarea id="cfgDepositRefundPolicy" class="form-input" rows="2" placeholder="Refundable upon room inspection & clearance during checkout."></textarea>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px;">
+              <button type="submit" id="saveBillingSettingsBtn" class="btn btn-primary">Save Billing &amp; Deposit Rules</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Tab 3: Account Security & Database Backup -->
+        <div class="ui-settings-card" id="settingsAccountTab" style="display:none;">
+          <h3 style="margin:0 0 6px 0; font-size:1.1rem; font-weight:800; color:var(--primary-deep);">Admin Account Security &amp; System Backup</h3>
+          <p style="margin:0 0 18px 0; font-size:0.85rem; color:var(--text-muted);">Rotate your admin login password or export an archival database snapshot.</p>
+          <form id="adminPasswordForm" onsubmit="saveAdminPasswordChange(event)" style="max-width:460px; margin-bottom:24px; padding-bottom:22px; border-bottom:1px solid #e2e8f0;">
+            <div class="form-group" style="margin-bottom:12px;">
+              <label class="form-label" for="admCurrentPass">Current Password</label>
+              <input type="password" id="admCurrentPass" class="form-input" required autocomplete="current-password">
+            </div>
+            <div class="form-group" style="margin-bottom:12px;">
+              <label class="form-label" for="admNewPass">New Password (min 8 chars)</label>
+              <input type="password" id="admNewPass" class="form-input" minlength="8" required autocomplete="new-password">
+            </div>
+            <div class="form-group" style="margin-bottom:16px;">
+              <label class="form-label" for="admConfirmPass">Confirm New Password</label>
+              <input type="password" id="admConfirmPass" class="form-input" minlength="8" required autocomplete="new-password">
+            </div>
+            <button type="submit" id="saveAdminPassBtn" class="btn btn-primary">Update Admin Password</button>
+          </form>
+
+          <div>
+            <h4 style="margin:0 0 6px 0; font-size:0.95rem; font-weight:800; color:var(--dark-slate);">Database Snapshot Export</h4>
+            <p style="margin:0 0 12px 0; font-size:0.82rem; color:var(--text-muted);">Download a local backup copy when archive snapshots are available.</p>
+            <button type="button" class="btn btn-secondary" onclick="triggerDbBackup()">Download Database Backup (.db)</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -5204,6 +5350,55 @@
     document.getElementById('profileName').innerText = user.name || 'Murali';
     document.getElementById('profileRole').innerText = user.role || 'Admin';
     document.getElementById('avatarText').innerText = (user.name || 'M').charAt(0).toUpperCase();
+    const dropAdminName = document.getElementById('dropdownAdminName');
+    const dropAdminEmail = document.getElementById('dropdownAdminEmail');
+    if (dropAdminName) dropAdminName.innerText = user.name || 'Hostel Admin';
+    if (dropAdminEmail) dropAdminEmail.innerText = user.email || (user.role || 'Administrator');
+
+    function closeAdminProfileMenu() {
+      const dd = document.getElementById('adminProfileDropdown');
+      const btn = document.getElementById('profileDropdownBtn');
+      if (dd) dd.classList.remove('is-open');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+
+    function adminSignOut() {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.replace('../admin-login.html');
+    }
+
+    (function initAdminProfileDropdown() {
+      const btn = document.getElementById('profileDropdownBtn');
+      const dd = document.getElementById('adminProfileDropdown');
+      if (!btn || !dd) return;
+
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = dd.classList.contains('is-open');
+        const notiDd = document.getElementById('notiDropdown');
+        if (notiDd) notiDd.style.display = 'none';
+        if (isOpen) {
+          closeAdminProfileMenu();
+        } else {
+          dd.classList.add('is-open');
+          btn.setAttribute('aria-expanded', 'true');
+        }
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!dd.contains(e.target) && !btn.contains(e.target)) {
+          closeAdminProfileMenu();
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && dd.classList.contains('is-open')) {
+          closeAdminProfileMenu();
+          btn.focus();
+        }
+      });
+    })();
 
     // Panel Switching logic
     const menuItems = document.querySelectorAll('.menu-item');
@@ -5270,10 +5465,14 @@
         fetchExpensesDatabase();
       } else if (panelId === 'remindersPanel') {
         fetchRemindersList();
+        if (typeof fetchReminderLogs === 'function') fetchReminderLogs();
+        if (typeof fetchAdminAnnouncements === 'function') fetchAdminAnnouncements();
       } else if (panelId === 'complaintsPanel') {
         fetchComplaintsManagement();
       } else if (panelId === 'foodPanel') {
         fetchFoodManagement();
+      } else if (panelId === 'settingsPanel') {
+        if (typeof loadAdminSettings === 'function') loadAdminSettings();
       }
     }
 
@@ -9349,7 +9548,6 @@
               <td>₹${stud.monthlyRent.toLocaleString('en-IN')}</td>
               <td>
                 <button class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem; color:#007a71; border-color:#007a71;" onclick="sendSingleReminder('${stud.studentName}', '${stud.parentPhone || stud.phone}', ${stud.monthlyRent})">WhatsApp Alert</button>
-                <button class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem; color:#6b7280; border-color:#6b7280; margin-left:4px;" onclick="simulateSmsReminder('${stud.studentName}', '${stud.phone}')">SMS Alert</button>
               </td>
             `;
             tableBody.appendChild(row);
@@ -9369,10 +9567,6 @@
       const message = `Dear Parent, this is a friendly reminder from Akshaya Deluxe Boys Hostel regarding pending monthly rent of Rs. ${rentAmount} for your ward ${studentName}. Please settle the dues at your earliest convenience. Thank you!`;
       const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
       window.open(url, '_blank');
-    }
-
-    function simulateSmsReminder(studentName, phone) {
-      AppToast.show(`SMS notification sent successfully to ${studentName} (${phone})`);
     }
 
     function sendBulkReminders() {
@@ -9559,6 +9753,81 @@
       }
     }
 
+    window.cachedReminderLogs = [];
+
+    function renderReminderLogsPage(page = 1) {
+      const tbody = document.getElementById('reminderLogsBody');
+      const mobileList = document.getElementById('reminderLogsMobileList');
+      if (!tbody) return;
+      const logs = window.cachedReminderLogs || [];
+      if (logs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px; color:var(--text-muted);">No reminder logs found.</td></tr>';
+        if (mobileList) {
+          mobileList.innerHTML = '<div style="text-align:center; padding:20px; background:#f8fafc; border-radius:10px; border:1px dashed #cbd5e1; color:var(--text-muted);">No reminder logs found.</div>';
+        }
+        if (typeof UiPagination !== 'undefined') {
+          UiPagination.render('reminderLogsPaginationBar', { total: 0, page: 1, totalPages: 1, startIdx: 0, endIdx: 0 }, renderReminderLogsPage);
+        }
+        return;
+      }
+
+      const meta = (typeof UiPagination !== 'undefined')
+        ? UiPagination.paginate(logs, page, 15)
+        : { slice: logs, page: 1, totalPages: 1, total: logs.length, startIdx: 0, endIdx: logs.length };
+
+      const esc = UiRender.escapeHtml;
+      tbody.innerHTML = '';
+      if (mobileList) mobileList.innerHTML = '';
+
+      meta.slice.forEach(log => {
+        const stuName = esc(log.studentName || ('Student ID ' + log.studentId));
+        const parName = esc(log.parentName || 'Parent');
+        const parPhone = esc(log.parentPhone || log.phone || 'N/A');
+        const title = esc(log.title || 'Notice');
+        const msg = esc(log.message || '');
+        const ch = esc(log.channel || 'whatsapp');
+        const sentDt = esc(log.sentAt ? String(log.sentAt).split('T')[0] : 'Today');
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td style="padding:12px; font-weight:700;">${stuName}</td>
+          <td style="padding:12px;">
+            <div>${parName}</div>
+            <div style="font-size:0.75rem; color:var(--text-muted);">${parPhone}</div>
+          </td>
+          <td style="padding:12px;">
+            <div style="font-weight:700; color:var(--primary-deep);">${title}</div>
+            <div style="font-size:0.8rem; color:var(--text-muted);">${msg}</div>
+          </td>
+          <td style="padding:12px;"><span style="padding:3px 8px; background:#e0f2fe; color:#0369a1; border-radius:10px; font-size:0.7rem; font-weight:700; text-transform:uppercase;">${ch}</span></td>
+          <td style="padding:12px; font-size:0.8rem; color:var(--text-muted);">${sentDt}</td>
+          <td style="padding:12px; text-align:center;"><span style="padding:3px 8px; background:#d1fae5; color:#059669; border-radius:10px; font-size:0.7rem; font-weight:700;">SENT</span></td>
+        `;
+        tbody.appendChild(tr);
+
+        if (mobileList) {
+          const card = document.createElement('div');
+          card.className = 'ui-mobile-card';
+          card.innerHTML = `
+            <div class="ui-mc-head">
+              <div>
+                <div class="ui-mc-title">${stuName}</div>
+                <div class="ui-mc-sub">${parName} (${parPhone}) &bull; ${sentDt}</div>
+              </div>
+              <span style="padding:3px 8px; background:#e0f2fe; color:#0369a1; border-radius:10px; font-size:0.7rem; font-weight:700; text-transform:uppercase;">${ch}</span>
+            </div>
+            <div style="font-weight:700; font-size:0.84rem; color:var(--primary-deep); margin-bottom:4px;">${title}</div>
+            <div style="font-size:0.8rem; color:#475569;">${msg}</div>
+          `;
+          mobileList.appendChild(card);
+        }
+      });
+
+      if (typeof UiPagination !== 'undefined') {
+        UiPagination.render('reminderLogsPaginationBar', meta, renderReminderLogsPage);
+      }
+    }
+
     async function fetchReminderLogs() {
       const token = localStorage.getItem('token');
       const tbody = document.getElementById('reminderLogsBody');
@@ -9570,33 +9839,169 @@
         });
         const data = await res.json();
         if (data.success) {
-          const logs = data.logs || [];
-          if (logs.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px; color:var(--text-muted);">No reminder logs found.</td></tr>';
-            return;
-          }
-          tbody.innerHTML = '';
-          logs.forEach(log => {
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-              <td style="padding:12px; font-weight:700;">${log.studentName || 'Student ID ' + log.studentId}</td>
-              <td style="padding:12px;">
-                <div>${log.parentName || 'Parent'}</div>
-                <div style="font-size:0.75rem; color:var(--text-muted);">${log.parentPhone || log.phone || 'N/A'}</div>
-              </td>
-              <td style="padding:12px;">
-                <div style="font-weight:700; color:var(--primary-deep);">${log.title || 'Notice'}</div>
-                <div style="font-size:0.8rem; color:var(--text-muted);">${log.message}</div>
-              </td>
-              <td style="padding:12px;"><span style="padding:3px 8px; background:#e0f2fe; color:#0369a1; border-radius:10px; font-size:0.7rem; font-weight:700; text-transform:uppercase;">${log.channel || 'whatsapp'}</span></td>
-              <td style="padding:12px; font-size:0.8rem; color:var(--text-muted);">${log.sentAt ? log.sentAt.split('T')[0] : 'Today'}</td>
-              <td style="padding:12px; text-align:center;"><span style="padding:3px 8px; background:#d1fae5; color:#059669; border-radius:10px; font-size:0.7rem; font-weight:700;">SENT</span></td>
-            `;
-            tbody.appendChild(tr);
-          });
+          window.cachedReminderLogs = data.logs || [];
+          renderReminderLogsPage(1);
         }
       } catch (err) {
         console.error('Fetch logs error:', err);
+      }
+    }
+
+    function switchAdminSettingsTab(tabName) {
+      const tabs = {
+        hostel: document.getElementById('settingsHostelTab'),
+        billing: document.getElementById('settingsBillingTab'),
+        account: document.getElementById('settingsAccountTab')
+      };
+      Object.entries(tabs).forEach(([k, el]) => {
+        if (el) el.style.display = k === tabName ? 'block' : 'none';
+      });
+      document.querySelectorAll('.ui-settings-tab').forEach(btn => {
+        const isActive = btn.getAttribute('data-settings-tab') === tabName;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      });
+    }
+
+    async function loadAdminSettings() {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+      try {
+        const [genRes, billRes] = await Promise.all([
+          fetch('/api/admin/settings', { headers: { 'Authorization': `Bearer ${token}` } }),
+          fetch('/api/payments/admin/settings', { headers: { 'Authorization': `Bearer ${token}` } })
+        ]);
+        const [genData, billData] = await Promise.all([genRes.json(), billRes.json()]);
+
+        if (genData && genData.success && genData.settings) {
+          const s = genData.settings;
+          const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = v; };
+          setVal('cfgHostelName', s.hostelName || 'Akshaya Deluxe Boys Hostel');
+          setVal('cfgOwnerName', s.ownerName || 'Murali');
+          setVal('cfgContactPhone', s.contactPhone || '98852 97517');
+          setVal('cfgAddress', s.address || 'Opp Aurora Engineering College, Avushapur, Ghatkesar, Hyderabad');
+          setVal('cfgDefaultDepositAmount', s.depositAmount || '3000');
+          setVal('cfgDepositRefundPolicy', s.depositRefundPolicy || '');
+        }
+        if (billData && billData.success && billData.settings) {
+          const b = billData.settings;
+          const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = v; };
+          setVal('cfgBillingCycleType', b.billingCycleType || 'CALENDAR_MONTH');
+          setVal('cfgRentDueDay', b.rentDueDay || '5');
+          setVal('cfgGracePeriodDays', b.gracePeriodDays || '3');
+          setVal('cfgLateFeeType', b.lateFeeType || 'FIXED');
+          setVal('cfgLateFeeAmount', b.lateFeeAmount || '200');
+          setVal('cfgAutoReminderDays', b.autoReminderDaysBeforeDue || '2');
+          setVal('cfgAutoReminderEnabled', String(b.autoReminderEnabled ?? 'true'));
+        }
+        const sp = document.getElementById('settingsPanel');
+        if (sp) sp.dataset.settingsLoaded = 'true';
+      } catch (err) {
+        console.error('Load admin settings error:', err);
+        AppToast.error('Failed to load settings from server.');
+      }
+    }
+
+    async function saveHostelProfileSettings(e) {
+      e.preventDefault();
+      const token = localStorage.getItem('token');
+      const btn = document.getElementById('saveHostelSettingsBtn');
+      if (btn) { btn.disabled = true; btn.innerText = 'Saving...'; }
+      try {
+        const payload = {
+          hostelName: document.getElementById('cfgHostelName')?.value?.trim() || '',
+          ownerName: document.getElementById('cfgOwnerName')?.value?.trim() || '',
+          contactPhone: document.getElementById('cfgContactPhone')?.value?.trim() || '',
+          address: document.getElementById('cfgAddress')?.value?.trim() || ''
+        };
+        const res = await fetch('/api/admin/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) AppToast.success(data.message || 'Hostel settings saved.');
+        else AppToast.error(data.message || 'Failed to save hostel settings.');
+      } catch (err) {
+        AppToast.error('Error saving settings: ' + err.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = 'Save Hostel Settings'; }
+      }
+    }
+
+    async function saveBillingDepositSettings(e) {
+      e.preventDefault();
+      const token = localStorage.getItem('token');
+      const btn = document.getElementById('saveBillingSettingsBtn');
+      if (btn) { btn.disabled = true; btn.innerText = 'Saving...'; }
+      try {
+        const billingPayload = {
+          billingCycleType: document.getElementById('cfgBillingCycleType')?.value || 'CALENDAR_MONTH',
+          rentDueDay: document.getElementById('cfgRentDueDay')?.value || '5',
+          gracePeriodDays: document.getElementById('cfgGracePeriodDays')?.value || '3',
+          lateFeeType: document.getElementById('cfgLateFeeType')?.value || 'FIXED',
+          lateFeeAmount: document.getElementById('cfgLateFeeAmount')?.value || '200',
+          autoReminderEnabled: document.getElementById('cfgAutoReminderEnabled')?.value || 'true',
+          autoReminderDaysBeforeDue: document.getElementById('cfgAutoReminderDays')?.value || '2'
+        };
+        const depositPayload = {
+          depositAmount: String(document.getElementById('cfgDefaultDepositAmount')?.value || '3000'),
+          depositRefundPolicy: document.getElementById('cfgDepositRefundPolicy')?.value?.trim() || ''
+        };
+        const [billRes, depRes] = await Promise.all([
+          fetch('/api/payments/admin/settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify(billingPayload)
+          }),
+          fetch('/api/admin/settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify(depositPayload)
+          })
+        ]);
+        const [billData, depData] = await Promise.all([billRes.json(), depRes.json()]);
+        if (billData.success && depData.success) {
+          AppToast.success('Billing & security deposit rules updated.');
+        } else {
+          AppToast.error(billData.message || depData.message || 'Failed to update billing settings.');
+        }
+      } catch (err) {
+        AppToast.error('Error updating rules: ' + err.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = 'Save Billing & Deposit Rules'; }
+      }
+    }
+
+    async function saveAdminPasswordChange(e) {
+      e.preventDefault();
+      const currentPassword = document.getElementById('admCurrentPass')?.value || '';
+      const newPassword = document.getElementById('admNewPass')?.value || '';
+      const confirmPassword = document.getElementById('admConfirmPass')?.value || '';
+      if (newPassword !== confirmPassword) {
+        AppToast.warning('New password and confirmation do not match.');
+        return;
+      }
+      const token = localStorage.getItem('token');
+      const btn = document.getElementById('saveAdminPassBtn');
+      if (btn) { btn.disabled = true; btn.innerText = 'Updating...'; }
+      try {
+        const res = await fetch('/api/auth/change-password', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify({ currentPassword, newPassword })
+        });
+        const data = await res.json();
+        if (data.success) {
+          AppToast.success(data.message || 'Admin password updated.');
+          e.target.reset();
+        } else {
+          AppToast.error(data.message || 'Failed to update password.');
+        }
+      } catch (err) {
+        AppToast.error('Error updating password: ' + err.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = 'Update Admin Password'; }
       }
     }
 
@@ -9690,6 +10095,7 @@
     if (notiBtn && notiDropdown) {
       notiBtn.addEventListener('click', (e) => {
         e.stopPropagation();
+        if (typeof closeAdminProfileMenu === 'function') closeAdminProfileMenu();
         const isOpening = notiDropdown.style.display === 'none' || notiDropdown.style.display === '';
         notiDropdown.style.display = isOpening ? 'flex' : 'none';
         if (isOpening) {
@@ -9807,6 +10213,8 @@
           method: 'PUT',
           headers: { 'Authorization': `Bearer ${token}` }
         });
+        latestNotiUnreadCount = 0;
+        syncHeaderNotificationBadge();
         fetchAdminNotifications();
       } catch (err) {
         console.error('Mark all read error:', err);
@@ -9843,12 +10251,17 @@
 
     function renderAdminAnnouncements(announcements) {
       const tbody = document.getElementById('adminAnnouncementsTableBody');
+      const mobileList = document.getElementById('adminAnnouncementsMobileList');
       if (!tbody) return;
       if (!announcements || announcements.length === 0) {
         tbody.innerHTML = '<tr><td colspan="6" style="padding:24px; text-align:center; color:#64748B;">No announcements posted yet.</td></tr>';
+        if (mobileList) {
+          mobileList.innerHTML = '<div style="text-align:center; padding:20px; background:#f8fafc; border-radius:10px; border:1px dashed #cbd5e1; color:#64748B;">No announcements posted yet.</div>';
+        }
         return;
       }
 
+      const esc = UiRender.escapeHtml;
       tbody.innerHTML = announcements.map(a => {
         const isActive = !!a.isactive;
         const isUrgent = a.priority === 'Urgent';
@@ -9866,22 +10279,22 @@
         return `
           <tr style="border-bottom:1px solid #e2e8f0;">
             <td style="padding:12px;">
-              <div style="font-weight:700; color:#1e293b; font-size:0.9rem;">${a.title}</div>
-              <div style="font-size:0.8rem; color:#64748B; margin-top:2px; max-width:380px;">${a.content}</div>
-              <div style="font-size:0.7rem; color:#94a3b8; margin-top:4px;">By: ${a.postedby || 'Admin'} • ${formattedDate}</div>
+              <div style="font-weight:700; color:#1e293b; font-size:0.9rem;">${esc(a.title)}</div>
+              <div style="font-size:0.8rem; color:#64748B; margin-top:2px; max-width:380px;">${esc(a.content)}</div>
+              <div style="font-size:0.7rem; color:#94a3b8; margin-top:4px;">By: ${esc(a.postedby || 'Admin')} &bull; ${esc(formattedDate)}</div>
             </td>
             <td style="padding:12px;">
               <span style="font-size:0.75rem; padding:3px 8px; border-radius:12px; font-weight:700; background:${catColor}15; color:${catColor};">
-                ${a.category}
+                ${esc(a.category)}
               </span>
             </td>
             <td style="padding:12px;">
               <span style="font-size:0.75rem; padding:3px 8px; border-radius:12px; font-weight:700; background:${isUrgent ? '#fee2e2' : (isImportant ? '#fef3c7' : '#f1f5f9')}; color:${isUrgent ? '#dc2626' : (isImportant ? '#b45309' : '#475569')};">
-                ${a.priority}
+                ${esc(a.priority)}
               </span>
             </td>
             <td style="padding:12px; font-size:0.8rem; color:#475569;">
-              ${a.targetaudience || 'ALL'}
+              ${esc(a.targetaudience || 'ALL')}
             </td>
             <td style="padding:12px;">
               <span style="font-size:0.75rem; padding:3px 8px; border-radius:12px; font-weight:700; background:${isActive ? '#ecfdf5' : '#f1f5f9'}; color:${isActive ? '#065f46' : '#64748B'};">
@@ -9901,6 +10314,31 @@
           </tr>
         `;
       }).join('');
+
+      if (mobileList) {
+        mobileList.innerHTML = announcements.map(a => {
+          const isActive = !!a.isactive;
+          const formattedDate = new Date(a.createdat || a.createdAt).toLocaleDateString('en-IN', {
+            day: 'numeric', month: 'short', year: 'numeric'
+          });
+          return `
+            <div class="ui-mobile-card">
+              <div class="ui-mc-head">
+                <div>
+                  <div class="ui-mc-title">${esc(a.title)}</div>
+                  <div class="ui-mc-sub">${esc(a.category)} &bull; ${esc(a.priority)} &bull; ${esc(formattedDate)}</div>
+                </div>
+                <span style="font-size:0.72rem; padding:3px 8px; border-radius:12px; font-weight:700; background:${isActive ? '#ecfdf5' : '#f1f5f9'}; color:${isActive ? '#065f46' : '#64748B'};">${isActive ? 'Active' : 'Inactive'}</span>
+              </div>
+              <div style="font-size:0.8rem; color:#475569; margin-bottom:8px;">${esc(a.content)}</div>
+              <div class="ui-mc-actions">
+                <button onclick="toggleAnnouncementActive(${a.id})" class="btn btn-outline btn-sm">${isActive ? 'Deactivate' : 'Activate'}</button>
+                <button onclick="deleteAnnouncementItem(${a.id})" class="btn btn-outline btn-sm" style="border-color:#fee2e2; color:#ef4444;">Delete</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
     }
 
     async function handleCreateAnnouncement(e) {
@@ -10064,6 +10502,7 @@
             showAdminToast(`New Application: ${data.studentName} (${data.applicationId})`, 'info');
             fetchApplications(true);
             if (typeof fetchStatsAndRecent === 'function') fetchStatsAndRecent();
+            if (typeof fetchAdminNotifications === 'function') fetchAdminNotifications();
           } catch (err) {
             console.error('Error handling new_application event:', err);
           }
