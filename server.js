@@ -80,6 +80,18 @@ async function startServer() {
     console.log('Connecting to database...');
     await getDb();
     console.log('Database initialized successfully.');
+
+    // In-process daily rent reminder scheduler tick (checks Asia/Kolkata schedule every 60s when instance is awake)
+    const { runRentReminderScheduler } = require('./services/rentReminderService');
+    setInterval(() => {
+      runRentReminderScheduler({
+        triggerSource: 'AUTO_TICK',
+        respectTimeWindow: true,
+        allowWhenPaused: false
+      }).catch((err) => {
+        console.error('[RentScheduler Tick] Non-fatal error:', err.message);
+      });
+    }, 60 * 1000);
   } catch (err) {
     console.error('Warning: Database initialization encountered an error:', err.message);
   }

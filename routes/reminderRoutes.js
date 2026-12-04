@@ -9,5 +9,16 @@ router.post('/send-bulk', verifyToken, requireRole(['admin', 'manager']), remind
 router.post('/send-targeted', verifyToken, requireRole(['admin', 'manager']), reminderController.sendTargetedReminder);
 router.post('/send-due-reminders', verifyToken, requireRole(['admin', 'manager']), reminderController.sendDueReminders);
 router.get('/logs', verifyToken, requireRole(['admin', 'manager']), reminderController.getReminderLogs);
+router.post('/logs/:id/retry', verifyToken, requireRole(['admin', 'manager']), reminderController.retryReminderLog);
+
+// Automatic Monthly Rent Reminder Settings & Controls (Admin, Manager only)
+router.get('/auto/settings', verifyToken, requireRole(['admin', 'manager']), reminderController.getAutoReminderSettings);
+router.put('/auto/settings', verifyToken, requireRole(['admin', 'manager']), reminderController.updateAutoReminderSettings);
+router.post('/auto/preview', verifyToken, requireRole(['admin', 'manager']), reminderController.previewAutoReminderTemplates);
+router.post('/auto/test-email', verifyToken, requireRole(['admin', 'manager']), reminderController.sendTestReminderEmail);
+router.post('/auto/trigger', verifyToken, requireRole(['admin', 'manager']), reminderController.triggerAutoRemindersManual);
+
+// External Scheduler / Cron Trigger (Protected strictly by server-side SCHEDULER_SECRET header)
+router.post('/cron/run', reminderController.runScheduledRentCron);
 
 module.exports = router;

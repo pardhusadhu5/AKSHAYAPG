@@ -690,11 +690,119 @@ async function sendAnnouncementEmail(options) {
 }
 
 
+function escapeEmailHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getGmailSmtpConfig() {
+  const user = process.env.SMTP_USER || process.env.GMAIL_USER || '';
+  const pass = process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || '';
+  const host = process.env.SMTP_HOST || (user ? 'smtp.gmail.com' : '');
+  const port = Number(process.env.SMTP_PORT || 587);
+  const from = process.env.SMTP_FROM || (user ? `"Akshaya Deluxe Hostel" <${user}>` : '"Akshaya Deluxe Hostel" <no-reply@akshayapg.com>');
+  return { host, port, user, pass, from };
+}
+
+/**
+ * Send template-rendered monthly rent reminder via Gmail SMTP
+ */
+async function sendCustomRentReminderEmail({
+  to,
+  subject,
+  bodyText,
+  stage = 'DUE_DATE',
+  studentName = 'Resident',
+  rentMonth = '',
+  pendingAmount = 0,
+  dueDate = ''
+}) {
+  try {
+    if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(to).trim())) {
+      return { success: false, error: 'Invalid or missing recipient email address.' };
+    }
+
+    const { host, port, user, pass, from } = getGmailSmtpConfig();
+    if (!host || !user || !pass) {
+      return {
+        success: false,
+        error: 'Gmail SMTP credentials not configured. Set SMTP_HOST, SMTP_USER (Gmail address), and SMTP_PASS (Gmail App Password).'
+      };
+    }
+
+    const transporter = nodemailer.createTransport({
+      host,
+      port,
+      secure: port === 465,
+      auth: { user, pass }
+    });
+
+    const isOverdue = String(stage || '').toUpperCase() === 'OVERDUE';
+    const headerColor = isOverdue ? '#b91c1c' : (String(stage || '').toUpperCase() === 'DUE_DATE' ? '#d97706' : '#004D47');
+    const portalBase = process.env.APP_URL || 'https://akshayapg.onrender.com';
+    const bodyHtml = escapeEmailHtml(bodyText || '').replace(/\r?\n/g, '<br>');
+
+    const htmlContent = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+        <div style="background-color: ${headerColor}; padding: 22px; text-align: center; color: white;">
+          <h1 style="margin: 0; font-size: 20px;">Akshaya Deluxe Boys Hostel</h1>
+          <p style="margin: 4px 0 0 0; font-size: 13px; opacity: 0.92;">${escapeEmailHtml(subject || 'Monthly Rent Reminder')}</p>
+        </div>
+        <div style="padding: 24px; background-color: #ffffff; color: #1e293b; font-size: 14px; line-height: 1.6;">
+          <p style="margin-top: 0;">${bodyHtml}</p>
+          ${pendingAmount > 0 ? `
+          <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 14px; margin: 18px 0;">
+            <table style="width: 100%; font-size: 13px; color: #334155;">
+              <tr><td><strong>Resident:</strong></td><td style="text-align:right;">${escapeEmailHtml(studentName)}</td></tr>
+              ${rentMonth ? `<tr><td><strong>Rent Month:</strong></td><td style="text-align:right;">${escapeEmailHtml(rentMonth)}</td></tr>` : ''}
+              ${dueDate ? `<tr><td><strong>Due Date:</strong></td><td style="text-align:right;">${escapeEmailHtml(dueDate)}</td></tr>` : ''}
+              <tr><td><strong>Pending Balance:</strong></td><td style="text-align:right; font-weight:bold; color:${headerColor};">Rs. ${Number(pendingAmount).toLocaleString('en-IN')}</td></tr>
+            </table>
+          </div>` : ''}
+          <div style="text-align: center; margin: 22px 0;">
+            <a href="${portalBase}/student/dashboard.html" style="background-color: ${headerColor}; color: white; padding: 10px 22px; border-radius: 6px; text-decoration: none; font-weight: bold; font-size: 14px; display: inline-block;">
+              Pay Now via Student Portal
+            </a>
+          </div>
+        </div>
+        <div style="background-color: #f1f5f9; padding: 14px; text-align: center; color: #64748B; font-size: 12px;">
+          Akshaya Deluxe Boys Hostel • Opp. Aurora Engineering College, Avushapur, Ghatkesar<br>
+          For queries, call +91 98852 97517.
+        </div>
+      </div>
+    `;
+
+    const info = await transporter.sendMail({
+      from,
+      to: String(to).trim(),
+      subject: subject || `Hostel Rent Reminder - ${rentMonth}`,
+      text: bodyText || '',
+      html: htmlContent
+    });
+
+    return {
+      success: true,
+      messageId: info.messageId,
+      providerResponse: info.response || '250 OK'
+    };
+  } catch (err) {
+    console.error('[EmailService] Templated Rent Reminder Error:', err.message);
+    return { success: false, error: err.message };
+  }
+}
+
+
 module.exports = {
   sendPaymentReceiptEmail,
   sendPasswordResetEmail,
   sendAdmissionStatusEmail,
   sendRentReminderEmail,
+  sendCustomRentReminderEmail,
+  getGmailSmtpConfig,
   sendStayStatusEmail,
   sendComplaintStatusEmail,
   sendAnnouncementEmail

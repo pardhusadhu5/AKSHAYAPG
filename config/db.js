@@ -664,6 +664,94 @@ async function initializeDatabase(db) {
     )
   `);
 
+  await db.query(`
+    ALTER TABLE reminders DROP CONSTRAINT IF EXISTS reminders_channel_check;
+    ALTER TABLE reminders DROP CONSTRAINT IF EXISTS reminders_status_check;
+    ALTER TABLE reminders ADD CONSTRAINT reminders_channel_check
+      CHECK (LOWER(channel) IN ('gmail', 'email', 'whatsapp', 'sms', 'in_app', 'in-app'));
+    ALTER TABLE reminders ADD CONSTRAINT reminders_status_check
+      CHECK (LOWER(status) IN ('sent', 'failed', 'skipped', 'scheduled', 'pending', 'pending_provider_setup'));
+  `).catch((err) => { console.warn('Reminders constraint update notice:', err.message); });
+
+  await db.query(`
+    ALTER TABLE reminders
+      ADD COLUMN IF NOT EXISTS rentMonth VARCHAR(20),
+      ADD COLUMN IF NOT EXISTS reminderStage VARCHAR(30),
+      ADD COLUMN IF NOT EXISTS recipientRole VARCHAR(30),
+      ADD COLUMN IF NOT EXISTS recipientContact VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS outstandingAmount NUMERIC DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS providerMessageId VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS providerResponse TEXT,
+      ADD COLUMN IF NOT EXISTS failureReason TEXT,
+      ADD COLUMN IF NOT EXISTS retryCount INTEGER NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS scheduledFor TIMESTAMP,
+      ADD COLUMN IF NOT EXISTS updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
+
+    CREATE INDEX IF NOT EXISTS idx_reminders_rent_month ON reminders(rentMonth);
+    CREATE INDEX IF NOT EXISTS idx_reminders_stage ON reminders(reminderStage);
+    CREATE INDEX IF NOT EXISTS idx_reminders_status ON reminders(status);
+  `).catch((err) => { console.warn('Reminders upgrade notice:', err.message); });
+
+  await db.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_reminders_unique_rent_stage
+    ON reminders (studentId, rentMonth, reminderStage, channel, recipientRole)
+    WHERE rentMonth IS NOT NULL
+      AND reminderStage IS NOT NULL
+      AND recipientRole IS NOT NULL
+      AND LOWER(status) IN ('sent', 'scheduled');
+  `).catch((err) => { console.warn('Reminders unique index notice:', err.message); });
+
+  // 8b. Automatic Monthly Rent Reminder Settings Table
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS rent_reminder_settings (
+      id INTEGER PRIMARY KEY DEFAULT 1,
+      enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      dueDay INTEGER NOT NULL DEFAULT 5,
+      advanceDaysBefore INTEGER NOT NULL DEFAULT 3,
+      sendAdvanceReminder BOOLEAN NOT NULL DEFAULT TRUE,
+      sendDueDateReminder BOOLEAN NOT NULL DEFAULT TRUE,
+      overdueDaysAfter INTEGER NOT NULL DEFAULT 2,
+      sendOverdueReminder BOOLEAN NOT NULL DEFAULT TRUE,
+      sendHour INTEGER NOT NULL DEFAULT 10,
+      sendMinute INTEGER NOT NULL DEFAULT 0,
+      timezone VARCHAR(100) NOT NULL DEFAULT 'Asia/Kolkata',
+      recipients VARCHAR(30) NOT NULL DEFAULT 'BOTH',
+      channels VARCHAR(30) NOT NULL DEFAULT 'BOTH',
+      advanceSubject VARCHAR(255) NOT NULL DEFAULT 'Upcoming Hostel Rent Reminder - {{rent_month}}',
+      advanceTemplate TEXT NOT NULL DEFAULT 'Dear {{student_name}} (Parent: {{parent_name}}),\n\nThis is a friendly reminder that your monthly hostel rent for {{rent_month}} is due on {{due_date}}.\n\nTotal Rent: Rs. {{rent_amount}}\nPaid Amount: Rs. {{paid_amount}}\nPending Balance: Rs. {{pending_amount}}\n\nPlease complete payment on time via the Student Portal or Hostel QR.\n\nRegards,\n{{hostel_name}}',
+      dueSubject VARCHAR(255) NOT NULL DEFAULT 'Hostel Rent Due Today ({{due_date}}) - {{rent_month}}',
+      dueTemplate TEXT NOT NULL DEFAULT 'Dear {{student_name}} (Parent: {{parent_name}}),\n\nYour monthly hostel rent for {{rent_month}} is due today ({{due_date}}).\n\nTotal Rent: Rs. {{rent_amount}}\nPaid Amount: Rs. {{paid_amount}}\nPending Balance: Rs. {{pending_amount}}\n\nKindly clear the pending balance today to avoid late fees.\n\nRegards,\n{{hostel_name}}',
+      overdueSubject VARCHAR(255) NOT NULL DEFAULT 'URGENT: Overdue Hostel Rent Notice - {{rent_month}}',
+      overdueTemplate TEXT NOT NULL DEFAULT 'Dear {{student_name}} (Parent: {{parent_name}}),\n\nYour monthly hostel rent for {{rent_month}} (Due: {{due_date}}) is currently OVERDUE.\n\nTotal Rent: Rs. {{rent_amount}}\nPaid Amount: Rs. {{paid_amount}}\nPending Balance: Rs. {{pending_amount}}\n\nPlease clear the overdue balance immediately via the Student Portal or contact the hostel office.\n\nRegards,\n{{hostel_name}}',
+      whatsappTemplateName VARCHAR(255) DEFAULT '',
+      lastRunAt TIMESTAMP,
+      lastRunStatus VARCHAR(50),
+      lastRunSummary TEXT,
+      updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await db.query(`
+    INSERT INTO rent_reminder_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+  `).catch(() => {});
+
+  // 8c. Reminder Scheduler Execution Audit Log Table
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS reminder_scheduler_runs (
+      id SERIAL PRIMARY KEY,
+      triggerSource VARCHAR(40) NOT NULL DEFAULT 'AUTO_TICK',
+      status VARCHAR(40) NOT NULL DEFAULT 'RUNNING',
+      eligibleCount INTEGER NOT NULL DEFAULT 0,
+      sentCount INTEGER NOT NULL DEFAULT 0,
+      failedCount INTEGER NOT NULL DEFAULT 0,
+      skippedCount INTEGER NOT NULL DEFAULT 0,
+      errorMessage TEXT,
+      details TEXT,
+      startedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      finishedAt TIMESTAMP
+    )
+  `);
+
   // 9. Notifications Table
   await db.query(`
     CREATE TABLE IF NOT EXISTS notifications (

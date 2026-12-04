@@ -3268,6 +3268,136 @@
 
     <!-- 6. REMINDERS PANEL -->
     <div class="panel-view" id="remindersPanel">
+      <!-- Automatic Monthly Rent Reminder Settings & Controls -->
+      <div class="card glass-card" style="padding:24px; border-radius:12px; border:1px solid #E5E7EB; background:white; margin-bottom:24px;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+          <div>
+            <h3 style="margin:0; font-size:1.3rem; font-weight:800; color:var(--primary-deep);">Automatic Monthly Rent Reminder Settings</h3>
+            <p style="margin:4px 0 0 0; font-size:0.85rem; color:var(--text-muted);">Configure automated advance, due-date, and overdue monthly rent notifications via Gmail SMTP &amp; Parent WhatsApp (IST).</p>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <span id="autoRemStatusPill" class="status-badge active" style="font-size:0.76rem;">ACTIVE</span>
+            <label style="display:inline-flex; align-items:center; gap:8px; background:#f8fafc; border:1px solid #cbd5e1; padding:7px 12px; border-radius:8px; cursor:pointer; font-size:0.82rem; font-weight:700;">
+              <input type="checkbox" id="autoRemEnabledToggle" checked onchange="onAutoRemEnabledChange()">
+              <span>Automatic Reminders Enabled</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="autoRemProviderBanner" style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px; font-size:0.78rem;"></div>
+
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap:14px; background:#f8fafc; padding:16px; border-radius:10px; border:1px solid #e2e8f0; margin-bottom:16px;">
+          <div>
+            <label class="form-label" for="autoRemDueDay">Monthly Rent Due Day (1–31)</label>
+            <input type="number" id="autoRemDueDay" class="form-input" min="1" max="31" value="5">
+          </div>
+          <div>
+            <label class="form-label" for="autoRemAdvDays">
+              <input type="checkbox" id="autoRemAdvEnabled" checked style="margin-right:4px;"> Advance Reminder (Days Before)
+            </label>
+            <input type="number" id="autoRemAdvDays" class="form-input" min="0" max="20" value="3">
+          </div>
+          <div>
+            <label class="form-label" for="autoRemDueEnabled" style="display:block; margin-bottom:8px;">Due-Date Reminder</label>
+            <label style="display:flex; align-items:center; gap:8px; padding:8px 10px; background:white; border:1px solid #cbd5e1; border-radius:8px; font-size:0.82rem; cursor:pointer;">
+              <input type="checkbox" id="autoRemDueEnabled" checked>
+              <span>Send on Rent Due Date</span>
+            </label>
+          </div>
+          <div>
+            <label class="form-label" for="autoRemOverdueDays">
+              <input type="checkbox" id="autoRemOverdueEnabled" checked style="margin-right:4px;"> Overdue Reminder (Days After)
+            </label>
+            <input type="number" id="autoRemOverdueDays" class="form-input" min="1" max="30" value="2">
+          </div>
+          <div>
+            <label class="form-label" for="autoRemSendTime">Sending Time</label>
+            <input type="time" id="autoRemSendTime" class="form-input" value="10:00">
+          </div>
+          <div>
+            <label class="form-label" for="autoRemTimezone">Timezone</label>
+            <input type="text" id="autoRemTimezone" class="form-input" value="Asia/Kolkata (IST)" readonly style="background:#eef2f7; color:#475569; font-weight:600;">
+          </div>
+          <div>
+            <label class="form-label" for="autoRemRecipients">Recipients</label>
+            <select id="autoRemRecipients" class="form-input" onchange="validateAutoRemChannelRecipientCombo()">
+              <option value="BOTH">Both (Student &amp; Parent)</option>
+              <option value="STUDENT">Student Only</option>
+              <option value="PARENT">Parent / Guardian Only</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label" for="autoRemChannels">Delivery Channels</label>
+            <select id="autoRemChannels" class="form-input" onchange="validateAutoRemChannelRecipientCombo()">
+              <option value="BOTH">Both (Gmail &amp; Parent WhatsApp)</option>
+              <option value="GMAIL">Gmail Only</option>
+              <option value="WHATSAPP">WhatsApp Only (Parents Only)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="autoRemWaPolicyHint" style="background:#ecfeff; border:1px solid #a5f3fc; color:#155e75; padding:9px 12px; border-radius:8px; font-size:0.79rem; margin-bottom:16px; font-weight:600;">
+          WhatsApp Policy: WhatsApp rent reminders are delivered strictly to registered Parent / Guardian phone numbers and are never sent to students.
+        </div>
+
+        <!-- Editable Message Templates -->
+        <div style="border:1px solid #e2e8f0; border-radius:10px; padding:16px; margin-bottom:16px; background:#ffffff;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <h4 style="margin:0; font-size:0.98rem; font-weight:800; color:var(--primary-deep);">Editable Rent Reminder Templates</h4>
+            <div style="font-size:0.74rem; color:var(--text-muted);">Supported placeholders:
+              <code>{{student_name}}</code> <code>{{parent_name}}</code> <code>{{rent_month}}</code> <code>{{rent_amount}}</code> <code>{{paid_amount}}</code> <code>{{pending_amount}}</code> <code>{{due_date}}</code> <code>{{hostel_name}}</code>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:14px;">
+            <div style="background:#f8fafc; padding:12px; border-radius:8px; border:1px solid #e2e8f0;">
+              <div style="font-weight:800; font-size:0.84rem; color:#0369a1; margin-bottom:8px;">1. Advance Rent Reminder</div>
+              <label class="form-label" style="font-size:0.76rem;">Email Subject</label>
+              <input type="text" id="autoRemAdvSubject" class="form-input" style="margin-bottom:8px; font-size:0.8rem;">
+              <label class="form-label" style="font-size:0.76rem;">Message Template</label>
+              <textarea id="autoRemAdvBody" class="form-input" rows="5" style="font-size:0.79rem;"></textarea>
+            </div>
+            <div style="background:#fffbeb; padding:12px; border-radius:8px; border:1px solid #fde68a;">
+              <div style="font-weight:800; font-size:0.84rem; color:#b45309; margin-bottom:8px;">2. Rent Due Today Reminder</div>
+              <label class="form-label" style="font-size:0.76rem;">Email Subject</label>
+              <input type="text" id="autoRemDueSubject" class="form-input" style="margin-bottom:8px; font-size:0.8rem;">
+              <label class="form-label" style="font-size:0.76rem;">Message Template</label>
+              <textarea id="autoRemDueBody" class="form-input" rows="5" style="font-size:0.79rem;"></textarea>
+            </div>
+            <div style="background:#fef2f2; padding:12px; border-radius:8px; border:1px solid #fecaca;">
+              <div style="font-weight:800; font-size:0.84rem; color:#b91c1c; margin-bottom:8px;">3. Overdue Rent Reminder</div>
+              <label class="form-label" style="font-size:0.76rem;">Email Subject</label>
+              <input type="text" id="autoRemOverdueSubject" class="form-input" style="margin-bottom:8px; font-size:0.8rem;">
+              <label class="form-label" style="font-size:0.76rem;">Message Template</label>
+              <textarea id="autoRemOverdueBody" class="form-input" rows="5" style="font-size:0.79rem;"></textarea>
+            </div>
+          </div>
+
+          <div id="autoRemPreviewBox" style="display:none; margin-top:14px; padding:14px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px;"></div>
+        </div>
+
+        <!-- Admin Controls Bar -->
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+          <div style="display:flex; flex-wrap:wrap; gap:10px;">
+            <button type="button" id="btnSaveAutoRemSettings" class="btn btn-primary" onclick="saveAutoReminderSettings()" style="display:inline-flex; align-items:center; gap:6px;">
+              <i data-lucide="save" style="width:15px; height:15px;"></i> Save Settings
+            </button>
+            <button type="button" class="btn btn-outline" onclick="previewAutoReminderTemplates()" style="display:inline-flex; align-items:center; gap:6px;">
+              <i data-lucide="eye" style="width:15px; height:15px;"></i> Preview Templates
+            </button>
+            <button type="button" id="btnTriggerAutoRem" class="btn btn-outline" onclick="triggerManualAutoReminders()" style="color:#d97706; border-color:#f59e0b; display:inline-flex; align-items:center; gap:6px;">
+              <i data-lucide="zap" style="width:15px; height:15px;"></i> Trigger Eligible Reminders Now
+            </button>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <input type="email" id="autoRemTestEmailInput" class="form-input" placeholder="Test email address..." style="width:210px; font-size:0.82rem;">
+            <button type="button" id="btnSendAutoRemTest" class="btn btn-outline" onclick="sendAutoReminderTestEmail()" style="white-space:nowrap;">Send Test Email</button>
+          </div>
+        </div>
+
+        <div id="autoRemLastRunInfo" style="margin-top:12px; font-size:0.77rem; color:var(--text-muted);"></div>
+      </div>
+
       <div class="card glass-card" style="padding:24px; border-radius:12px; border:1px solid #E5E7EB; background:white;">
         <div style="margin-bottom:20px;">
           <h3 style="margin:0; font-size:1.3rem; font-weight:800; color:var(--primary-deep);">Fee Payment & Notice Reminders Dispatch</h3>
@@ -3334,17 +3464,50 @@
         </div>
 
         <!-- Reminder Audit History Logs -->
-        <h4 style="margin-top:20px; margin-bottom:12px; font-size:1.1rem; font-weight:800; color:var(--primary-deep);">Reminder History Log</h4>
-        <div class="ui-desktop-only table-responsive" style="max-height:420px; overflow-y:auto; border:1px solid #E5E7EB; border-radius:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:20px; margin-bottom:12px;">
+          <h4 style="margin:0; font-size:1.1rem; font-weight:800; color:var(--primary-deep);">Reminder History Log</h4>
+          <button type="button" class="btn btn-outline btn-sm" onclick="fetchReminderLogs()">Refresh History</button>
+        </div>
+
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:14px; background:#f8fafc; padding:12px; border-radius:8px; border:1px solid #e2e8f0;">
+          <input type="month" id="remLogFilterMonth" class="form-input" onchange="fetchReminderLogs()" title="Filter by Rent Month">
+          <input type="text" id="remLogFilterSearch" class="form-input" placeholder="Search student or parent..." onkeyup="if(event.key==='Enter') fetchReminderLogs()">
+          <select id="remLogFilterStage" class="form-input" onchange="fetchReminderLogs()">
+            <option value="all">All Reminder Types</option>
+            <option value="ADVANCE">Advance</option>
+            <option value="DUE_DATE">Due Date</option>
+            <option value="OVERDUE">Overdue</option>
+            <option value="MANUAL">Manual</option>
+          </select>
+          <select id="remLogFilterChannel" class="form-input" onchange="fetchReminderLogs()">
+            <option value="all">All Channels</option>
+            <option value="gmail">Gmail</option>
+            <option value="whatsapp">WhatsApp</option>
+            <option value="in_app">In-App</option>
+          </select>
+          <select id="remLogFilterStatus" class="form-input" onchange="fetchReminderLogs()">
+            <option value="all">All Statuses</option>
+            <option value="sent">Sent</option>
+            <option value="failed">Failed</option>
+            <option value="skipped">Skipped</option>
+            <option value="scheduled">Scheduled</option>
+          </select>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="fetchReminderLogs()" style="flex:1;">Filter</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="resetReminderLogFilters()">Reset</button>
+          </div>
+        </div>
+
+        <div class="ui-desktop-only table-responsive" style="max-height:460px; overflow-y:auto; border:1px solid #E5E7EB; border-radius:8px;">
           <table class="data-table" id="remindersLogsTable" style="width:100%;">
             <thead>
               <tr style="background:#f8fafc; text-align:left; font-size:0.75rem; text-transform:uppercase; color:var(--primary-deep);">
-                <th style="padding:12px;">Recipient Student</th>
-                <th style="padding:12px;">Parent Contact</th>
-                <th style="padding:12px;">Reminder Title &amp; Message</th>
-                <th style="padding:12px;">Channel</th>
-                <th style="padding:12px;">Sent Time</th>
-                <th style="padding:12px; text-align:center;">Status</th>
+                <th style="padding:12px;">Student &amp; Parent</th>
+                <th style="padding:12px;">Rent Month &amp; Type</th>
+                <th style="padding:12px;">Outstanding</th>
+                <th style="padding:12px;">Recipient &amp; Channel</th>
+                <th style="padding:12px;">Sent Date / Time</th>
+                <th style="padding:12px; text-align:center;">Status &amp; Action</th>
               </tr>
             </thead>
             <tbody id="reminderLogsBody">
@@ -5506,6 +5669,7 @@
         fetchExpensesDatabase();
       } else if (panelId === 'remindersPanel') {
         fetchRemindersList();
+        if (typeof loadAutoReminderSettings === 'function') loadAutoReminderSettings();
         if (typeof fetchReminderLogs === 'function') fetchReminderLogs();
         if (typeof fetchAdminAnnouncements === 'function') fetchAdminAnnouncements();
       } else if (panelId === 'complaintsPanel') {
@@ -9792,6 +9956,239 @@
 
     window.cachedReminderLogs = [];
 
+    function onAutoRemEnabledChange() {
+      const enabled = Boolean(document.getElementById('autoRemEnabledToggle')?.checked);
+      const pill = document.getElementById('autoRemStatusPill');
+      if (pill) {
+        pill.className = `status-badge ${enabled ? 'active' : 'inactive'}`;
+        pill.innerText = enabled ? 'ACTIVE' : 'PAUSED';
+      }
+    }
+
+    function validateAutoRemChannelRecipientCombo() {
+      const rec = document.getElementById('autoRemRecipients')?.value;
+      const ch = document.getElementById('autoRemChannels')?.value;
+      const hint = document.getElementById('autoRemWaPolicyHint');
+      if (rec === 'STUDENT' && ch === 'WHATSAPP') {
+        if (hint) {
+          hint.style.background = '#fef2f2';
+          hint.style.borderColor = '#fecaca';
+          hint.style.color = '#991b1b';
+          hint.innerText = 'Invalid combination: WhatsApp can only be sent to Parents/Guardians, never to students. Switch Channel to Gmail or Recipients to Parent/Both.';
+        }
+        return false;
+      }
+      if (hint) {
+        hint.style.background = '#ecfeff';
+        hint.style.borderColor = '#a5f3fc';
+        hint.style.color = '#155e75';
+        hint.innerText = 'WhatsApp Policy: WhatsApp rent reminders are delivered strictly to registered Parent / Guardian phone numbers and are never sent to students.';
+      }
+      return true;
+    }
+
+    async function loadAutoReminderSettings() {
+      try {
+        const res = await fetch('/api/reminders/auto/settings');
+        const data = await res.json();
+        if (!data.success || !data.settings) return;
+        const s = data.settings;
+
+        const chk = document.getElementById('autoRemEnabledToggle');
+        if (chk) chk.checked = Boolean(s.enabled);
+        onAutoRemEnabledChange();
+
+        if (document.getElementById('autoRemDueDay')) document.getElementById('autoRemDueDay').value = s.dueDay ?? 5;
+        if (document.getElementById('autoRemAdvEnabled')) document.getElementById('autoRemAdvEnabled').checked = s.sendAdvanceReminder !== false;
+        if (document.getElementById('autoRemAdvDays')) document.getElementById('autoRemAdvDays').value = s.advanceDaysBefore ?? 3;
+        if (document.getElementById('autoRemDueEnabled')) document.getElementById('autoRemDueEnabled').checked = s.sendDueDateReminder !== false;
+        if (document.getElementById('autoRemOverdueEnabled')) document.getElementById('autoRemOverdueEnabled').checked = s.sendOverdueReminder !== false;
+        if (document.getElementById('autoRemOverdueDays')) document.getElementById('autoRemOverdueDays').value = s.overdueDaysAfter ?? 2;
+        if (document.getElementById('autoRemSendTime')) {
+          document.getElementById('autoRemSendTime').value = `${String(s.sendHour ?? 10).padStart(2, '0')}:${String(s.sendMinute ?? 0).padStart(2, '0')}`;
+        }
+        if (document.getElementById('autoRemRecipients')) document.getElementById('autoRemRecipients').value = s.recipients || 'BOTH';
+        if (document.getElementById('autoRemChannels')) document.getElementById('autoRemChannels').value = s.channels || 'BOTH';
+        if (document.getElementById('autoRemAdvSubject')) document.getElementById('autoRemAdvSubject').value = s.advanceSubject || '';
+        if (document.getElementById('autoRemAdvBody')) document.getElementById('autoRemAdvBody').value = s.advanceTemplate || '';
+        if (document.getElementById('autoRemDueSubject')) document.getElementById('autoRemDueSubject').value = s.dueSubject || '';
+        if (document.getElementById('autoRemDueBody')) document.getElementById('autoRemDueBody').value = s.dueTemplate || '';
+        if (document.getElementById('autoRemOverdueSubject')) document.getElementById('autoRemOverdueSubject').value = s.overdueSubject || '';
+        if (document.getElementById('autoRemOverdueBody')) document.getElementById('autoRemOverdueBody').value = s.overdueTemplate || '';
+        validateAutoRemChannelRecipientCombo();
+
+        const pBanner = document.getElementById('autoRemProviderBanner');
+        if (pBanner && data.channelStatus) {
+          const cs = data.channelStatus;
+          const badge = (ok, label) => `<span style="padding:4px 10px; border-radius:999px; font-weight:700; border:1px solid ${ok ? '#86efac' : '#fde68a'}; background:${ok ? '#ecfdf5' : '#fffbeb'}; color:${ok ? '#047857' : '#92400e'};">${label}</span>`;
+          pBanner.innerHTML =
+            badge(cs.smtpConfigured, cs.smtpConfigured ? 'Gmail SMTP: Configured' : 'Gmail SMTP: Setup Needed in Server Env') +
+            badge(cs.whatsappConfigured, cs.whatsappConfigured ? 'WhatsApp API: Configured' : 'WhatsApp API: Setup Needed in Server Env') +
+            badge(cs.schedulerSecretConfigured, cs.schedulerSecretConfigured ? 'External Cron Secret: Set' : 'External Cron Secret: Set SCHEDULER_SECRET');
+        }
+
+        const lastInfo = document.getElementById('autoRemLastRunInfo');
+        if (lastInfo) {
+          lastInfo.innerText = s.lastRunAt
+            ? `Last Scheduler Run: ${formatStandardDateTime(s.lastRunAt)} (${s.lastRunStatus || 'OK'}) — ${s.lastRunSummary || ''}`
+            : 'Scheduler has not run yet today.';
+        }
+      } catch (err) {
+        console.error('Load Auto Reminder Settings Error:', err);
+      }
+    }
+
+    function readAutoRemFormPayload() {
+      const timeVal = (document.getElementById('autoRemSendTime')?.value || '10:00').split(':');
+      return {
+        enabled: Boolean(document.getElementById('autoRemEnabledToggle')?.checked),
+        dueDay: parseInt(document.getElementById('autoRemDueDay')?.value || '5', 10),
+        sendAdvanceReminder: Boolean(document.getElementById('autoRemAdvEnabled')?.checked),
+        advanceDaysBefore: parseInt(document.getElementById('autoRemAdvDays')?.value || '3', 10),
+        sendDueDateReminder: Boolean(document.getElementById('autoRemDueEnabled')?.checked),
+        sendOverdueReminder: Boolean(document.getElementById('autoRemOverdueEnabled')?.checked),
+        overdueDaysAfter: parseInt(document.getElementById('autoRemOverdueDays')?.value || '2', 10),
+        sendHour: parseInt(timeVal[0] || '10', 10),
+        sendMinute: parseInt(timeVal[1] || '0', 10),
+        recipients: document.getElementById('autoRemRecipients')?.value || 'BOTH',
+        channels: document.getElementById('autoRemChannels')?.value || 'BOTH',
+        advanceSubject: document.getElementById('autoRemAdvSubject')?.value || '',
+        advanceTemplate: document.getElementById('autoRemAdvBody')?.value || '',
+        dueSubject: document.getElementById('autoRemDueSubject')?.value || '',
+        dueTemplate: document.getElementById('autoRemDueBody')?.value || '',
+        overdueSubject: document.getElementById('autoRemOverdueSubject')?.value || '',
+        overdueTemplate: document.getElementById('autoRemOverdueBody')?.value || ''
+      };
+    }
+
+    async function saveAutoReminderSettings() {
+      if (!validateAutoRemChannelRecipientCombo()) {
+        AppToast.show('WhatsApp reminders cannot target students only.');
+        return;
+      }
+      const btn = document.getElementById('btnSaveAutoRemSettings');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/reminders/auto/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(readAutoRemFormPayload())
+        });
+        const data = await res.json();
+        if (data.success) {
+          AppToast.show(data.message || 'Settings saved.');
+          await loadAutoReminderSettings();
+        } else {
+          AppToast.show(data.message || 'Failed to save settings.');
+        }
+      } catch (err) {
+        AppToast.show('Error saving settings: ' + err.message);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function previewAutoReminderTemplates() {
+      const box = document.getElementById('autoRemPreviewBox');
+      try {
+        const res = await fetch('/api/reminders/auto/preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(readAutoRemFormPayload())
+        });
+        const data = await res.json();
+        if (data.success && data.previews && box) {
+          const esc = UiRender.escapeHtml;
+          box.style.display = 'block';
+          box.innerHTML = ['ADVANCE', 'DUE_DATE', 'OVERDUE'].map(stage => {
+            const p = data.previews[stage];
+            return `
+              <div style="margin-bottom:10px; padding:10px; background:white; border:1px solid #e2e8f0; border-radius:6px;">
+                <div style="font-size:0.75rem; font-weight:800; color:var(--primary-deep);">${stage} PREVIEW — ${esc(p.subject)}</div>
+                <pre style="white-space:pre-wrap; font-family:inherit; font-size:0.78rem; margin:6px 0 0 0; color:#334155;">${esc(p.message)}</pre>
+              </div>
+            `;
+          }).join('');
+        }
+      } catch (err) {
+        AppToast.show('Preview error: ' + err.message);
+      }
+    }
+
+    async function sendAutoReminderTestEmail() {
+      const email = (document.getElementById('autoRemTestEmailInput')?.value || '').trim();
+      if (!email) {
+        AppToast.show('Enter a recipient email address first.');
+        return;
+      }
+      const btn = document.getElementById('btnSendAutoRemTest');
+      if (btn) { btn.disabled = true; btn.innerText = 'Sending...'; }
+      try {
+        const payload = readAutoRemFormPayload();
+        const res = await fetch('/api/reminders/auto/test-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to: email, stage: 'DUE_DATE', subject: payload.dueSubject, message: payload.dueTemplate })
+        });
+        const data = await res.json();
+        AppToast.show(data.message || (data.success ? 'Test email sent.' : 'Test email failed.'));
+      } catch (err) {
+        AppToast.show('Error sending test email: ' + err.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = 'Send Test Email'; }
+      }
+    }
+
+    async function triggerManualAutoReminders() {
+      if (!(await AppDialog.confirm('Run monthly rent reminder evaluation now? Only eligible unpaid students matching today\'s schedule and not yet reminded for this stage will be contacted.'))) return;
+      const btn = document.getElementById('btnTriggerAutoRem');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/reminders/auto/trigger', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+        const data = await res.json();
+        AppToast.show(data.message || 'Trigger completed.');
+        await loadAutoReminderSettings();
+        await fetchReminderLogs();
+      } catch (err) {
+        AppToast.show('Trigger error: ' + err.message);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function retryReminderLogEntry(id) {
+      if (!(await AppDialog.confirm('Retry sending this failed reminder now? Payment balance will be re-verified before delivery.'))) return;
+      try {
+        const res = await fetch(`/api/reminders/logs/${id}/retry`, { method: 'POST' });
+        const data = await res.json();
+        AppToast.show(data.message || 'Retry complete.');
+        await fetchReminderLogs();
+      } catch (err) {
+        AppToast.show('Retry failed: ' + err.message);
+      }
+    }
+
+    function resetReminderLogFilters() {
+      if (document.getElementById('remLogFilterMonth')) document.getElementById('remLogFilterMonth').value = '';
+      if (document.getElementById('remLogFilterSearch')) document.getElementById('remLogFilterSearch').value = '';
+      if (document.getElementById('remLogFilterStage')) document.getElementById('remLogFilterStage').value = 'all';
+      if (document.getElementById('remLogFilterChannel')) document.getElementById('remLogFilterChannel').value = 'all';
+      if (document.getElementById('remLogFilterStatus')) document.getElementById('remLogFilterStatus').value = 'all';
+      fetchReminderLogs();
+    }
+
+    function getReminderStatusBadgeHtml(status) {
+      const st = String(status || 'sent').toLowerCase();
+      if (st === 'sent') return '<span style="padding:3px 8px; background:#d1fae5; color:#059669; border-radius:10px; font-size:0.7rem; font-weight:700;">SENT</span>';
+      if (st === 'failed') return '<span style="padding:3px 8px; background:#fee2e2; color:#dc2626; border-radius:10px; font-size:0.7rem; font-weight:700;">FAILED</span>';
+      if (st === 'skipped') return '<span style="padding:3px 8px; background:#f1f5f9; color:#475569; border-radius:10px; font-size:0.7rem; font-weight:700;">SKIPPED</span>';
+      return `<span style="padding:3px 8px; background:#fef3c7; color:#b45309; border-radius:10px; font-size:0.7rem; font-weight:700;">${UiRender.escapeHtml(st.toUpperCase())}</span>`;
+    }
+
     function renderReminderLogsPage(page = 1) {
       const tbody = document.getElementById('reminderLogsBody');
       const mobileList = document.getElementById('reminderLogsMobileList');
@@ -9819,26 +10216,37 @@
       meta.slice.forEach(log => {
         const stuName = esc(log.studentName || ('Student ID ' + log.studentId));
         const parName = esc(log.parentName || 'Parent');
-        const parPhone = esc(log.parentPhone || log.phone || 'N/A');
-        const title = esc(log.title || 'Notice');
-        const msg = esc(log.message || '');
+        const rentMonth = esc(log.rentMonth || '—');
+        const stage = esc(log.reminderStage || 'MANUAL');
+        const outAmt = Number(log.outstandingAmount || 0);
+        const recRole = esc(log.recipientRole || (log.channel === 'whatsapp' ? 'PARENT' : 'RECIPIENT'));
+        const recContact = esc(log.recipientContact || log.parentPhone || log.studentEmail || '—');
         const ch = esc(log.channel || 'whatsapp');
-        const sentDt = esc(log.sentAt ? String(log.sentAt).split('T')[0] : 'Today');
+        const sentDt = log.sentAt ? formatStandardDateTime(log.sentAt) : '—';
+        const isFailed = String(log.status || '').toLowerCase() === 'failed';
+        const failReason = log.failureReason ? `<div style="font-size:0.72rem; color:#b91c1c; margin-top:4px;">${esc(log.failureReason)}</div>` : '';
 
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td style="padding:12px; font-weight:700;">${stuName}</td>
           <td style="padding:12px;">
-            <div>${parName}</div>
-            <div style="font-size:0.75rem; color:var(--text-muted);">${parPhone}</div>
+            <div style="font-weight:700;">${stuName}</div>
+            <div style="font-size:0.75rem; color:var(--text-muted);">Parent: ${parName}</div>
           </td>
           <td style="padding:12px;">
-            <div style="font-weight:700; color:var(--primary-deep);">${title}</div>
-            <div style="font-size:0.8rem; color:var(--text-muted);">${msg}</div>
+            <div style="font-weight:700; color:var(--primary-deep);">${rentMonth}</div>
+            <div style="font-size:0.74rem; color:#475569; font-weight:600;">${stage}</div>
           </td>
-          <td style="padding:12px;"><span style="padding:3px 8px; background:#e0f2fe; color:#0369a1; border-radius:10px; font-size:0.7rem; font-weight:700; text-transform:uppercase;">${ch}</span></td>
-          <td style="padding:12px; font-size:0.8rem; color:var(--text-muted);">${sentDt}</td>
-          <td style="padding:12px; text-align:center;"><span style="padding:3px 8px; background:#d1fae5; color:#059669; border-radius:10px; font-size:0.7rem; font-weight:700;">SENT</span></td>
+          <td style="padding:12px; font-weight:700; color:#059669;">${outAmt > 0 ? '₹' + outAmt.toLocaleString('en-IN') : '—'}</td>
+          <td style="padding:12px;">
+            <span style="padding:3px 8px; background:#e0f2fe; color:#0369a1; border-radius:10px; font-size:0.7rem; font-weight:700; text-transform:uppercase;">${ch}</span>
+            <div style="font-size:0.74rem; margin-top:4px;"><strong>${recRole}:</strong> ${recContact}</div>
+          </td>
+          <td style="padding:12px; font-size:0.78rem; color:var(--text-muted);">${esc(sentDt)}</td>
+          <td style="padding:12px; text-align:center;">
+            ${getReminderStatusBadgeHtml(log.status)}
+            ${failReason}
+            ${isFailed ? `<div style="margin-top:5px;"><button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px; font-size:0.72rem; color:#dc2626; border-color:#fca5a5;" onclick="retryReminderLogEntry(${log.id})">Retry</button></div>` : ''}
+          </td>
         `;
         tbody.appendChild(tr);
 
@@ -9849,12 +10257,16 @@
             <div class="ui-mc-head">
               <div>
                 <div class="ui-mc-title">${stuName}</div>
-                <div class="ui-mc-sub">${parName} (${parPhone}) &bull; ${sentDt}</div>
+                <div class="ui-mc-sub">${parName} &bull; ${rentMonth} (${stage})</div>
               </div>
-              <span style="padding:3px 8px; background:#e0f2fe; color:#0369a1; border-radius:10px; font-size:0.7rem; font-weight:700; text-transform:uppercase;">${ch}</span>
+              ${getReminderStatusBadgeHtml(log.status)}
             </div>
-            <div style="font-weight:700; font-size:0.84rem; color:var(--primary-deep); margin-bottom:4px;">${title}</div>
-            <div style="font-size:0.8rem; color:#475569;">${msg}</div>
+            <div class="ui-mc-grid">
+              <div><div class="ui-mc-label">Outstanding</div><div class="ui-mc-val" style="color:#059669;">${outAmt > 0 ? '₹' + outAmt.toLocaleString('en-IN') : '—'}</div></div>
+              <div><div class="ui-mc-label">Channel (${ch.toUpperCase()})</div><div class="ui-mc-val">${recRole}: ${recContact}</div></div>
+            </div>
+            ${failReason}
+            ${isFailed ? `<div class="ui-mc-actions"><button type="button" class="btn btn-outline btn-sm" style="color:#dc2626; border-color:#fca5a5;" onclick="retryReminderLogEntry(${log.id})">Retry Delivery</button></div>` : ''}
           `;
           mobileList.appendChild(card);
         }
@@ -9866,14 +10278,23 @@
     }
 
     async function fetchReminderLogs() {
-      const token = localStorage.getItem('token');
       const tbody = document.getElementById('reminderLogsBody');
       if (!tbody) return;
 
+      const params = new URLSearchParams();
+      const month = document.getElementById('remLogFilterMonth')?.value;
+      const search = document.getElementById('remLogFilterSearch')?.value;
+      const stage = document.getElementById('remLogFilterStage')?.value;
+      const channel = document.getElementById('remLogFilterChannel')?.value;
+      const status = document.getElementById('remLogFilterStatus')?.value;
+      if (month) params.set('month', month);
+      if (search && search.trim()) params.set('search', search.trim());
+      if (stage && stage !== 'all') params.set('stage', stage);
+      if (channel && channel !== 'all') params.set('channel', channel);
+      if (status && status !== 'all') params.set('status', status);
+
       try {
-        const res = await fetch('/api/reminders/logs', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
+        const res = await fetch(`/api/reminders/logs?${params.toString()}`);
         const data = await res.json();
         if (data.success) {
           window.cachedReminderLogs = data.logs || [];
