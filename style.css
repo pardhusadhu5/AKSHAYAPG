@@ -247,6 +247,15 @@ ul {
 
 .section-padding {
   padding: 100px 0;
+  overflow-x: clip;
+}
+
+@media (max-width: 991px) {
+  /* Prevent horizontal scroll-reveal offsets from pushing layout past tablet/mobile viewports */
+  .reveal-left,
+  .reveal-right {
+    transform: translateY(20px);
+  }
 }
 
 @media (max-width: 768px) {

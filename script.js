@@ -11,17 +11,19 @@ document.addEventListener('DOMContentLoaded', () => {
   // PAGE LOADER FADE OUT
   // ==========================================
   const pageLoader = document.getElementById('pageLoader');
-  window.addEventListener('load', () => {
+  if (pageLoader) {
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        pageLoader.classList.add('fade-out');
+      }, 500); // Small delay for visual pleasure
+    });
+    // Fallback in case window load takes too long
     setTimeout(() => {
-      pageLoader.classList.add('fade-out');
-    }, 500); // Small delay for visual pleasure
-  });
-  // Fallback in case window load takes too long
-  setTimeout(() => {
-    if (pageLoader && !pageLoader.classList.contains('fade-out')) {
-      pageLoader.classList.add('fade-out');
-    }
-  }, 3000);
+      if (!pageLoader.classList.contains('fade-out')) {
+        pageLoader.classList.add('fade-out');
+      }
+    }, 3000);
+  }
 
   // ==========================================
   // STICKY HEADER & BACK TO TOP BUTTON
@@ -32,10 +34,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.addEventListener('scroll', () => {
     if (window.scrollY > scrollThreshold) {
-      header.classList.add('scrolled');
+      if (header) header.classList.add('scrolled');
       if (backToTop) backToTop.classList.add('active');
     } else {
-      header.classList.remove('scrolled');
+      if (header) header.classList.remove('scrolled');
       if (backToTop) backToTop.classList.remove('active');
     }
   });

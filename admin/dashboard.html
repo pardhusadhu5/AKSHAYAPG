@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin Dashboard | Akshaya Deluxe Boys Hostel</title>
   
   <!-- Typography and Icons -->
@@ -899,10 +899,27 @@
       .table-responsive {
         width: 100% !important;
         max-width: 100% !important;
+        min-width: 0 !important;
         overflow-x: auto !important;
         -webkit-overflow-scrolling: touch !important;
         border-radius: 8px !important;
         box-sizing: border-box !important;
+      }
+      .list-container-card,
+      .pl-card,
+      .card-container,
+      .glass-card,
+      .panel-view,
+      .panel-view > div,
+      #reportChartRow > div,
+      #reportKpiGrid > div,
+      #reportTypeTabs {
+        min-width: 0 !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+      }
+      #reportChartRow {
+        grid-template-columns: 1fr !important;
       }
       .data-table {
         min-width: 600px;
@@ -1402,6 +1419,8 @@
       border-radius: 14px;
       border: 1px solid #E5E7EB;
       box-shadow: 0 4px 18px rgba(0, 77, 71, 0.03);
+      min-width: 0;
+      max-width: 100%;
     }
     .pl-header {
       display: flex;
@@ -3141,11 +3160,11 @@
             <input type="month" id="reportFilterMonth" class="form-input" style="padding:6px 10px; font-size:0.82rem; width:150px;" onchange="handleReportMonthChange()">
           </div>
           <span style="color:#94a3b8; font-size:0.85rem;">or</span>
-          <div style="display:flex; align-items:center; gap:6px;">
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; max-width:100%;">
             <label style="font-size:0.8rem; font-weight:700; color:var(--dark-slate);">Date Range:</label>
-            <input type="date" id="reportFilterStart" class="form-input" style="padding:6px 10px; font-size:0.82rem; width:140px;" onchange="handleReportDateChange()">
+            <input type="date" id="reportFilterStart" class="form-input" style="padding:6px 10px; font-size:0.82rem; width:140px; max-width:100%;" onchange="handleReportDateChange()">
             <span style="font-size:0.8rem; color:var(--text-muted);">to</span>
-            <input type="date" id="reportFilterEnd" class="form-input" style="padding:6px 10px; font-size:0.82rem; width:140px;" onchange="handleReportDateChange()">
+            <input type="date" id="reportFilterEnd" class="form-input" style="padding:6px 10px; font-size:0.82rem; width:140px; max-width:100%;" onchange="handleReportDateChange()">
           </div>
           <button class="btn btn-primary" onclick="applyReportFilter()" style="padding:6px 14px; font-size:0.82rem; font-weight:700;">
             Apply Filter

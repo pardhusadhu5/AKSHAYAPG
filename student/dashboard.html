@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Student Dashboard | Akshaya Deluxe Boys Hostel</title>
   
   <link rel="stylesheet" href="../style.css">
@@ -125,7 +125,11 @@
     /* Main Area Layout */
     .main-content {
       margin-left: var(--sidebar-width);
-      flex-grow: 1;
+      flex: 1 1 auto;
+      min-width: 0;
+      max-width: 100%;
+      width: 100%;
+      box-sizing: border-box;
       padding: 40px;
       min-height: 100vh;
       transition: margin-left var(--transition-normal);
@@ -242,6 +246,9 @@
       padding: 28px;
       box-shadow: var(--shadow-md);
       border: 1px solid rgba(0, 77, 71, 0.04);
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
     }
     .card-container h3 {
       font-size: 1.2rem;
@@ -297,7 +304,12 @@
 
     /* Table UI */
     .table-responsive {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
       overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
       border-radius: var(--radius-sm);
       border: 1px solid rgba(0, 77, 71, 0.06);
     }
@@ -362,6 +374,25 @@
       .main-content {
         margin-left: 0;
         padding: 80px 16px 40px 16px;
+        width: 100%;
+        min-width: 0;
+      }
+      .dashboard-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+        margin-bottom: 24px;
+      }
+      .card-container {
+        padding: 18px 14px;
+      }
+      .panel-view,
+      .panel-view > div,
+      .profile-layout-grid > div,
+      .stats-grid > div {
+        min-width: 0 !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
       }
     }
   </style>
@@ -1415,10 +1446,24 @@
           const profile = data.profile;
           
           // Header Profile Info
-          document.getElementById('profileName').innerText = user.name;
-          const avatarUrl = (profile && profile.photo) ? profile.photo : '/assets/avatar-placeholder.png';
-          document.getElementById('headerAvatar').src = avatarUrl;
-          document.getElementById('profileAvatarLarge').src = avatarUrl;
+          const defaultAvatarUri = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">' +
+              '<rect width="120" height="120" rx="60" fill="#E6F4F1"/>' +
+              '<circle cx="60" cy="46" r="22" fill="#007A71"/>' +
+              '<path d="M24 106c4-22 18-32 36-32s32 10 36 32" fill="#004D47"/>' +
+            '</svg>'
+          );
+          const profileNameEl = document.getElementById('profileName');
+          if (profileNameEl) profileNameEl.innerText = user.name || 'Student';
+          const rawPhoto = profile && profile.photo ? String(profile.photo).trim() : '';
+          const avatarUrl = (!rawPhoto || rawPhoto.includes('avatar-placeholder.png')) ? defaultAvatarUri : rawPhoto;
+          ['headerAvatar', 'profileAvatarLarge'].forEach(id => {
+            const img = document.getElementById(id);
+            if (img) {
+              img.onerror = () => { img.onerror = null; img.src = defaultAvatarUri; };
+              img.src = avatarUrl;
+            }
+          });
 
           // Application Status Banner
           const appBanner = document.getElementById('applicationStatusBanner');
@@ -1498,43 +1543,45 @@
           const mRent = profile ? parseFloat(profile.monthlyRent || profile.monthlyrent || 0) : 0;
           const dAmount = profile ? parseFloat(profile.depositAmount || profile.depositamount || 0) : 0;
 
-          document.getElementById('roomBadge').innerText = rNum ? `Room ${rNum}` : 'Room --';
-          document.getElementById('bedBadge').innerText = bLabel ? bLabel : 'Bed --';
-          document.getElementById('rentBadge').innerText = mRent > 0 ? `₹${mRent.toLocaleString('en-IN')}` : '₹0';
-          
-          const duesBadge = document.getElementById('duesBadge');
-          const duesBadge2 = document.getElementById('duesBadge2');
-          document.getElementById('rentDeposit').innerText = dAmount > 0 ? `₹${dAmount.toLocaleString('en-IN')}` : '₹0';
-          
+          const setElText = (id, value) => {
+            const el = document.getElementById(id);
+            if (el) el.innerText = value;
+          };
+          const setElVal = (id, value) => {
+            const el = document.getElementById(id);
+            if (el) el.value = value;
+          };
+
+          setElText('roomBadge', rNum ? `Room ${rNum}` : 'Room --');
+          setElText('bedBadge', bLabel ? bLabel : 'Bed --');
+          setElText('rentBadge', mRent > 0 ? `₹${mRent.toLocaleString('en-IN')}` : '₹0');
+          setElText('rentDeposit', dAmount > 0 ? `₹${dAmount.toLocaleString('en-IN')}` : '₹0');
+
           const isPaid = profile && profile.paymentStatus === 'paid';
-          if (isPaid) {
-            duesBadge.innerText = 'Paid';
-            duesBadge.className = 'status-badge active';
-            duesBadge2.innerText = 'Paid';
-            duesBadge2.className = 'status-badge active';
-          } else {
-            duesBadge.innerText = 'Unpaid';
-            duesBadge.className = 'status-badge inactive';
-            duesBadge2.innerText = 'Unpaid';
-            duesBadge2.className = 'status-badge inactive';
-          }
+          ['duesBadge', 'duesBadge2'].forEach(id => {
+            const badge = document.getElementById(id);
+            if (badge) {
+              badge.innerText = isPaid ? 'Paid' : 'Unpaid';
+              badge.className = `status-badge ${isPaid ? 'active' : 'inactive'}`;
+            }
+          });
 
           // Personal Details card
-          document.getElementById('detailsName').innerText = user.name;
-          document.getElementById('detailsCollege').innerText = profile ? profile.collegeName : 'Aurora College';
-          document.getElementById('detailsJoinDate').innerText = profile ? profile.joinDate : 'N/A';
-          document.getElementById('detailsStatus').innerText = profile ? profile.status : 'active';
-          
-          document.getElementById('detailsPhone').innerText = user.phone;
-          document.getElementById('detailsAadhaar').innerText = profile ? profile.aadhaarNumber : '---- ---- ----';
-          document.getElementById('detailsCollegeFull').innerText = profile ? profile.collegeName : 'N/A';
-          document.getElementById('detailsYear').innerText = profile ? profile.year : 'N/A';
-          document.getElementById('detailsParentName').innerText = profile ? profile.parentName : 'N/A';
-          document.getElementById('detailsParentPhone').innerText = profile ? profile.parentPhone : 'N/A';
-          
+          setElText('detailsName', resolvedStudentName);
+          setElText('detailsCollege', (profile && (profile.collegeName || profile.collegename)) || 'N/A');
+          setElText('detailsJoinDate', (profile && (profile.joinDate || profile.joindate)) || 'N/A');
+          setElText('detailsStatus', (profile && profile.status) || 'active');
+
+          setElText('detailsPhone', user.phone || (profile && profile.phone) || 'N/A');
+          setElText('detailsAadhaar', (profile && (profile.aadhaarNumber || profile.aadhaarnumber)) || '---- ---- ----');
+          setElText('detailsCollegeFull', (profile && (profile.collegeName || profile.collegename)) || 'N/A');
+          setElText('detailsYear', (profile && profile.year) || 'N/A');
+          setElText('detailsParentName', (profile && (profile.parentName || profile.parentname)) || 'N/A');
+          setElText('detailsParentPhone', (profile && (profile.parentPhone || profile.parentphone)) || 'N/A');
+
           // Settings page inputs
-          document.getElementById('immutablePhone').value = user.phone;
-          document.getElementById('immutableAadhaar').value = profile ? profile.aadhaarNumber : '';
+          setElVal('immutablePhone', user.phone || (profile && profile.phone) || '');
+          setElVal('immutableAadhaar', (profile && (profile.aadhaarNumber || profile.aadhaarnumber)) || '');
         } else {
           // Token expired or invalid
           localStorage.removeItem('token');
@@ -2299,13 +2346,20 @@ Thank you for staying with us!
           }
           
           data.documents.forEach(d => {
+            const docTitle = d.name || d.documentType || d.documenttype || 'Document';
+            const rawExt = d.fileType || d.filetype || '';
+            const docExt = rawExt ? String(rawExt).toUpperCase() : 'FILE';
+            const rawDate = d.uploadedAt || d.uploadedat || d.createdAt || d.createdat || '';
+            const docDate = rawDate ? String(rawDate).split('T')[0].split(' ')[0] : '—';
+            const docPath = d.filePath || d.filepath || '#';
+
             const row = document.createElement('tr');
             row.innerHTML = `
-              <td><strong>${d.name}</strong></td>
-              <td>${d.fileType.toUpperCase()}</td>
-              <td>${d.uploadedAt.split(' ')[0]}</td>
+              <td><strong>${docTitle}</strong></td>
+              <td>${docExt}</td>
+              <td>${docDate}</td>
               <td>
-                <a href="${d.filePath}" target="_blank" class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem; text-decoration:none; display:inline-block;">View</a>
+                <a href="${docPath}" target="_blank" class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem; text-decoration:none; display:inline-block;">View</a>
                 <button class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem; color:#ef4444; border-color:#ef4444; margin-left:4px;" onclick="deleteDoc(${d.id})">Delete</button>
               </td>
             `;
@@ -2687,7 +2741,6 @@ Thank you for staying with us!
             currency: orderData.currency || 'INR',
             name: 'Akshaya Deluxe Boys Hostel',
             description: `Hostel Rent Fee - ${orderData.billingMonth}`,
-            image: '../assets/avatar-placeholder.png',
             order_id: orderData.orderId,
             prefill: {
               name: orderData.studentName,
