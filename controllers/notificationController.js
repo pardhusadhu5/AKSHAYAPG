@@ -1,5 +1,27 @@
+const jwt = require('jsonwebtoken');
 const { getDb } = require('../config/db');
+const { JWT_SECRET } = require('../middleware/authMiddleware');
 const { broadcastAnnouncement, createNotification } = require('../services/notificationService');
+
+function mapFloorToAudience(floorValue) {
+  const f = String(floorValue || '').trim().toLowerCase();
+  if (!f) return null;
+  if (f === '1' || f.includes('floor 1')) return 'FLOOR_1';
+  if (f === '2' || f.includes('floor 2')) return 'FLOOR_2';
+  if (f === '3' || f.includes('floor 3') || f.includes('penthouse')) return 'PENTHOUSE';
+  return null;
+}
+
+function parseAnnouncementExpiresAt(rawExpiresAt) {
+  if (rawExpiresAt === undefined) return { provided: false, value: null };
+  if (rawExpiresAt === null || String(rawExpiresAt).trim() === '') return { provided: true, value: null };
+  const s = String(rawExpiresAt).trim();
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T23:59:59.999+05:30`) : new Date(s);
+  if (Number.isNaN(parsed.getTime())) {
+    throw Object.assign(new Error('Invalid expiry date format.'), { statusCode: 400 });
+  }
+  return { provided: true, value: parsed.toISOString() };
+}
 
 // 1. Get notifications for Admin
 async function getNotifications(req, res) {
@@ -209,12 +231,40 @@ async function getActiveAnnouncements(req, res) {
     const db = await getDb();
     const { category, limit = 20 } = req.query;
 
+    let audienceFilterSql = ` AND (targetAudience = 'ALL' OR targetAudience IS NULL)`;
+    const params = [];
+
+    const authHeader = req.headers['authorization'];
+    const token = (authHeader && authHeader.split(' ')[1]) || (req.query && req.query.token);
+    if (token) {
+      try {
+        const decoded = jwt.verify(token, JWT_SECRET);
+        const role = String(decoded.role || '').trim().toLowerCase();
+        if (role === 'admin' || role === 'manager') {
+          audienceFilterSql = '';
+        } else if (role === 'student') {
+          const { rows: sRows } = await db.query(
+            `SELECT r.floor FROM students s LEFT JOIN rooms r ON s.roomId = r.id WHERE s.userId = $1 LIMIT 1`,
+            [decoded.id]
+          );
+          const studentFloorAud = mapFloorToAudience(sRows[0]?.floor);
+          if (studentFloorAud) {
+            params.push(studentFloorAud);
+            audienceFilterSql = ` AND (targetAudience = 'ALL' OR targetAudience IS NULL OR targetAudience = $${params.length})`;
+          }
+        }
+      } catch (_) {
+        // Ignore invalid optional token and serve public ALL announcements
+      }
+    }
+
     let query = `
       SELECT *
       FROM announcements
       WHERE isActive = true
+        AND (expiresAt IS NULL OR expiresAt >= CURRENT_TIMESTAMP)
+        ${audienceFilterSql}
     `;
-    const params = [];
 
     if (category && category !== 'ALL') {
       params.push(category.toUpperCase());
@@ -246,7 +296,10 @@ async function getAllAdminAnnouncements(req, res) {
   try {
     const db = await getDb();
     const { rows: announcements } = await db.query(
-      'SELECT * FROM announcements ORDER BY createdAt DESC'
+      `SELECT *,
+              (expiresAt IS NOT NULL AND expiresAt < CURRENT_TIMESTAMP) AS "isExpired"
+       FROM announcements
+       ORDER BY createdAt DESC`
     );
     res.status(200).json({ success: true, announcements });
   } catch (err) {
@@ -264,6 +317,7 @@ async function createAnnouncement(req, res) {
       category = 'HOSTEL',
       priority = 'Normal',
       targetAudience = 'ALL',
+      expiresAt,
       sendInAppNotification = true,
       sendEmailBroadcast = false
     } = req.body;
@@ -272,14 +326,15 @@ async function createAnnouncement(req, res) {
       return res.status(400).json({ success: false, message: 'Announcement title and content are required.' });
     }
 
+    const parsedExpiry = parseAnnouncementExpiresAt(expiresAt);
     const db = await getDb();
     const postedBy = req.user.name || 'Hostel Administration';
 
     const { rows } = await db.query(`
-      INSERT INTO announcements (title, content, category, priority, targetAudience, isActive, postedBy, createdAt, updatedAt)
-      VALUES ($1, $2, $3, $4, $5, TRUE, $6, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+      INSERT INTO announcements (title, content, category, priority, targetAudience, isActive, postedBy, expiresAt, createdAt, updatedAt)
+      VALUES ($1, $2, $3, $4, $5, TRUE, $6, $7, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
       RETURNING *
-    `, [title.trim(), content.trim(), category.toUpperCase(), priority, targetAudience, postedBy]);
+    `, [title.trim(), content.trim(), category.toUpperCase(), priority, targetAudience, postedBy, parsedExpiry.value]);
 
     const newAnnouncement = rows[0];
 
@@ -305,7 +360,7 @@ async function createAnnouncement(req, res) {
     });
   } catch (err) {
     console.error('Create Announcement Error:', err);
-    res.status(500).json({ success: false, message: err.message });
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
   }
 }
 
@@ -313,8 +368,9 @@ async function createAnnouncement(req, res) {
 async function updateAnnouncement(req, res) {
   try {
     const { id } = req.params;
-    const { title, content, category, priority, targetAudience, isActive } = req.body;
+    const { title, content, category, priority, targetAudience, isActive, expiresAt, clearExpiry } = req.body;
 
+    const parsedExpiry = clearExpiry ? { provided: true, value: null } : parseAnnouncementExpiresAt(expiresAt);
     const db = await getDb();
     const { rows, rowCount } = await db.query(`
       UPDATE announcements
@@ -324,8 +380,9 @@ async function updateAnnouncement(req, res) {
           priority = COALESCE($4, priority),
           targetAudience = COALESCE($5, targetAudience),
           isActive = COALESCE($6, isActive),
+          expiresAt = CASE WHEN $7::boolean THEN $8::timestamp ELSE expiresAt END,
           updatedAt = CURRENT_TIMESTAMP
-      WHERE id = $7
+      WHERE id = $9
       RETURNING *
     `, [
       title ? title.trim() : null,
@@ -334,6 +391,8 @@ async function updateAnnouncement(req, res) {
       priority || null,
       targetAudience || null,
       isActive !== undefined ? isActive : null,
+      parsedExpiry.provided,
+      parsedExpiry.value,
       id
     ]);
 
@@ -348,7 +407,7 @@ async function updateAnnouncement(req, res) {
     });
   } catch (err) {
     console.error('Update Announcement Error:', err);
-    res.status(500).json({ success: false, message: err.message });
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
   }
 }
 

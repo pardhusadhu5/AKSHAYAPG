@@ -699,6 +699,9 @@ async function initializeDatabase(db) {
       AND reminderStage IS NOT NULL
       AND recipientRole IS NOT NULL
       AND LOWER(status) IN ('sent', 'scheduled');
+
+    CREATE INDEX IF NOT EXISTS idx_reminders_lookup ON reminders(studentId, rentMonth, reminderStage, channel);
+    CREATE INDEX IF NOT EXISTS idx_reminders_sentat ON reminders(sentAt DESC);
   `).catch((err) => { console.warn('Reminders unique index notice:', err.message); });
 
   // 8b. Automatic Monthly Rent Reminder Settings Table
@@ -718,11 +721,11 @@ async function initializeDatabase(db) {
       recipients VARCHAR(30) NOT NULL DEFAULT 'BOTH',
       channels VARCHAR(30) NOT NULL DEFAULT 'BOTH',
       advanceSubject VARCHAR(255) NOT NULL DEFAULT 'Upcoming Hostel Rent Reminder - {{rent_month}}',
-      advanceTemplate TEXT NOT NULL DEFAULT 'Dear {{student_name}} (Parent: {{parent_name}}),\n\nThis is a friendly reminder that your monthly hostel rent for {{rent_month}} is due on {{due_date}}.\n\nTotal Rent: Rs. {{rent_amount}}\nPaid Amount: Rs. {{paid_amount}}\nPending Balance: Rs. {{pending_amount}}\n\nPlease complete payment on time via the Student Portal or Hostel QR.\n\nRegards,\n{{hostel_name}}',
+      advanceTemplate TEXT NOT NULL DEFAULT 'Dear {{parent_name}},\n\nThis is a friendly reminder that the monthly hostel rent for {{student_name}} for {{rent_month}} is Rs. {{rent_amount}} and is due on {{due_date}}.\n\nPlease complete the full monthly rent payment of Rs. {{pending_amount}} through the Student Portal or Hostel QR on time.\n\nRegards,\n{{hostel_name}}',
       dueSubject VARCHAR(255) NOT NULL DEFAULT 'Hostel Rent Due Today ({{due_date}}) - {{rent_month}}',
-      dueTemplate TEXT NOT NULL DEFAULT 'Dear {{student_name}} (Parent: {{parent_name}}),\n\nYour monthly hostel rent for {{rent_month}} is due today ({{due_date}}).\n\nTotal Rent: Rs. {{rent_amount}}\nPaid Amount: Rs. {{paid_amount}}\nPending Balance: Rs. {{pending_amount}}\n\nKindly clear the pending balance today to avoid late fees.\n\nRegards,\n{{hostel_name}}',
+      dueTemplate TEXT NOT NULL DEFAULT 'Dear {{parent_name}},\n\nThe monthly hostel rent for {{student_name}} for {{rent_month}} (Rs. {{rent_amount}}) is due today ({{due_date}}).\n\nPlease complete the full monthly rent payment of Rs. {{pending_amount}} today via the Student Portal or Hostel QR to avoid late fees.\n\nRegards,\n{{hostel_name}}',
       overdueSubject VARCHAR(255) NOT NULL DEFAULT 'URGENT: Overdue Hostel Rent Notice - {{rent_month}}',
-      overdueTemplate TEXT NOT NULL DEFAULT 'Dear {{student_name}} (Parent: {{parent_name}}),\n\nYour monthly hostel rent for {{rent_month}} (Due: {{due_date}}) is currently OVERDUE.\n\nTotal Rent: Rs. {{rent_amount}}\nPaid Amount: Rs. {{paid_amount}}\nPending Balance: Rs. {{pending_amount}}\n\nPlease clear the overdue balance immediately via the Student Portal or contact the hostel office.\n\nRegards,\n{{hostel_name}}',
+      overdueTemplate TEXT NOT NULL DEFAULT 'Dear {{parent_name}},\n\nThis is an urgent notice that the monthly hostel rent for {{student_name}} for {{rent_month}} (Rs. {{rent_amount}}, due on {{due_date}}) is currently OVERDUE.\n\nPlease complete the full pending monthly rent payment of Rs. {{pending_amount}} immediately via the Student Portal or contact the hostel office.\n\nRegards,\n{{hostel_name}}',
       whatsappTemplateName VARCHAR(255) DEFAULT '',
       lastRunAt TIMESTAMP,
       lastRunStatus VARCHAR(50),
@@ -733,6 +736,25 @@ async function initializeDatabase(db) {
 
   await db.query(`
     INSERT INTO rent_reminder_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+  `).catch(() => {});
+
+  // Clean up legacy {{paid_amount}} placeholder from existing templates for full-monthly-payment policy
+  await db.query(`
+    UPDATE rent_reminder_settings
+    SET advanceTemplate = CASE
+          WHEN advanceTemplate ILIKE '%paid_amount%' THEN 'Dear {{parent_name}},\n\nThis is a friendly reminder that the monthly hostel rent for {{student_name}} for {{rent_month}} is Rs. {{rent_amount}} and is due on {{due_date}}.\n\nPlease complete the full monthly rent payment of Rs. {{pending_amount}} through the Student Portal or Hostel QR on time.\n\nRegards,\n{{hostel_name}}'
+          ELSE advanceTemplate
+        END,
+        dueTemplate = CASE
+          WHEN dueTemplate ILIKE '%paid_amount%' THEN 'Dear {{parent_name}},\n\nThe monthly hostel rent for {{student_name}} for {{rent_month}} (Rs. {{rent_amount}}) is due today ({{due_date}}).\n\nPlease complete the full monthly rent payment of Rs. {{pending_amount}} today via the Student Portal or Hostel QR to avoid late fees.\n\nRegards,\n{{hostel_name}}'
+          ELSE dueTemplate
+        END,
+        overdueTemplate = CASE
+          WHEN overdueTemplate ILIKE '%paid_amount%' THEN 'Dear {{parent_name}},\n\nThis is an urgent notice that the monthly hostel rent for {{student_name}} for {{rent_month}} (Rs. {{rent_amount}}, due on {{due_date}}) is currently OVERDUE.\n\nPlease complete the full pending monthly rent payment of Rs. {{pending_amount}} immediately via the Student Portal or contact the hostel office.\n\nRegards,\n{{hostel_name}}'
+          ELSE overdueTemplate
+        END
+    WHERE id = 1
+      AND (advanceTemplate ILIKE '%paid_amount%' OR dueTemplate ILIKE '%paid_amount%' OR overdueTemplate ILIKE '%paid_amount%')
   `).catch(() => {});
 
   // 8c. Reminder Scheduler Execution Audit Log Table
@@ -1191,6 +1213,7 @@ async function initializeDatabase(db) {
     CREATE INDEX IF NOT EXISTS idx_announcements_active ON announcements(isActive);
     CREATE INDEX IF NOT EXISTS idx_announcements_category ON announcements(category);
     CREATE INDEX IF NOT EXISTS idx_announcements_priority ON announcements(priority);
+    CREATE INDEX IF NOT EXISTS idx_announcements_expires ON announcements(expiresAt);
     CREATE INDEX IF NOT EXISTS idx_announcements_created ON announcements(createdAt DESC);
   `).catch((err) => { console.error('Announcements migration notice:', err.message); });
 

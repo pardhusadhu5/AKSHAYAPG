@@ -118,11 +118,11 @@ async function broadcastAnnouncement({
     `;
 
     if (targetAudience === 'FLOOR_1') {
-      studentQuery += ` AND r.floor ILIKE '%Floor 1%'`;
+      studentQuery += ` AND (r.floor ILIKE '%Floor 1%' OR TRIM(COALESCE(r.floor, '')) = '1')`;
     } else if (targetAudience === 'FLOOR_2') {
-      studentQuery += ` AND r.floor ILIKE '%Floor 2%'`;
+      studentQuery += ` AND (r.floor ILIKE '%Floor 2%' OR TRIM(COALESCE(r.floor, '')) = '2')`;
     } else if (targetAudience === 'PENTHOUSE') {
-      studentQuery += ` AND (r.floor ILIKE '%Floor 3%' OR r.floor ILIKE '%Penthouse%')`;
+      studentQuery += ` AND (r.floor ILIKE '%Floor 3%' OR r.floor ILIKE '%Penthouse%' OR TRIM(COALESCE(r.floor, '')) IN ('3', 'Penthouse'))`;
     }
 
     const { rows: students } = await db.query(studentQuery);

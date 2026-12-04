@@ -3364,7 +3364,7 @@
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
             <h4 style="margin:0; font-size:0.98rem; font-weight:800; color:var(--primary-deep);">Editable Rent Reminder Templates</h4>
             <div style="font-size:0.74rem; color:var(--text-muted);">Supported placeholders:
-              <code>{{student_name}}</code> <code>{{parent_name}}</code> <code>{{rent_month}}</code> <code>{{rent_amount}}</code> <code>{{paid_amount}}</code> <code>{{pending_amount}}</code> <code>{{due_date}}</code> <code>{{hostel_name}}</code>
+              <code>{{student_name}}</code> <code>{{parent_name}}</code> <code>{{rent_month}}</code> <code>{{rent_amount}}</code> <code>{{pending_amount}}</code> <code>{{due_date}}</code> <code>{{hostel_name}}</code>
             </div>
           </div>
 
@@ -3466,7 +3466,7 @@
             <div>
               <label class="form-label">Communication Channel</label>
               <select id="reminderChannelSelect" class="form-input">
-                <option value="whatsapp" selected>WhatsApp Message (Parents / Guardian)</option>
+                <option value="whatsapp" selected>WhatsApp Message (Registered Parents Only)</option>
                 <option value="in_app">In-App Notification</option>
                 <option value="email">Email Alert (Gmail)</option>
               </select>
@@ -3550,23 +3550,23 @@
           </button>
         </div>
 
-        <!-- Announcement Creation Form (Collapsible) -->
+        <!-- Announcement Creation / Edit Form (Collapsible) -->
         <div id="announcementFormContainer" style="display:none; background:#f8fafc; padding:20px; border-radius:10px; border:1px solid #e2e8f0; margin-bottom:24px;">
-          <h4 style="margin-top:0; margin-bottom:14px; font-size:0.95rem; font-weight:800; color:var(--primary-deep);">Create New Announcement</h4>
+          <h4 id="announcementFormHeading" style="margin-top:0; margin-bottom:14px; font-size:0.95rem; font-weight:800; color:var(--primary-deep);">Create New Announcement</h4>
           <form id="createAnnouncementForm" onsubmit="handleCreateAnnouncement(event)">
-            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:14px; margin-bottom:14px;">
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap:14px; margin-bottom:14px;">
               <div>
                 <label class="form-label" style="font-weight:700; font-size:0.8rem;">Announcement Title *</label>
-                <input type="text" id="annTitle" class="form-input" placeholder="e.g. 💧 Water Pipeline Maintenance" required>
+                <input type="text" id="annTitle" class="form-input" placeholder="e.g. Water Pipeline Maintenance" required>
               </div>
               <div>
                 <label class="form-label" style="font-weight:700; font-size:0.8rem;">Category *</label>
                 <select id="annCategory" class="form-input" required>
-                  <option value="HOSTEL">🏨 Hostel General</option>
-                  <option value="MAINTENANCE">💧 Water & Maintenance</option>
-                  <option value="DINING">🍳 Food & Dining</option>
-                  <option value="EVENT">🎉 Event / Festival</option>
-                  <option value="EMERGENCY">🚨 Urgent / Emergency</option>
+                  <option value="HOSTEL">Hostel General</option>
+                  <option value="MAINTENANCE">Water &amp; Maintenance</option>
+                  <option value="DINING">Food &amp; Dining</option>
+                  <option value="EVENT">Event / Festival</option>
+                  <option value="EMERGENCY">Urgent / Emergency</option>
                 </select>
               </div>
               <div>
@@ -3585,6 +3585,10 @@
                   <option value="FLOOR_2">Floor 2 Residents</option>
                   <option value="PENTHOUSE">Penthouse Residents</option>
                 </select>
+              </div>
+              <div>
+                <label class="form-label" style="font-weight:700; font-size:0.8rem;">Expiry Date (Optional)</label>
+                <input type="date" id="annExpiresAt" class="form-input" title="Leave empty to keep visible until manually deactivated">
               </div>
             </div>
             <div style="margin-bottom:14px;">
@@ -9944,6 +9948,7 @@
 
       let studentId = null;
       let selectedParentIds = [];
+      let recipientSummary = 'all active students';
 
       if (targetType === 'single_student') {
         studentId = document.getElementById('reminderStudentSelect')?.value;
@@ -9951,6 +9956,10 @@
           AppToast.show('Please select a student from the dropdown list.');
           return;
         }
+        const optText = document.getElementById('reminderStudentSelect')?.selectedOptions?.[0]?.text || `Student #${studentId}`;
+        recipientSummary = optText;
+      } else if (targetType === 'all_parents') {
+        recipientSummary = 'all active Parents / Guardians';
       } else if (targetType === 'selected_parents') {
         const checked = document.querySelectorAll('.parent-checkbox:checked');
         checked.forEach(cb => selectedParentIds.push(cb.value));
@@ -9958,6 +9967,14 @@
           AppToast.show('Please check at least one parent/guardian from the list.');
           return;
         }
+        recipientSummary = `${selectedParentIds.length} selected parent(s)`;
+      }
+
+      const waNote = channel === 'whatsapp'
+        ? '\nNote: WhatsApp reminders are strictly sent only to registered parent/guardian phone numbers.'
+        : '';
+      if (!(await AppDialog.confirm(`Dispatch "${title}" via ${channel.toUpperCase()} to ${recipientSummary}?${waNote}`))) {
+        return;
       }
 
       const btn = document.getElementById('sendReminderBtn');
@@ -9975,13 +9992,15 @@
         });
         const data = await res.json();
 
+        if (data.counts) {
+          fetchReminderLogs();
+        }
         if (data.success) {
           showToast(data.message, 'success');
           AppToast.show(data.message);
-          fetchReminderLogs();
         } else {
-          showToast(data.message, 'error');
-          AppToast.show(data.message);
+          showToast(data.message || 'Dispatch completed with failures.', 'error');
+          AppToast.show(data.message || 'Dispatch completed with failures.');
         }
       } catch (err) {
         AppToast.show('Failed to send reminder: ' + err.message);
@@ -10197,7 +10216,7 @@
     }
 
     async function retryReminderLogEntry(id) {
-      if (!(await AppDialog.confirm('Retry sending this failed reminder now? Payment balance will be re-verified before delivery.'))) return;
+      if (!(await AppDialog.confirm('Retry sending this reminder now? Contact details and full monthly rent payment status will be re-verified before delivery.'))) return;
       try {
         const res = await fetch(`/api/reminders/logs/${id}/retry`, { method: 'POST' });
         const data = await res.json();
@@ -10259,8 +10278,11 @@
         const recContact = esc(log.recipientContact || log.parentPhone || log.studentEmail || '—');
         const ch = esc(log.channel || 'whatsapp');
         const sentDt = log.sentAt ? formatStandardDateTime(log.sentAt) : '—';
-        const isFailed = String(log.status || '').toLowerCase() === 'failed';
-        const failReason = log.failureReason ? `<div style="font-size:0.72rem; color:#b91c1c; margin-top:4px;">${esc(log.failureReason)}</div>` : '';
+        const stLower = String(log.status || '').toLowerCase();
+        const canRetry = stLower === 'failed' || stLower === 'skipped';
+        const retryMeta = Number(log.retryCount || 0) > 0 ? `<div style="font-size:0.68rem; color:#64748b; margin-top:2px;">Retries: ${Number(log.retryCount)}</div>` : '';
+        const refMeta = log.providerMessageId ? `<div style="font-size:0.68rem; color:#0f766e; margin-top:2px; word-break:break-all;">Ref: ${esc(log.providerMessageId)}</div>` : '';
+        const failReason = log.failureReason ? `<div style="font-size:0.72rem; color:${stLower === 'skipped' ? '#475569' : '#b91c1c'}; margin-top:4px;">${esc(log.failureReason)}</div>` : '';
 
         const tr = document.createElement('tr');
         tr.innerHTML = `
@@ -10280,8 +10302,10 @@
           <td style="padding:12px; font-size:0.78rem; color:var(--text-muted);">${esc(sentDt)}</td>
           <td style="padding:12px; text-align:center;">
             ${getReminderStatusBadgeHtml(log.status)}
+            ${retryMeta}
+            ${refMeta}
             ${failReason}
-            ${isFailed ? `<div style="margin-top:5px;"><button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px; font-size:0.72rem; color:#dc2626; border-color:#fca5a5;" onclick="retryReminderLogEntry(${log.id})">Retry</button></div>` : ''}
+            ${canRetry ? `<div style="margin-top:5px;"><button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px; font-size:0.72rem; color:#dc2626; border-color:#fca5a5;" onclick="retryReminderLogEntry(${log.id})">Retry</button></div>` : ''}
           </td>
         `;
         tbody.appendChild(tr);
@@ -10301,8 +10325,10 @@
               <div><div class="ui-mc-label">Outstanding</div><div class="ui-mc-val" style="color:#059669;">${outAmt > 0 ? '₹' + outAmt.toLocaleString('en-IN') : '—'}</div></div>
               <div><div class="ui-mc-label">Channel (${ch.toUpperCase()})</div><div class="ui-mc-val">${recRole}: ${recContact}</div></div>
             </div>
+            ${retryMeta}
+            ${refMeta}
             ${failReason}
-            ${isFailed ? `<div class="ui-mc-actions"><button type="button" class="btn btn-outline btn-sm" style="color:#dc2626; border-color:#fca5a5;" onclick="retryReminderLogEntry(${log.id})">Retry Delivery</button></div>` : ''}
+            ${canRetry ? `<div class="ui-mc-actions"><button type="button" class="btn btn-outline btn-sm" style="color:#dc2626; border-color:#fca5a5;" onclick="retryReminderLogEntry(${log.id})">Retry Delivery</button></div>` : ''}
           `;
           mobileList.appendChild(card);
         }
@@ -10716,13 +10742,57 @@
     }
 
     // Announcement Management Functions
-    function toggleAnnouncementForm() {
+    window.editingAnnouncementId = null;
+    window.cachedAdminAnnouncements = [];
+
+    function resetAnnouncementFormMode() {
+      window.editingAnnouncementId = null;
+      const form = document.getElementById('createAnnouncementForm');
+      if (form) form.reset();
+      const heading = document.getElementById('announcementFormHeading');
+      if (heading) heading.innerText = 'Create New Announcement';
+      const btn = document.getElementById('submitAnnBtn');
+      if (btn) btn.innerText = 'Publish Announcement';
+      const inAppCb = document.getElementById('annSendInApp');
+      if (inAppCb) inAppCb.checked = true;
+    }
+
+    function toggleAnnouncementForm(forceOpen = null) {
       const container = document.getElementById('announcementFormContainer');
       const textSpan = document.getElementById('annToggleBtnText');
       if (!container) return;
-      const isHidden = container.style.display === 'none' || container.style.display === '';
-      container.style.display = isHidden ? 'block' : 'none';
-      if (textSpan) textSpan.innerText = isHidden ? 'Close Form' : 'Post New Announcement';
+      const isCurrentlyHidden = container.style.display === 'none' || container.style.display === '';
+      const shouldShow = forceOpen !== null ? Boolean(forceOpen) : isCurrentlyHidden;
+      container.style.display = shouldShow ? 'block' : 'none';
+      if (textSpan) textSpan.innerText = shouldShow ? 'Close Form' : 'Post New Announcement';
+      if (!shouldShow) {
+        resetAnnouncementFormMode();
+      }
+    }
+
+    function editAnnouncementItem(id) {
+      const a = (window.cachedAdminAnnouncements || []).find(item => Number(item.id) === Number(id));
+      if (!a) {
+        AppToast.show('Announcement record not found.');
+        return;
+      }
+      window.editingAnnouncementId = a.id;
+      toggleAnnouncementForm(true);
+      const heading = document.getElementById('announcementFormHeading');
+      if (heading) heading.innerText = 'Edit Announcement';
+      const btn = document.getElementById('submitAnnBtn');
+      if (btn) btn.innerText = 'Save Changes';
+
+      if (document.getElementById('annTitle')) document.getElementById('annTitle').value = a.title || '';
+      if (document.getElementById('annCategory')) document.getElementById('annCategory').value = (a.category || 'HOSTEL').toUpperCase();
+      if (document.getElementById('annPriority')) document.getElementById('annPriority').value = a.priority || 'Normal';
+      if (document.getElementById('annTargetAudience')) document.getElementById('annTargetAudience').value = a.targetaudience || a.targetAudience || 'ALL';
+      if (document.getElementById('annContent')) document.getElementById('annContent').value = a.content || '';
+      const rawExp = a.expiresat || a.expiresAt;
+      if (document.getElementById('annExpiresAt')) {
+        document.getElementById('annExpiresAt').value = rawExp ? new Date(rawExp).toISOString().slice(0, 10) : '';
+      }
+      document.getElementById('announcementFormContainer')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     async function fetchAdminAnnouncements() {
@@ -10735,6 +10805,7 @@
         });
         const data = await res.json();
         if (data.success && data.announcements) {
+          window.cachedAdminAnnouncements = data.announcements;
           renderAdminAnnouncements(data.announcements);
         }
       } catch (err) {
@@ -10757,12 +10828,17 @@
 
       const esc = UiRender.escapeHtml;
       tbody.innerHTML = announcements.map(a => {
-        const isActive = !!a.isactive;
+        const isActive = !!(a.isactive ?? a.isActive);
+        const rawExp = a.expiresat || a.expiresAt;
+        const isExpired = Boolean(a.isExpired) || (rawExp ? new Date(rawExp).getTime() < Date.now() : false);
         const isUrgent = a.priority === 'Urgent';
         const isImportant = a.priority === 'Important';
         const formattedDate = new Date(a.createdat || a.createdAt).toLocaleDateString('en-IN', {
           day: 'numeric', month: 'short', year: 'numeric'
         });
+        const expLabel = rawExp
+          ? `Expires: ${new Date(rawExp).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
+          : '';
 
         let catColor = '#10b981';
         const cat = (a.category || '').toUpperCase();
@@ -10770,12 +10846,16 @@
         else if (cat === 'MAINTENANCE') catColor = '#3b82f6';
         else if (cat === 'EMERGENCY') catColor = '#ef4444';
 
+        const statusBadge = isExpired
+          ? '<span style="font-size:0.75rem; padding:3px 8px; border-radius:12px; font-weight:700; background:#fee2e2; color:#b91c1c;">Expired</span>'
+          : `<span style="font-size:0.75rem; padding:3px 8px; border-radius:12px; font-weight:700; background:${isActive ? '#ecfdf5' : '#f1f5f9'}; color:${isActive ? '#065f46' : '#64748B'};">${isActive ? 'Active' : 'Inactive'}</span>`;
+
         return `
           <tr style="border-bottom:1px solid #e2e8f0;">
             <td style="padding:12px;">
               <div style="font-weight:700; color:#1e293b; font-size:0.9rem;">${esc(a.title)}</div>
               <div style="font-size:0.8rem; color:#64748B; margin-top:2px; max-width:380px;">${esc(a.content)}</div>
-              <div style="font-size:0.7rem; color:#94a3b8; margin-top:4px;">By: ${esc(a.postedby || 'Admin')} &bull; ${esc(formattedDate)}</div>
+              <div style="font-size:0.7rem; color:#94a3b8; margin-top:4px;">By: ${esc(a.postedby || a.postedBy || 'Admin')} &bull; ${esc(formattedDate)}${expLabel ? ` &bull; <span style="color:${isExpired ? '#dc2626' : '#64748b'};">${esc(expLabel)}</span>` : ''}</div>
             </td>
             <td style="padding:12px;">
               <span style="font-size:0.75rem; padding:3px 8px; border-radius:12px; font-weight:700; background:${catColor}15; color:${catColor};">
@@ -10788,15 +10868,16 @@
               </span>
             </td>
             <td style="padding:12px; font-size:0.8rem; color:#475569;">
-              ${esc(a.targetaudience || 'ALL')}
+              ${esc(a.targetaudience || a.targetAudience || 'ALL')}
             </td>
             <td style="padding:12px;">
-              <span style="font-size:0.75rem; padding:3px 8px; border-radius:12px; font-weight:700; background:${isActive ? '#ecfdf5' : '#f1f5f9'}; color:${isActive ? '#065f46' : '#64748B'};">
-                ${isActive ? 'Active' : 'Inactive'}
-              </span>
+              ${statusBadge}
             </td>
             <td style="padding:12px; text-align:right;">
               <div style="display:flex; gap:6px; justify-content:flex-end;">
+                <button onclick="editAnnouncementItem(${a.id})" class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem; color:#0369a1; border-color:#bae6fd;">
+                  Edit
+                </button>
                 <button onclick="toggleAnnouncementActive(${a.id})" class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem;">
                   ${isActive ? 'Deactivate' : 'Activate'}
                 </button>
@@ -10811,21 +10892,30 @@
 
       if (mobileList) {
         mobileList.innerHTML = announcements.map(a => {
-          const isActive = !!a.isactive;
+          const isActive = !!(a.isactive ?? a.isActive);
+          const rawExp = a.expiresat || a.expiresAt;
+          const isExpired = Boolean(a.isExpired) || (rawExp ? new Date(rawExp).getTime() < Date.now() : false);
           const formattedDate = new Date(a.createdat || a.createdAt).toLocaleDateString('en-IN', {
             day: 'numeric', month: 'short', year: 'numeric'
           });
+          const expText = rawExp
+            ? ` • Exp ${new Date(rawExp).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
+            : '';
+          const statusLabel = isExpired ? 'Expired' : (isActive ? 'Active' : 'Inactive');
+          const statusBg = isExpired ? '#fee2e2' : (isActive ? '#ecfdf5' : '#f1f5f9');
+          const statusCol = isExpired ? '#b91c1c' : (isActive ? '#065f46' : '#64748B');
           return `
             <div class="ui-mobile-card">
               <div class="ui-mc-head">
                 <div>
                   <div class="ui-mc-title">${esc(a.title)}</div>
-                  <div class="ui-mc-sub">${esc(a.category)} &bull; ${esc(a.priority)} &bull; ${esc(formattedDate)}</div>
+                  <div class="ui-mc-sub">${esc(a.category)} &bull; ${esc(a.priority)} &bull; ${esc(formattedDate)}${esc(expText)}</div>
                 </div>
-                <span style="font-size:0.72rem; padding:3px 8px; border-radius:12px; font-weight:700; background:${isActive ? '#ecfdf5' : '#f1f5f9'}; color:${isActive ? '#065f46' : '#64748B'};">${isActive ? 'Active' : 'Inactive'}</span>
+                <span style="font-size:0.72rem; padding:3px 8px; border-radius:12px; font-weight:700; background:${statusBg}; color:${statusCol};">${statusLabel}</span>
               </div>
               <div style="font-size:0.8rem; color:#475569; margin-bottom:8px;">${esc(a.content)}</div>
               <div class="ui-mc-actions">
+                <button onclick="editAnnouncementItem(${a.id})" class="btn btn-outline btn-sm" style="color:#0369a1; border-color:#bae6fd;">Edit</button>
                 <button onclick="toggleAnnouncementActive(${a.id})" class="btn btn-outline btn-sm">${isActive ? 'Deactivate' : 'Activate'}</button>
                 <button onclick="deleteAnnouncementItem(${a.id})" class="btn btn-outline btn-sm" style="border-color:#fee2e2; color:#ef4444;">Delete</button>
               </div>
@@ -10843,22 +10933,31 @@
         window.location.replace('../admin-login.html');
         return;
       }
+      const isEditing = Boolean(window.editingAnnouncementId);
       const submitBtn = document.getElementById('submitAnnBtn');
-      if (submitBtn) { submitBtn.disabled = true; submitBtn.innerText = 'Publishing...'; }
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.innerText = isEditing ? 'Saving...' : 'Publishing...'; }
 
+      const expiresVal = (document.getElementById('annExpiresAt')?.value || '').trim();
       const payload = {
         title: document.getElementById('annTitle').value.trim(),
         category: document.getElementById('annCategory').value,
         priority: document.getElementById('annPriority').value,
         targetAudience: document.getElementById('annTargetAudience').value,
         content: document.getElementById('annContent').value.trim(),
+        expiresAt: expiresVal || null,
+        clearExpiry: isEditing && !expiresVal,
         sendInAppNotification: document.getElementById('annSendInApp').checked,
         sendEmailBroadcast: document.getElementById('annSendEmail').checked
       };
 
+      const url = isEditing
+        ? `/api/notifications/admin/announcements/${window.editingAnnouncementId}`
+        : '/api/notifications/admin/announcements';
+      const method = isEditing ? 'PUT' : 'POST';
+
       try {
-        const res = await fetch('/api/notifications/admin/announcements', {
-          method: 'POST',
+        const res = await fetch(url, {
+          method,
           headers: {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${sess.token}`
@@ -10867,18 +10966,20 @@
         });
         const data = await res.json();
         if (data.success) {
-          AppToast.show('Announcement published successfully!');
-          document.getElementById('createAnnouncementForm').reset();
-          toggleAnnouncementForm();
+          AppToast.show(isEditing ? 'Announcement updated successfully!' : 'Announcement published successfully!');
+          toggleAnnouncementForm(false);
           fetchAdminAnnouncements();
           fetchAdminNotifications();
         } else {
-          AppToast.show('Failed to publish announcement: ' + (data.message || `HTTP ${res.status}`));
+          AppToast.show(`Failed to ${isEditing ? 'update' : 'publish'} announcement: ` + (data.message || `HTTP ${res.status}`));
         }
       } catch (err) {
         AppToast.show('Server error: ' + err.message);
       } finally {
-        if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = 'Publish Announcement'; }
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerText = window.editingAnnouncementId ? 'Save Changes' : 'Publish Announcement';
+        }
       }
     }
 

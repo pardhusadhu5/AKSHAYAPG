@@ -962,6 +962,8 @@
             <button class="ann-filter-btn" onclick="filterAnnouncements('DINING', this)" style="padding:4px 12px; font-size:0.8rem; border-radius:20px; border:1px solid #cbd5e1; background:white; color:#475569; cursor:pointer; font-weight:600;">🍳 Dining</button>
             <button class="ann-filter-btn" onclick="filterAnnouncements('MAINTENANCE', this)" style="padding:4px 12px; font-size:0.8rem; border-radius:20px; border:1px solid #cbd5e1; background:white; color:#475569; cursor:pointer; font-weight:600;">💧 Maintenance</button>
             <button class="ann-filter-btn" onclick="filterAnnouncements('HOSTEL', this)" style="padding:4px 12px; font-size:0.8rem; border-radius:20px; border:1px solid #cbd5e1; background:white; color:#475569; cursor:pointer; font-weight:600;">🏨 Hostel</button>
+            <button class="ann-filter-btn" onclick="filterAnnouncements('EVENT', this)" style="padding:4px 12px; font-size:0.8rem; border-radius:20px; border:1px solid #cbd5e1; background:white; color:#475569; cursor:pointer; font-weight:600;">🎉 Event</button>
+            <button class="ann-filter-btn" onclick="filterAnnouncements('EMERGENCY', this)" style="padding:4px 12px; font-size:0.8rem; border-radius:20px; border:1px solid #cbd5e1; background:white; color:#475569; cursor:pointer; font-weight:600;">🚨 Emergency</button>
           </div>
         </div>
 
@@ -1480,6 +1482,8 @@
       // Hook data load triggers
       if (panelId === 'paymentsPanel') {
         fetchMyPayments();
+      } else if (panelId === 'announcementsPanel') {
+        fetchStudentAnnouncements(window.currentStudentAnnCategory || 'ALL');
       } else if (panelId === 'complaintsPanel') {
         fetchMyComplaints();
       } else if (panelId === 'documentsPanel') {
@@ -4191,14 +4195,106 @@
       });
     })();
 
+    window.currentStudentAnnCategory = 'ALL';
+
+    function filterAnnouncements(category = 'ALL', btnEl = null) {
+      window.currentStudentAnnCategory = category;
+      document.querySelectorAll('.ann-filter-btn').forEach(btn => {
+        btn.style.background = 'white';
+        btn.style.color = '#475569';
+        btn.style.borderColor = '#cbd5e1';
+      });
+      if (btnEl) {
+        btnEl.style.background = '#004D47';
+        btnEl.style.color = 'white';
+        btnEl.style.borderColor = '#004D47';
+      }
+      fetchStudentAnnouncements(category);
+    }
+
+    async function fetchStudentAnnouncements(category = 'ALL', silent = false) {
+      const container = document.getElementById('announcementsContainer');
+      if (!container) return;
+      if (!silent) {
+        container.innerHTML = '<div style="text-align:center; padding:24px; color:#64748B;">Loading announcements...</div>';
+      }
+      const token = localStorage.getItem('studentToken') || localStorage.getItem('token');
+      try {
+        const res = await fetch(`/api/notifications/announcements?category=${encodeURIComponent(category || 'ALL')}&limit=30`, {
+          headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+        });
+        const data = await res.json();
+        if (!data.success) {
+          if (!silent) {
+            container.innerHTML = '<div style="text-align:center; padding:24px; color:#ef4444;">Unable to load announcements right now.</div>';
+          }
+          return;
+        }
+        const announcements = data.announcements || [];
+        if (announcements.length === 0) {
+          container.innerHTML = '<div style="text-align:center; padding:32px; background:#f8fafc; border-radius:10px; border:1px dashed #cbd5e1; color:#64748B;">No active announcements found for this category.</div>';
+          return;
+        }
+        const esc = UiRender.escapeHtml;
+        const audienceLabel = (aud) => {
+          const a = String(aud || 'ALL').toUpperCase();
+          if (a === 'FLOOR_1') return 'Floor 1 Residents';
+          if (a === 'FLOOR_2') return 'Floor 2 Residents';
+          if (a === 'PENTHOUSE') return 'Penthouse Residents';
+          return 'All Residents';
+        };
+        container.innerHTML = announcements.map(a => {
+          const priority = a.priority || 'Normal';
+          const isUrgent = priority === 'Urgent';
+          const isImportant = priority === 'Important';
+          const pBg = isUrgent ? '#fee2e2' : (isImportant ? '#fef3c7' : '#f1f5f9');
+          const pColor = isUrgent ? '#dc2626' : (isImportant ? '#b45309' : '#475569');
+          const borderLeft = isUrgent ? '#ef4444' : (isImportant ? '#f59e0b' : '#007A71');
+          const cat = String(a.category || 'HOSTEL').toUpperCase();
+          const createdDt = new Date(a.createdat || a.createdAt).toLocaleDateString('en-IN', {
+            day: 'numeric', month: 'short', year: 'numeric'
+          });
+          const rawExp = a.expiresat || a.expiresAt;
+          const expNote = rawExp
+            ? ` • Valid until ${new Date(rawExp).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
+            : '';
+          return `
+            <div style="background:#ffffff; border:1px solid #e2e8f0; border-left:4px solid ${borderLeft}; border-radius:10px; padding:16px; margin-bottom:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+                <div style="font-weight:800; font-size:1rem; color:#0f172a;">${esc(a.title)}</div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <span style="font-size:0.72rem; padding:3px 8px; border-radius:12px; font-weight:700; background:#e0f2fe; color:#0369a1;">${esc(cat)}</span>
+                  <span style="font-size:0.72rem; padding:3px 8px; border-radius:12px; font-weight:700; background:${pBg}; color:${pColor};">${esc(priority)}</span>
+                  <span style="font-size:0.72rem; padding:3px 8px; border-radius:12px; font-weight:700; background:#f8fafc; color:#475569; border:1px solid #e2e8f0;">${esc(audienceLabel(a.targetaudience || a.targetAudience))}</span>
+                </div>
+              </div>
+              <div style="font-size:0.88rem; color:#334155; line-height:1.5; white-space:pre-line;">${esc(a.content)}</div>
+              <div style="font-size:0.74rem; color:#64748b; margin-top:10px;">
+                Posted by ${esc(a.postedby || a.postedBy || 'Hostel Administration')} &bull; ${esc(createdDt)}${esc(expNote)}
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        if (!silent) {
+          container.innerHTML = '<div style="text-align:center; padding:24px; color:#ef4444;">Failed to load announcements.</div>';
+        }
+      }
+    }
+
     // Trigger initial load
     loadStudentProfile();
     fetchStudentFees();
     fetchStudentNotifications();
+    fetchStudentAnnouncements('ALL', true);
 
-    // Auto-sync complaint, notifications, fees, and live food menu updates when panels are open or tab becomes visible
+    // Auto-sync complaint, notifications, announcements, fees, and live food menu updates when panels are open or tab becomes visible
     setInterval(() => {
       fetchStudentNotifications();
+      const ap = document.getElementById('announcementsPanel');
+      if (ap && ap.classList.contains('active')) {
+        fetchStudentAnnouncements(window.currentStudentAnnCategory || 'ALL', true);
+      }
       const cp = document.getElementById('complaintsPanel');
       if (cp && cp.classList.contains('active')) {
         fetchMyComplaints(true);
@@ -4216,6 +4312,10 @@
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
         fetchStudentNotifications();
+        const ap = document.getElementById('announcementsPanel');
+        if (ap && ap.classList.contains('active')) {
+          fetchStudentAnnouncements(window.currentStudentAnnCategory || 'ALL', true);
+        }
         const cp = document.getElementById('complaintsPanel');
         if (cp && cp.classList.contains('active')) {
           fetchMyComplaints(true);
