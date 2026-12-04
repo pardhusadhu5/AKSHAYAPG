@@ -498,6 +498,250 @@
       color: var(--dark-slate);
     }
 
+    /* Finance Sub-Tabs, KPI Grid & QR Verification Ergonomics */
+    .finance-subtabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+      border-bottom: 2px solid #E5E7EB;
+      padding-bottom: 10px;
+      align-items: center;
+    }
+
+    .finance-subtab-btn {
+      padding: 8px 16px !important;
+      font-weight: 700 !important;
+      border-radius: 8px !important;
+      display: inline-flex !important;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+
+    .finance-kpi-grid,
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    .kpi-card {
+      background: #ffffff;
+      padding: 18px 20px;
+      border-radius: 12px;
+      border: 1px solid #E5E7EB;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+    }
+
+    .kpi-title {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.45px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .kpi-value {
+      font-size: 1.45rem;
+      font-weight: 800;
+      line-height: 1.2;
+      color: var(--dark-slate);
+    }
+
+    .kpi-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    .qr-setup-grid {
+      display: grid;
+      grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .qr-form-2col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .qr-form-actions {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      padding-top: 8px;
+      border-top: 1px solid #f1f5f9;
+      margin-top: 4px;
+    }
+
+    .qr-filter-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .qr-filter-pills .qr-filter-btn {
+      white-space: normal;
+      text-align: left;
+      line-height: 1.25;
+      padding: 6px 12px;
+    }
+
+    #qrVerificationTable {
+      width: 100%;
+      min-width: 740px;
+      border-collapse: separate;
+      border-spacing: 0;
+      margin: 0;
+    }
+
+    #qrVerificationTable thead th {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: #f8fafc;
+      color: var(--primary-deep);
+      font-weight: 700;
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.45px;
+      border-bottom: 2px solid #E5E7EB;
+      padding: 11px 12px;
+      white-space: nowrap;
+      text-align: left;
+    }
+
+    #qrVerificationTable tbody td {
+      padding: 12px;
+      vertical-align: middle;
+      border-bottom: 1px solid #f1f5f9;
+      word-break: break-word;
+    }
+
+    #qrVerificationTable tbody tr:hover {
+      background-color: #f8fafc;
+    }
+
+    .qr-empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--text-muted);
+      gap: 6px;
+    }
+
+    .qr-empty-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 10px;
+    }
+
+    .qr-modal-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 16px;
+      margin-top: 4px;
+    }
+
+    .qr-modal-actions-group {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .qr-modal-secondary-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      padding-right: 12px;
+      border-right: 1px solid #e2e8f0;
+    }
+
+    .qr-modal-action-btn {
+      min-height: 38px;
+      padding: 8px 14px !important;
+      font-weight: 700 !important;
+    }
+
+    @media (max-width: 1024px) {
+      .finance-kpi-grid,
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 12px !important;
+      }
+      .qr-setup-grid {
+        grid-template-columns: 1fr !important;
+        gap: 18px !important;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .finance-subtabs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+        gap: 8px;
+        padding-bottom: 10px;
+      }
+      .finance-subtab-btn {
+        padding: 9px 14px !important;
+        font-size: 0.8rem !important;
+      }
+      .qr-modal-secondary-actions {
+        padding-right: 0;
+        border-right: none;
+        width: 100%;
+      }
+      .qr-modal-actions-group {
+        width: 100%;
+        justify-content: flex-end;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .qr-form-2col {
+        grid-template-columns: 1fr !important;
+      }
+      .qr-form-actions .btn,
+      .qr-modal-actions-group .qr-modal-action-btn {
+        flex: 1 1 auto;
+        justify-content: center;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .finance-kpi-grid,
+      .kpi-grid {
+        grid-template-columns: 1fr !important;
+        gap: 10px !important;
+      }
+    }
+
     /* Modal Overlay & Card Styling */
     .modal-overlay {
       position: fixed;
@@ -1903,23 +2147,17 @@
       <div style="display:flex; align-items:center; gap:20px; position:relative; z-index: 100;">
         <!-- Notification Center -->
         <div style="position:relative;">
-          <button id="notiBtn" style="background:none; border:none; color:var(--dark-slate); cursor:pointer; position:relative; padding:6px; display:flex; align-items:center; justify-content:center; transition:var(--transition-fast);" aria-label="Notifications">
+          <button id="notiBtn" title="Notifications &amp; Pending Receipts" style="background:none; border:none; color:var(--dark-slate); cursor:pointer; position:relative; padding:6px; display:flex; align-items:center; justify-content:center; transition:var(--transition-fast);" aria-label="Notifications">
             <i data-lucide="bell" style="width:22px; height:22px;"></i>
-            <span id="notiBadge" style="position:absolute; top:-2px; right:-2px; background:#ef4444; color:white; font-size:0.65rem; font-weight:700; width:16px; height:16px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid white;">2</span>
+            <span id="notiBadge" style="position:absolute; top:-2px; right:-2px; background:#ef4444; color:white; font-size:0.65rem; font-weight:700; min-width:16px; height:16px; padding:0 4px; border-radius:999px; display:none; align-items:center; justify-content:center; border:2px solid white; box-sizing:border-box;">0</span>
           </button>
           <!-- Notification Dropdown Menu -->
-          <div id="notiDropdown" style="position:absolute; right:0; top:40px; width:300px; background:white; border-radius:var(--radius-md); box-shadow:var(--shadow-lg); border:1px solid rgba(0,0,0,0.06); padding:16px; display:none; flex-direction:column; gap:12px;">
+          <div id="notiDropdown" style="position:absolute; right:0; top:40px; width:320px; max-width:92vw; background:white; border-radius:var(--radius-md); box-shadow:var(--shadow-lg); border:1px solid rgba(0,0,0,0.06); padding:16px; display:none; flex-direction:column; gap:12px;">
             <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(0,0,0,0.05); padding-bottom:8px; margin-bottom:4px;">
               <h4 style="margin:0; font-weight:800; font-size:0.9rem; color:var(--dark-slate);">Notifications</h4>
-              <button onclick="clearNotiBadge()" style="background:none; border:none; color:var(--primary-brand); font-size:0.75rem; cursor:pointer; font-weight:700;">Mark all read</button>
+              <button onclick="markAllAdminNotisRead()" style="background:none; border:none; color:var(--primary-brand); font-size:0.75rem; cursor:pointer; font-weight:700;">Mark all read</button>
             </div>
-            <div style="display:flex; gap:10px; align-items:flex-start; font-size:0.8rem; line-height:1.3;">
-              <div style="width:8px; height:8px; border-radius:50%; background:#ef4444; margin-top:4px; flex-shrink:0;"></div>
-              <div>
-                <p style="margin:0; font-weight:600; color:var(--dark-slate);">Hostel Management Active</p>
-                <span style="font-size:0.7rem; color:var(--text-muted);">Realtime</span>
-              </div>
-            </div>
+            <div style="text-align:center; padding:12px; color:var(--text-muted); font-size:0.8rem;">Loading alerts...</div>
           </div>
         </div>
 
@@ -2242,15 +2480,15 @@
 
     <!-- 4. PAYMENTS PANEL -->
     <div class="panel-view" id="paymentsPanel">
-      <!-- Finance Sub-Tabs Navigation (Monthly Rent vs Security Deposits) -->
-      <div style="display:flex; gap:10px; margin-bottom:20px; border-bottom:2px solid #E5E7EB; padding-bottom:8px;">
-        <button id="tabBtnMonthlyRent" class="btn btn-primary btn-sm" onclick="switchFinanceTab('rent')" style="padding:8px 16px; font-weight:700; border-radius:6px; display:inline-flex; align-items:center; gap:6px;">
+      <!-- Finance Sub-Tabs Navigation (Monthly Rent vs Security Deposits vs QR Verification) -->
+      <div class="finance-subtabs">
+        <button id="tabBtnMonthlyRent" class="btn btn-primary btn-sm finance-subtab-btn" onclick="switchFinanceTab('rent')">
           <i data-lucide="receipt" style="width:15px; height:15px;"></i> Monthly Rent & Invoices
         </button>
-        <button id="tabBtnSecurityDeposits" class="btn btn-outline btn-sm" onclick="switchFinanceTab('deposits')" style="padding:8px 16px; font-weight:700; border-radius:6px; display:inline-flex; align-items:center; gap:6px; color:var(--dark-slate);">
+        <button id="tabBtnSecurityDeposits" class="btn btn-outline btn-sm finance-subtab-btn" onclick="switchFinanceTab('deposits')" style="color:var(--dark-slate);">
           <i data-lucide="shield" style="width:15px; height:15px;"></i> Security Deposits Ledger
         </button>
-        <button id="tabBtnQrVerification" class="btn btn-outline btn-sm" onclick="switchFinanceTab('qr')" style="padding:8px 16px; font-weight:700; border-radius:6px; display:inline-flex; align-items:center; gap:6px; color:var(--dark-slate);">
+        <button id="tabBtnQrVerification" class="btn btn-outline btn-sm finance-subtab-btn" onclick="switchFinanceTab('qr')" style="color:var(--dark-slate);">
           <i data-lucide="qr-code" style="width:15px; height:15px;"></i> QR Code &amp; Receipt Verification
           <span id="qrPendingReviewNavBadge" style="display:none; background:#dc2626; color:#fff; font-size:0.7rem; padding:1px 7px; border-radius:999px; font-weight:800;">0</span>
         </button>
@@ -2258,7 +2496,7 @@
 
       <!-- SECTION A: MONTHLY RENT & INVOICES (Phase 3) -->
       <div id="financeMonthlyRentSection">
-      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:18px; margin-bottom:24px;">
+      <div class="finance-kpi-grid">
         <div class="stat-widget" style="background:white; padding:18px 20px; border-radius:12px; border:1px solid #E5E7EB; border-left:4px solid #10b981;">
           <div class="sw-info">
             <h4 style="margin:0 0 6px 0; font-size:0.75rem; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted);">Total Collected</h4>
@@ -2348,7 +2586,7 @@
 
       <!-- SECTION B: SECURITY DEPOSIT MANAGEMENT (Phase 4) -->
       <div id="financeSecurityDepositSection" style="display:none;">
-        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:18px; margin-bottom:24px;">
+        <div class="finance-kpi-grid">
           <div class="stat-widget" style="background:white; padding:18px 20px; border-radius:12px; border:1px solid #E5E7EB; border-left:4px solid #10b981;">
             <div class="sw-info">
               <h4 style="margin:0 0 6px 0; font-size:0.75rem; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted);">Deposits Held (Active)</h4>
@@ -2478,7 +2716,7 @@
             <span id="adminQrActiveBadge" class="status-badge inactive">NOT CONFIGURED</span>
           </div>
 
-          <div style="display:grid; grid-template-columns: minmax(220px, 280px) 1fr; gap:24px; align-items:start;">
+          <div class="qr-setup-grid">
             <!-- Left: QR Preview & Delete -->
             <div style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:12px; padding:16px; text-align:center;">
               <div id="adminQrPreviewBox" style="min-height:200px; display:flex; align-items:center; justify-content:center; margin-bottom:12px; background:#fff; border-radius:10px; padding:10px; border:1px solid #e2e8f0;">
@@ -2493,14 +2731,14 @@
                 <div><strong>UPI ID:</strong> <span id="adminQrMetaUpi">—</span></div>
                 <div><strong>Updated:</strong> <span id="adminQrMetaUpdated">—</span></div>
               </div>
-              <button type="button" id="deleteAdminQrBtn" class="btn btn-outline btn-sm" onclick="deleteAdminPaymentQr()" style="width:100%; color:#dc2626; border-color:#fecaca; display:none; justify-content:center; align-items:center; gap:6px;">
+              <button type="button" id="deleteAdminQrBtn" class="btn btn-outline btn-sm" onclick="deleteAdminPaymentQr()" style="width:100%; color:#dc2626; border-color:#fecaca; display:none; justify-content:center; align-items:center; gap:6px; padding:8px 12px;">
                 <i data-lucide="trash-2" style="width:14px; height:14px;"></i> Delete Active QR Code
               </button>
             </div>
 
             <!-- Right: Upload / Replace / Edit Form -->
             <form id="adminQrForm" onsubmit="saveAdminPaymentQr(event)">
-              <div style="display:grid; grid-template-columns: 1fr 1fr; gap:14px; margin-bottom:14px;">
+              <div class="qr-form-2col">
                 <div class="form-group">
                   <label class="form-label" for="adminQrFileInput">Upload / Replace QR Image (PNG, JPG)</label>
                   <input type="file" id="adminQrFileInput" class="form-input" accept="image/png,image/jpeg,image/jpg,image/webp" style="padding:7px;">
@@ -2519,11 +2757,11 @@
                 <label class="form-label" for="adminQrInstructionsInput">Payment Instructions Shown to Students</label>
                 <textarea id="adminQrInstructionsInput" class="form-input" rows="2" placeholder="Scan the QR code using any UPI app, complete your payment, and upload the screenshot/receipt for verification."></textarea>
               </div>
-              <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-                <button type="submit" id="saveAdminQrBtn" class="btn btn-primary" style="display:inline-flex; align-items:center; gap:6px; padding:9px 18px; font-weight:700;">
+              <div class="qr-form-actions">
+                <button type="submit" id="saveAdminQrBtn" class="btn btn-primary" style="display:inline-flex; align-items:center; gap:6px; padding:10px 20px; font-weight:700;">
                   <i data-lucide="upload-cloud" style="width:16px; height:16px;"></i> Save &amp; Publish QR Code
                 </button>
-                <button type="button" class="btn btn-outline btn-sm" onclick="fetchAdminQrConfig()">
+                <button type="button" class="btn btn-outline btn-sm" onclick="fetchAdminQrConfig()" style="padding:9px 14px; display:inline-flex; align-items:center; gap:6px;">
                   <i data-lucide="refresh-cw" style="width:14px; height:14px;"></i> Reload Current QR
                 </button>
               </div>
@@ -2533,8 +2771,8 @@
           <!-- QR Version Audit & Activate/Deactivate History (Module 1) -->
           <div style="margin-top:20px; border-top:1px solid #e2e8f0; padding-top:14px;">
             <div style="font-weight:700; font-size:0.86rem; color:var(--primary-deep); margin-bottom:8px;">QR Code Version History &amp; Audit Log</div>
-            <div id="adminQrHistoryContainer" style="overflow-x:auto;">
-              <div style="font-size:0.8rem; color:var(--text-muted);">Loading QR version history...</div>
+            <div id="adminQrHistoryContainer" class="table-responsive" style="overflow-x:auto;">
+              <div style="font-size:0.8rem; color:var(--text-muted); padding:12px;">Loading QR version history...</div>
             </div>
           </div>
         </div>
@@ -2546,15 +2784,15 @@
               <h3 style="margin:0; color:var(--primary-deep); font-size:1.05rem;">Student Submitted Payment Receipts</h3>
               <p style="margin:3px 0 0 0; font-size:0.8rem; color:var(--text-muted);">Review uploaded screenshots/PDFs before approving payments and issuing official PDF receipts.</p>
             </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-              <input type="text" id="qrSubSearchInput" class="form-input" placeholder="Search student, sub #, UTR, invoice..." style="width:240px; padding:6px 10px; font-size:0.82rem;" oninput="handleQrSubmissionSearch(this.value)">
-              <button type="button" class="btn btn-outline btn-sm" onclick="fetchAdminQrSubmissions()" title="Refresh Receipts Queue">
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; width:100%; max-width:360px;">
+              <input type="text" id="qrSubSearchInput" class="form-input" placeholder="Search student, sub #, UTR, invoice..." style="flex:1 1 200px; min-width:0; padding:7px 10px; font-size:0.82rem;" oninput="handleQrSubmissionSearch(this.value)">
+              <button type="button" class="btn btn-outline btn-sm" onclick="fetchAdminQrSubmissions()" title="Refresh Receipts Queue" style="padding:7px 12px; white-space:nowrap;">
                 <i data-lucide="refresh-cw" style="width:14px; height:14px;"></i> Refresh
               </button>
             </div>
           </div>
 
-          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px;">
+          <div class="qr-filter-pills">
             <button type="button" class="btn btn-primary btn-sm qr-filter-btn" data-status="all" onclick="filterQrSubmissions('all', this)">All Receipts</button>
             <button type="button" class="btn btn-outline btn-sm qr-filter-btn" data-status="UNDER_REVIEW" onclick="filterQrSubmissions('UNDER_REVIEW', this)" style="color:var(--dark-slate);">Receipt Submitted – Under Admin Review</button>
             <button type="button" class="btn btn-outline btn-sm qr-filter-btn" data-status="VERIFICATION_REQUIRED" onclick="filterQrSubmissions('VERIFICATION_REQUIRED', this)" style="color:var(--dark-slate);">Verification Required</button>
@@ -2563,22 +2801,20 @@
             <button type="button" class="btn btn-outline btn-sm qr-filter-btn" data-status="REJECTED" onclick="filterQrSubmissions('REJECTED', this)" style="color:var(--dark-slate);">Payment Rejected</button>
           </div>
 
-          <div style="overflow-x:auto;">
+          <div class="table-responsive" style="overflow-x:auto;">
             <table class="data-table" id="qrVerificationTable">
               <thead>
                 <tr>
-                  <th>Submission # / Time</th>
-                  <th>Student &amp; Room</th>
-                  <th>Invoice / Month</th>
-                  <th>Amount &amp; Payment Date</th>
-                  <th>Receipt Proof</th>
-                  <th>Verification Status</th>
-                  <th>Remarks / Reviewed By</th>
-                  <th style="text-align:center;">Actions</th>
+                  <th style="min-width:155px;">Submission &amp; Period</th>
+                  <th style="min-width:165px;">Student &amp; Room</th>
+                  <th style="min-width:185px;">Amount, Date &amp; UTR</th>
+                  <th style="min-width:210px;">Verification &amp; Remarks</th>
+                  <th style="min-width:105px; text-align:center;">Proof</th>
+                  <th style="min-width:130px; text-align:center;">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                <tr><td colspan="8" style="text-align:center; padding:24px; color:var(--text-muted);">Open QR Verification tab to load submitted payment receipts...</td></tr>
+                <tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">Open QR Verification tab to load submitted payment receipts...</td></tr>
               </tbody>
             </table>
           </div>
@@ -7309,6 +7545,43 @@
     }
 
     
+    function formatStandardDate(val) {
+      if (!val) return '—';
+      try {
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val.trim())) {
+          const [y, m, d] = val.trim().split('-').map(Number);
+          if (y && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+            return `${months[m - 1]} ${String(d).padStart(2, '0')}, ${y}`;
+          }
+        }
+        const dt = new Date(val);
+        if (isNaN(dt.getTime())) return '—';
+        return `${months[dt.getMonth()]} ${String(dt.getDate()).padStart(2, '0')}, ${dt.getFullYear()}`;
+      } catch (_) {
+        return '—';
+      }
+    }
+
+    function formatStandardDateTime(val) {
+      if (!val) return '—';
+      try {
+        const dt = new Date(val);
+        if (isNaN(dt.getTime())) return '—';
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const datePart = `${months[dt.getMonth()]} ${String(dt.getDate()).padStart(2, '0')}, ${dt.getFullYear()}`;
+        let hours = dt.getHours();
+        const ampm = hours >= 12 ? 'PM' : 'AM';
+        hours = hours % 12 || 12;
+        const mins = String(dt.getMinutes()).padStart(2, '0');
+        return `${datePart}, ${String(hours).padStart(2, '0')}:${mins} ${ampm}`;
+      } catch (_) {
+        return '—';
+      }
+    }
+    window.formatStandardDate = formatStandardDate;
+    window.formatStandardDateTime = formatStandardDateTime;
+
     function formatAppTimestamp(ts) {
       if (!ts) return 'N/A';
       try {
@@ -7737,8 +8010,8 @@
             if (pay.dueDate) {
               const dDate = new Date(pay.dueDate);
               const isPastDue = pay.status === 'overdue' || (pay.status !== 'paid' && new Date() > dDate);
-              dueHtml = `<span style="font-size:0.8rem; font-weight:${isPastDue ? '700' : '500'}; color:${isPastDue ? '#dc2626' : 'var(--dark-slate)'};">
-                ${dDate.toLocaleDateString('en-IN')}
+              dueHtml = `<span style="font-size:0.8rem; font-weight:${isPastDue ? '700' : '500'}; color:${isPastDue ? '#dc2626' : 'var(--dark-slate)'}; white-space:nowrap;">
+                ${formatStandardDate(pay.dueDate)}
                 ${isPastDue && pay.status !== 'paid' ? '<span style="display:block; font-size:0.65rem; color:#dc2626; font-weight:700;">OVERDUE</span>' : ''}
               </span>`;
             }
@@ -8764,7 +9037,7 @@
                     const late = parseFloat(inv.lateFee || inv.latefee || 0);
                     const paid = parseFloat(inv.amountPaid || inv.amountpaid || 0);
                     const st = (inv.status || 'pending').toLowerCase();
-                    const dStr = (inv.dueDate || inv.duedate) ? new Date(inv.dueDate || inv.duedate).toLocaleDateString('en-IN') : '—';
+                    const dStr = (inv.dueDate || inv.duedate) ? formatStandardDate(inv.dueDate || inv.duedate) : '—';
                     const invNo = inv.invoiceNumber || inv.invoicenumber || `INV-${inv.id}`;
                     return `
                       <tr>
@@ -8800,7 +9073,7 @@
                 <tbody>
                   ${txns.length > 0 ? txns.map(tx => `
                     <tr>
-                      <td style="padding:6px 8px;">${new Date(tx.paymentDate || tx.paymentdate || tx.createdAt).toLocaleDateString('en-IN')}</td>
+                      <td style="padding:6px 8px; white-space:nowrap;">${formatStandardDate(tx.paymentDate || tx.paymentdate || tx.createdAt)}</td>
                       <td style="padding:6px 8px;">${tx.billingMonth || tx.billingmonth || '—'}</td>
                       <td style="padding:6px 8px;">${tx.paymentMode || tx.paymentmode}</td>
                       <td style="padding:6px 8px; font-family:monospace;">${tx.referenceNumber || tx.referencenumber || '—'}</td>
@@ -9123,17 +9396,91 @@
       }
     }
 
+    let latestNotiUnreadCount = 0;
+    let latestQrPendingCount = 0;
+
+    function syncHeaderNotificationBadge() {
+      const badge = document.getElementById('notiBadge');
+      const btn = document.getElementById('notiBtn');
+      const unread = Math.max(0, Number(latestNotiUnreadCount || 0));
+      const pendingQr = Math.max(0, Number(latestQrPendingCount || 0));
+
+      if (badge) {
+        if (unread > 0) {
+          badge.innerText = unread > 99 ? '99+' : String(unread);
+          badge.style.background = '#ef4444';
+          badge.style.display = 'flex';
+        } else if (pendingQr > 0) {
+          badge.innerText = pendingQr > 99 ? '99+' : String(pendingQr);
+          badge.style.background = '#d97706';
+          badge.style.display = 'flex';
+        } else {
+          badge.style.display = 'none';
+        }
+      }
+      if (btn) {
+        const parts = [];
+        parts.push(`${unread} unread alert${unread === 1 ? '' : 's'}`);
+        if (pendingQr > 0) {
+          parts.push(`${pendingQr} pending QR receipt${pendingQr === 1 ? '' : 's'}`);
+        }
+        btn.title = parts.join(' • ');
+        btn.setAttribute('aria-label', btn.title);
+      }
+    }
+
+    function openQrVerificationFromNotification(statusFilter = 'UNDER_REVIEW') {
+      if (notiDropdown) notiDropdown.style.display = 'none';
+      const targetFilter = statusFilter || 'UNDER_REVIEW';
+      activeQrSubStatusFilter = targetFilter;
+      document.querySelectorAll('.qr-filter-btn').forEach(b => {
+        const isMatch = b.getAttribute('data-status') === targetFilter;
+        b.className = isMatch ? 'btn btn-primary btn-sm qr-filter-btn' : 'btn btn-outline btn-sm qr-filter-btn';
+        b.style.color = isMatch ? '#fff' : 'var(--dark-slate)';
+      });
+      switchPanel('paymentsPanel');
+      switchFinanceTab('qr');
+    }
+
+    async function handleAdminNotificationClick(id, type = '', category = '', rawMessage = '') {
+      if (id) {
+        await markAdminNotiRead(id);
+      }
+      if (notiDropdown) notiDropdown.style.display = 'none';
+      const t = String(type || '').toLowerCase();
+      const c = String(category || '').toUpperCase();
+      const m = String(rawMessage || '').toLowerCase();
+
+      if (t.includes('qr_payment') || t === 'payment_under_review' || m.includes('qr receipt') || m.includes('utr')) {
+        openQrVerificationFromNotification('UNDER_REVIEW');
+      } else if (c === 'PAYMENT' || t.includes('payment') || t.includes('rent')) {
+        switchPanel('paymentsPanel');
+        switchFinanceTab('rent');
+      } else if (c === 'ADMISSION' || t.includes('application')) {
+        switchPanel('applicationsPanel');
+      } else if (c === 'COMPLAINT' || t.includes('complaint')) {
+        switchPanel('complaintsPanel');
+      }
+    }
+
     const notiBtn = document.getElementById('notiBtn');
     const notiDropdown = document.getElementById('notiDropdown');
     if (notiBtn && notiDropdown) {
       notiBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        notiDropdown.style.display = notiDropdown.style.display === 'none' || notiDropdown.style.display === '' ? 'flex' : 'none';
+        const isOpening = notiDropdown.style.display === 'none' || notiDropdown.style.display === '';
+        notiDropdown.style.display = isOpening ? 'flex' : 'none';
+        if (isOpening) {
+          fetchAdminNotifications();
+          if (typeof fetchAdminQrSubmissionsBadge === 'function') fetchAdminQrSubmissionsBadge();
+        }
       });
     }
 
-    document.addEventListener('click', () => {
-      if (notiDropdown) notiDropdown.style.display = 'none';
+    document.addEventListener('click', (e) => {
+      if (notiDropdown && !notiDropdown.contains(e.target) && e.target !== notiBtn) {
+        notiDropdown.style.display = 'none';
+      }
     });
 
 
@@ -9155,24 +9502,28 @@
     }
 
     function renderAdminNotifications(notifications, unreadCount) {
-      const badge = document.getElementById('notiBadge');
-      if (badge) {
-        if (unreadCount > 0) {
-          badge.innerText = unreadCount > 99 ? '99+' : unreadCount;
-          badge.style.display = 'flex';
-        } else {
-          badge.style.display = 'none';
-        }
-      }
+      latestNotiUnreadCount = Number(unreadCount || 0);
+      syncHeaderNotificationBadge();
 
       const dropdown = document.getElementById('notiDropdown');
       if (!dropdown) return;
 
+      const pendingSummaryPill = latestQrPendingCount > 0
+        ? `<div onclick="openQrVerificationFromNotification('UNDER_REVIEW')" style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:9px 11px; border-radius:8px; background:#fffbeb; border:1px solid #fcd34d; cursor:pointer; font-size:0.78rem; color:#92400e; font-weight:700; margin-bottom:6px;">
+             <span>⏳ ${latestQrPendingCount} QR Receipt${latestQrPendingCount === 1 ? '' : 's'} Pending Verification</span>
+             <span style="text-decoration:underline; white-space:nowrap;">Review &rarr;</span>
+           </div>`
+        : '';
+
       let contentHtml = `
-        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(0,0,0,0.05); padding-bottom:8px; margin-bottom:4px;">
-          <h4 style="margin:0; font-weight:800; font-size:0.9rem; color:var(--dark-slate);">Notifications (${unreadCount} unread)</h4>
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(0,0,0,0.06); padding-bottom:8px; margin-bottom:6px;">
+          <div>
+            <h4 style="margin:0; font-weight:800; font-size:0.9rem; color:var(--dark-slate);">Alerts &amp; Review Queue</h4>
+            <span style="font-size:0.7rem; color:var(--text-muted);">${latestNotiUnreadCount} unread alert${latestNotiUnreadCount === 1 ? '' : 's'} &bull; ${latestQrPendingCount} pending receipt${latestQrPendingCount === 1 ? '' : 's'}</span>
+          </div>
           <button onclick="markAllAdminNotisRead()" style="background:none; border:none; color:var(--primary-brand); font-size:0.75rem; cursor:pointer; font-weight:700;">Mark all read</button>
         </div>
+        ${pendingSummaryPill}
         <div id="notiItemsList" style="max-height:340px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;">
       `;
 
@@ -9182,24 +9533,28 @@
         contentHtml += notifications.slice(0, 15).map(n => {
           const isUnread = n.isread === 0 || n.isRead === 0;
           const cat = (n.category || '').toUpperCase();
+          const nType = n.type || '';
           let dotBg = '#3b82f6';
           if (cat === 'PAYMENT') dotBg = '#10b981';
           else if (cat === 'ADMISSION') dotBg = '#004D47';
           else if (cat === 'COMPLAINT') dotBg = '#f59e0b';
           else if (cat === 'RENT_OVERDUE') dotBg = '#ef4444';
 
-          const timeAgo = new Date(n.createdat || n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          const timeLabel = formatStandardDateTime(n.createdat || n.createdAt);
+          const safeType = String(nType).replace(/'/g, "\\'");
+          const safeCat = String(cat).replace(/'/g, "\\'");
+          const safeMsgPreview = String(n.message || '').slice(0, 120).replace(/'/g, "\\'").replace(/\n/g, ' ');
 
           return `
-            <div onclick="markAdminNotiRead(${n.id})" style="display:flex; gap:10px; align-items:flex-start; font-size:0.8rem; line-height:1.3; padding:8px; border-radius:6px; background:${isUnread ? '#f0fdf4' : 'transparent'}; border:1px solid ${isUnread ? '#bbf7d0' : 'transparent'}; cursor:pointer;">
+            <div onclick="handleAdminNotificationClick(${n.id}, '${safeType}', '${safeCat}', '${safeMsgPreview}')" style="display:flex; gap:10px; align-items:flex-start; font-size:0.8rem; line-height:1.3; padding:8px; border-radius:6px; background:${isUnread ? '#f0fdf4' : 'transparent'}; border:1px solid ${isUnread ? '#bbf7d0' : '#f1f5f9'}; cursor:pointer;">
               <div style="width:8px; height:8px; border-radius:50%; background:${isUnread ? dotBg : '#cbd5e1'}; margin-top:4px; flex-shrink:0;"></div>
               <div style="flex:1;">
-                <div style="display:flex; justify-content:space-between; align-items:center;">
-                  <span style="font-size:0.68rem; font-weight:700; color:${dotBg}; text-transform:uppercase;">${n.category || 'System'}</span>
-                  <span style="font-size:0.68rem; color:var(--text-muted);">${timeAgo}</span>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                  <span style="font-size:0.68rem; font-weight:700; color:${dotBg}; text-transform:uppercase;">${escapeQrHtml(n.category || 'System')}</span>
+                  <span style="font-size:0.68rem; color:var(--text-muted); white-space:nowrap;">${timeLabel}</span>
                 </div>
-                <p style="margin:2px 0 0 0; font-weight:${isUnread ? '700' : '600'}; color:var(--dark-slate);">${n.title || n.message}</p>
-                ${n.title ? `<span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:2px;">${n.message}</span>` : ''}
+                <p style="margin:2px 0 0 0; font-weight:${isUnread ? '700' : '600'}; color:var(--dark-slate);">${escapeQrHtml(n.title || n.message)}</p>
+                ${n.title ? `<span style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:2px;">${escapeQrHtml(n.message)}</span>` : ''}
               </div>
             </div>
           `;
@@ -10259,7 +10614,7 @@
 
       [rentTabBtn, depTabBtn, qrTabBtn].forEach(btn => {
         if (btn) {
-          btn.className = 'btn btn-outline btn-sm';
+          btn.className = 'btn btn-outline btn-sm finance-subtab-btn';
           btn.style.color = 'var(--dark-slate)';
         }
       });
@@ -10268,17 +10623,17 @@
       if (qrSec) qrSec.style.display = 'none';
 
       if (tab === 'deposits') {
-        if (depTabBtn) { depTabBtn.className = 'btn btn-primary btn-sm'; depTabBtn.style.color = '#fff'; }
+        if (depTabBtn) { depTabBtn.className = 'btn btn-primary btn-sm finance-subtab-btn'; depTabBtn.style.color = '#fff'; }
         if (depSec) depSec.style.display = 'block';
         fetchDepositStats();
         fetchDepositLedger();
       } else if (tab === 'qr') {
-        if (qrTabBtn) { qrTabBtn.className = 'btn btn-primary btn-sm'; qrTabBtn.style.color = '#fff'; }
+        if (qrTabBtn) { qrTabBtn.className = 'btn btn-primary btn-sm finance-subtab-btn'; qrTabBtn.style.color = '#fff'; }
         if (qrSec) qrSec.style.display = 'block';
         fetchAdminQrConfig();
         fetchAdminQrSubmissions();
       } else {
-        if (rentTabBtn) { rentTabBtn.className = 'btn btn-primary btn-sm'; rentTabBtn.style.color = '#fff'; }
+        if (rentTabBtn) { rentTabBtn.className = 'btn btn-primary btn-sm finance-subtab-btn'; rentTabBtn.style.color = '#fff'; }
         if (rentSec) rentSec.style.display = 'block';
         fetchPaymentsLedger();
       }
@@ -10404,7 +10759,7 @@
             }
 
             // 10. Date
-            const dtStr = tx.transactionDate ? new Date(tx.transactionDate).toLocaleDateString('en-IN') : '—';
+            const dtStr = tx.transactionDate ? formatStandardDate(tx.transactionDate) : '—';
 
             // 11. Actions
             let actionsHtml = `
@@ -10824,7 +11179,7 @@
                 <tbody>
                   ${txns.length > 0 ? txns.map(t => `
                     <tr>
-                      <td style="padding:6px 8px; white-space:nowrap;">${new Date(t.transactionDate || t.transactiondate || t.createdAt).toLocaleDateString('en-IN')}</td>
+                      <td style="padding:6px 8px; white-space:nowrap;">${formatStandardDate(t.transactionDate || t.transactiondate || t.createdAt)}</td>
                       <td style="padding:6px 8px; font-family:monospace; font-weight:700;">${t.depositNumber || t.depositnumber}</td>
                       <td style="padding:6px 8px;"><span style="font-weight:700; font-size:0.7rem; color:${t.transactionType === 'COLLECTION' ? '#059669' : (t.transactionType === 'REFUND' ? '#2563eb' : '#dc2626')};">${t.transactionType || t.transactiontype}</span></td>
                       <td style="padding:6px 8px;">${(t.category || '').replace(/_/g, ' ')}${t.reason ? ' • ' + t.reason : ''}</td>
@@ -13068,7 +13423,7 @@
         if (instIn) instIn.value = qr.instructions || '';
         if (metaMerch) metaMerch.innerText = qr.merchantName || 'Akshaya Deluxe Boys Hostel';
         if (metaUpi) metaUpi.innerText = qr.upiId || 'Not specified';
-        if (metaUpd) metaUpd.innerText = qr.updatedAt ? new Date(qr.updatedAt).toLocaleString('en-IN') : '—';
+        if (metaUpd) metaUpd.innerText = qr.updatedAt ? formatStandardDateTime(qr.updatedAt) : '—';
         if (typeof lucide !== 'undefined') lucide.createIcons();
       } catch (err) {
         console.error('Fetch admin QR config error:', err);
@@ -13079,11 +13434,11 @@
       const container = document.getElementById('adminQrHistoryContainer');
       if (!container) return;
       if (!history || history.length === 0) {
-        container.innerHTML = '<div style="font-size:0.8rem; color:var(--text-muted);">No QR upload versions recorded yet.</div>';
+        container.innerHTML = '<div style="font-size:0.8rem; color:var(--text-muted); padding:10px;">No QR upload versions recorded yet.</div>';
         return;
       }
       container.innerHTML = `
-        <table class="data-table" style="font-size:0.8rem;">
+        <table class="data-table" style="font-size:0.8rem; min-width:680px;">
           <thead>
             <tr>
               <th>Version</th>
@@ -13101,11 +13456,11 @@
                 <td><strong>v${h.versionNumber}</strong></td>
                 <td>${escapeQrHtml(h.merchantName)} <div style="font-family:monospace; color:var(--text-muted);">${escapeQrHtml(h.upiId || '—')}</div></td>
                 <td>${h.isActive ? '<span class="status-badge active">ACTIVE</span>' : '<span class="status-badge inactive">DEACTIVATED</span>'}</td>
-                <td>${h.activatedAt ? new Date(h.activatedAt).toLocaleString('en-IN') : '—'}</td>
-                <td>${h.deactivatedAt ? new Date(h.deactivatedAt).toLocaleString('en-IN') : '—'}</td>
+                <td style="white-space:nowrap;">${h.activatedAt ? formatStandardDateTime(h.activatedAt) : '—'}</td>
+                <td style="white-space:nowrap;">${h.deactivatedAt ? formatStandardDateTime(h.deactivatedAt) : '—'}</td>
                 <td>${h.linkedSubmissionsCount || 0}</td>
                 <td style="text-align:right;">
-                  <button type="button" class="btn btn-outline btn-sm" style="padding:3px 8px; font-size:0.74rem;" onclick="toggleAdminQrVersion(${h.id}, ${!h.isActive})">
+                  <button type="button" class="btn btn-outline btn-sm" style="padding:4px 10px; font-size:0.74rem;" onclick="toggleAdminQrVersion(${h.id}, ${!h.isActive})">
                     ${h.isActive ? 'Deactivate' : 'Activate'}
                   </button>
                 </td>
@@ -13217,10 +13572,12 @@
       if (!summary) return;
       const badge = document.getElementById('qrPendingReviewNavBadge');
       const underRev = Number(summary.underReviewCount || 0);
+      latestQrPendingCount = underRev;
       if (badge) {
         badge.innerText = String(underRev);
         badge.style.display = underRev > 0 ? 'inline-block' : 'none';
       }
+      if (typeof syncHeaderNotificationBadge === 'function') syncHeaderNotificationBadge();
       const elUnder = document.getElementById('qrStatUnderReview');
       const elPendingAmt = document.getElementById('qrStatPendingAmount');
       const elApp = document.getElementById('qrStatApproved');
@@ -13261,6 +13618,19 @@
       fetchAdminQrSubmissions();
     }
 
+    function resetQrSubmissionFilters() {
+      activeQrSubStatusFilter = 'all';
+      qrSubSearchQuery = '';
+      const searchIn = document.getElementById('qrSubSearchInput');
+      if (searchIn) searchIn.value = '';
+      document.querySelectorAll('.qr-filter-btn').forEach(b => {
+        const isAll = b.getAttribute('data-status') === 'all';
+        b.className = isAll ? 'btn btn-primary btn-sm qr-filter-btn' : 'btn btn-outline btn-sm qr-filter-btn';
+        b.style.color = isAll ? '#fff' : 'var(--dark-slate)';
+      });
+      fetchAdminQrSubmissions();
+    }
+
     function handleQrSubmissionSearch(val) {
       qrSubSearchQuery = val;
       if (qrSearchDebounce) clearTimeout(qrSearchDebounce);
@@ -13272,7 +13642,7 @@
       const tbody = document.querySelector('#qrVerificationTable tbody');
       if (!tbody) return;
       if (!silent) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:24px; color:var(--text-muted);">Loading submitted receipts...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">Loading submitted receipts...</td></tr>';
       }
       try {
         const qs = new URLSearchParams();
@@ -13284,65 +13654,88 @@
         });
         const data = await res.json();
         if (!data.success) {
-          tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:24px; color:#dc2626;">${escapeQrHtml(data.message || 'Failed to load receipts.')}</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:24px; color:#dc2626;">${escapeQrHtml(data.message || 'Failed to load receipts.')}</td></tr>`;
           return;
         }
         updateQrBadgeAndStats(data.summary);
         cachedQrSubmissions = data.submissions || [];
 
         if (cachedQrSubmissions.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:28px; color:var(--text-muted);">No student payment receipts found for this filter.</td></tr>';
+          const hasFilter = (activeQrSubStatusFilter && activeQrSubStatusFilter !== 'all') || (qrSubSearchQuery && qrSubSearchQuery.trim() !== '');
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="6">
+                <div class="qr-empty-state">
+                  <i data-lucide="inbox" style="width:28px; height:28px; opacity:0.45;"></i>
+                  <div style="font-weight:700; color:var(--dark-slate); font-size:0.9rem;">No student payment receipts found for this filter.</div>
+                  <div style="font-size:0.78rem; color:var(--text-muted);">
+                    ${hasFilter ? 'Try clearing active status or search filters to view all submitted receipts.' : 'Submitted student QR/UPI receipts will appear here for review.'}
+                  </div>
+                  <div class="qr-empty-actions">
+                    ${hasFilter ? `<button type="button" class="btn btn-primary btn-sm" onclick="resetQrSubmissionFilters()" style="display:inline-flex; align-items:center; gap:5px;"><i data-lucide="rotate-ccw" style="width:13px; height:13px;"></i> Reset Filters</button>` : ''}
+                    <button type="button" class="btn btn-outline btn-sm" onclick="fetchAdminQrSubmissions()" style="display:inline-flex; align-items:center; gap:5px;"><i data-lucide="refresh-cw" style="width:13px; height:13px;"></i> Refresh Receipts</button>
+                  </div>
+                </div>
+              </td>
+            </tr>
+          `;
+          if (typeof lucide !== 'undefined') lucide.createIcons();
           return;
         }
 
         tbody.innerHTML = cachedQrSubmissions.map(sub => {
-          const subDt = sub.submittedAt ? new Date(sub.submittedAt).toLocaleString('en-IN') : '—';
-          const payDt = sub.paymentDate ? new Date(sub.paymentDate).toLocaleDateString('en-IN') : '—';
+          const subDt = sub.submittedAt ? formatStandardDateTime(sub.submittedAt) : '—';
+          const payDt = sub.paymentDate ? formatStandardDate(sub.paymentDate) : '—';
           const isApproved = sub.status === 'APPROVED';
           const remarksText = sub.adminRemarks ? escapeQrHtml(sub.adminRemarks) : (sub.notes ? `Student Note: ${escapeQrHtml(sub.notes)}` : '—');
           const reviewerText = sub.reviewedBy ? `By ${escapeQrHtml(sub.reviewedBy)}` : 'Awaiting Review';
 
           return `
             <tr>
-              <td style="vertical-align:middle;">
+              <td>
                 <div style="font-family:monospace; font-weight:700; color:var(--primary-deep); font-size:0.78rem;">${escapeQrHtml(sub.submissionNumber)}</div>
-                <div style="font-size:0.74rem; color:var(--text-muted);">${subDt}</div>
+                <div style="font-size:0.73rem; color:var(--text-muted); margin-top:2px; white-space:nowrap;">${subDt}</div>
+                <div style="margin-top:5px; padding-top:4px; border-top:1px dashed #e2e8f0;">
+                  <span style="font-weight:700; font-size:0.78rem; color:var(--dark-slate);">${escapeQrHtml(sub.billingMonth || 'Hostel Fee')}</span>
+                  <span style="display:block; font-size:0.71rem; color:var(--text-muted); font-family:monospace;">${escapeQrHtml(sub.invoiceNumber || 'Direct / Custom')}</span>
+                </div>
               </td>
-              <td style="vertical-align:middle;">
+              <td>
                 <div style="font-weight:700; color:var(--dark-slate); font-size:0.84rem;">${escapeQrHtml(sub.studentName || 'Student')}</div>
-                <div style="font-size:0.74rem; color:var(--text-muted);">${escapeQrHtml(sub.studentCustomId || '')} ${sub.roomNumber ? '• Room ' + escapeQrHtml(sub.roomNumber) : ''}</div>
+                <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">${escapeQrHtml(sub.studentCustomId || 'ID Pending')}</div>
+                <div style="margin-top:4px;">
+                  ${sub.roomNumber
+                    ? `<span style="display:inline-block; background:#eff6ff; color:#1d4ed8; border:1px solid #dbeafe; padding:2px 7px; border-radius:6px; font-size:0.72rem; font-weight:600;">Room ${escapeQrHtml(sub.roomNumber)}</span>`
+                    : `<span style="display:inline-block; background:#f1f5f9; color:#64748b; padding:2px 7px; border-radius:6px; font-size:0.72rem;">Unassigned</span>`}
+                </div>
               </td>
-              <td style="vertical-align:middle;">
-                <div style="font-weight:600; font-size:0.82rem;">${escapeQrHtml(sub.billingMonth || 'Hostel Fee')}</div>
-                <div style="font-size:0.72rem; color:var(--text-muted); font-family:monospace;">${escapeQrHtml(sub.invoiceNumber || 'Direct / Custom')}</div>
-              </td>
-              <td style="vertical-align:middle;">
+              <td>
                 <div style="font-weight:800; color:#059669; font-size:0.88rem;">Claimed: ₹${Number(sub.amount || 0).toLocaleString('en-IN')}</div>
                 ${sub.expectedAmount != null && Math.abs(sub.expectedAmount - sub.amount) >= 0.01 ? `<div style="font-size:0.72rem; color:#dc2626; font-weight:700;">Expected: ₹${Number(sub.expectedAmount).toLocaleString('en-IN')}</div>` : ''}
-                <div style="font-size:0.74rem; color:var(--text-muted);">Paid: ${payDt}</div>
-                ${sub.referenceNumber ? `<div style="font-size:0.72rem; font-family:monospace; color:#0f172a;"><strong>Confirmed UTR:</strong> ${escapeQrHtml(sub.referenceNumber)}</div>` : ''}
+                <div style="font-size:0.73rem; color:var(--text-muted); margin-top:2px; white-space:nowrap;">Paid: ${payDt}</div>
+                ${sub.referenceNumber ? `<div style="font-size:0.72rem; font-family:monospace; color:#0f172a; margin-top:2px;"><strong>Confirmed UTR:</strong> ${escapeQrHtml(sub.referenceNumber)}</div>` : ''}
                 ${sub.ocrExtractedUtr ? `<div style="font-size:0.7rem; font-family:monospace; color:#475569;">OCR UTR: ${escapeQrHtml(sub.ocrExtractedUtr)}</div>` : ''}
-                ${sub.fraudFlags && sub.fraudFlags.length > 0 ? `<div style="font-size:0.68rem; background:#fee2e2; color:#991b1b; padding:2px 6px; border-radius:4px; margin-top:3px; font-weight:700;">⚠ ${sub.fraudFlags.length} Alert(s)</div>` : ''}
+                ${sub.fraudFlags && sub.fraudFlags.length > 0 ? `<div style="display:inline-block; font-size:0.68rem; background:#fee2e2; color:#991b1b; padding:2px 6px; border-radius:4px; margin-top:4px; font-weight:700;">⚠ ${sub.fraudFlags.length} Alert(s)</div>` : ''}
               </td>
-              <td style="vertical-align:middle;">
-                <button type="button" class="btn btn-outline btn-sm" onclick="openQrReviewModal(${sub.id})" style="padding:4px 10px; font-size:0.75rem; display:inline-flex; align-items:center; gap:5px;">
+              <td>
+                <div style="margin-bottom:5px;">${getQrStatusBadgeHtml(sub.status, sub.statusLabel)}</div>
+                <div style="font-size:0.72rem; font-weight:600; color:var(--text-muted);">${reviewerText}</div>
+                <div style="font-size:0.77rem; color:var(--dark-slate); margin-top:3px; line-height:1.35;">${remarksText}</div>
+              </td>
+              <td style="text-align:center;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="openQrReviewModal(${sub.id})" style="padding:5px 10px; font-size:0.75rem; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;">
                   <i data-lucide="eye" style="width:13px; height:13px;"></i> View Receipt
                 </button>
               </td>
-              <td style="vertical-align:middle;">${getQrStatusBadgeHtml(sub.status, sub.statusLabel)}</td>
-              <td style="vertical-align:middle; max-width:210px;">
-                <div style="font-size:0.78rem; color:var(--dark-slate);">${remarksText}</div>
-                <div style="font-size:0.71rem; color:var(--text-muted); margin-top:2px;">${reviewerText}</div>
-              </td>
-              <td style="vertical-align:middle; text-align:center;">
-                <div style="display:flex; gap:5px; justify-content:center; flex-wrap:wrap;">
+              <td style="text-align:center;">
+                <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap;">
                   ${!isApproved ? `
-                    <button type="button" class="btn btn-primary btn-sm" style="padding:4px 10px; font-size:0.74rem; background:#059669; border-color:#059669;" onclick="openQrReviewModal(${sub.id})">
+                    <button type="button" class="btn btn-primary btn-sm" style="padding:5px 11px; font-size:0.74rem; background:#059669; border-color:#059669; white-space:nowrap;" onclick="openQrReviewModal(${sub.id})">
                       Verify / Review
                     </button>
                   ` : ''}
                   ${isApproved && sub.officialReceiptNumber ? `
-                    <button type="button" class="btn btn-outline btn-sm" style="padding:4px 9px; font-size:0.74rem; color:#2563eb; border-color:#93c5fd;" onclick="downloadAdminReceiptPdf('${escapeQrHtml(sub.officialReceiptNumber)}')">
+                    <button type="button" class="btn btn-outline btn-sm" style="padding:5px 10px; font-size:0.74rem; color:#2563eb; border-color:#93c5fd; white-space:nowrap; display:inline-flex; align-items:center; gap:4px;" onclick="downloadAdminReceiptPdf('${escapeQrHtml(sub.officialReceiptNumber)}')">
                       <i data-lucide="file-text" style="width:13px; height:13px;"></i> ${escapeQrHtml(sub.officialReceiptNumber)}
                     </button>
                   ` : ''}
@@ -13353,7 +13746,7 @@
         }).join('');
         if (typeof lucide !== 'undefined') lucide.createIcons();
       } catch (err) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:24px; color:#dc2626;">Error loading submitted payment receipts.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:#dc2626;">Error loading submitted payment receipts.</td></tr>';
       }
     }
 
@@ -13367,7 +13760,7 @@
       document.getElementById('qrModalInvoice').innerText = `${sub.billingMonth || 'Hostel Fee'} ${sub.invoiceNumber ? '(' + sub.invoiceNumber + ')' : ''}`;
       const expTxt = sub.expectedAmount != null ? ` (Expected: ₹${Number(sub.expectedAmount).toLocaleString('en-IN')})` : '';
       document.getElementById('qrModalAmount').innerText = `₹${Number(sub.amount || 0).toLocaleString('en-IN')}${expTxt}`;
-      document.getElementById('qrModalPayDate').innerText = sub.paymentDate ? new Date(sub.paymentDate).toLocaleDateString('en-IN') : '—';
+      document.getElementById('qrModalPayDate').innerText = sub.paymentDate ? formatStandardDate(sub.paymentDate) : '—';
       document.getElementById('qrModalRef').innerText = sub.referenceNumber || 'Not Provided';
       const ocrEl = document.getElementById('qrModalOcrRef');
       if (ocrEl) ocrEl.innerText = sub.ocrExtractedUtr ? sub.ocrExtractedUtr : 'Manual / Not auto-detected';
@@ -13388,7 +13781,7 @@
       if (auditEl) {
         const logs = sub.verificationLogs || [];
         auditEl.innerHTML = logs.length
-          ? logs.map(l => `<div style="font-size:0.74rem; padding:4px 0; border-bottom:1px dashed #e2e8f0;"><strong>${escapeQrHtml(l.action)}</strong> (${escapeQrHtml(l.previousStatus || 'NEW')} → ${escapeQrHtml(l.newStatus)}) by ${escapeQrHtml(l.adminName || 'Student')} • ${new Date(l.createdAt).toLocaleString('en-IN')}${l.remarks ? ' — ' + escapeQrHtml(l.remarks) : ''}</div>`).join('')
+          ? logs.map(l => `<div style="font-size:0.74rem; padding:4px 0; border-bottom:1px dashed #e2e8f0;"><strong>${escapeQrHtml(l.action)}</strong> (${escapeQrHtml(l.previousStatus || 'NEW')} → ${escapeQrHtml(l.newStatus)}) by ${escapeQrHtml(l.adminName || 'Student')} • ${formatStandardDateTime(l.createdAt)}${l.remarks ? ' — ' + escapeQrHtml(l.remarks) : ''}</div>`).join('')
           : '<div style="font-size:0.74rem; color:var(--text-muted);">No review history recorded yet.</div>';
       }
 
@@ -14042,23 +14435,25 @@
         <div id="qrModalAuditLog"></div>
       </div>
 
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-top:1px solid #e2e8f0; padding-top:14px;">
-        <button type="button" class="btn btn-outline" onclick="closeModal('qrReceiptReviewModal')">Close</button>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <button type="button" id="qrModalDownloadPdfBtn" class="btn btn-primary" style="display:none; background:#2563eb; border-color:#2563eb; gap:6px; align-items:center;">
+      <div class="qr-modal-footer">
+        <button type="button" class="btn btn-outline qr-modal-action-btn" onclick="closeModal('qrReceiptReviewModal')">Close</button>
+        <div class="qr-modal-actions-group">
+          <button type="button" id="qrModalDownloadPdfBtn" class="btn btn-primary qr-modal-action-btn" style="display:none; background:#2563eb; border-color:#2563eb; gap:6px; align-items:center;">
             <i data-lucide="file-text" style="width:15px; height:15px;"></i> Download Official PDF Receipt
           </button>
-          <div id="qrModalActionButtons" style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-outline" style="color:#dc2626; border-color:#fca5a5; font-weight:700;" onclick="submitQrReviewAction('REJECT')">
-              Reject Payment
-            </button>
-            <button type="button" class="btn btn-outline" style="color:#c2410c; border-color:#fdba74; font-weight:700;" onclick="submitQrReviewAction('REQUEST_REUPLOAD')">
-              Request New Receipt
-            </button>
-            <button type="button" class="btn btn-outline" style="color:#b45309; border-color:#fcd34d; font-weight:700;" onclick="submitQrReviewAction('VERIFICATION_REQUIRED')">
-              Verification Required
-            </button>
-            <button type="button" class="btn btn-primary" style="background:#059669; border-color:#059669; font-weight:700;" onclick="submitQrReviewAction('APPROVE')">
+          <div id="qrModalActionButtons" class="qr-modal-actions-group">
+            <div class="qr-modal-secondary-actions">
+              <button type="button" class="btn btn-outline qr-modal-action-btn" style="color:#dc2626; border-color:#fca5a5;" onclick="submitQrReviewAction('REJECT')">
+                Reject
+              </button>
+              <button type="button" class="btn btn-outline qr-modal-action-btn" style="color:#c2410c; border-color:#fdba74;" onclick="submitQrReviewAction('REQUEST_REUPLOAD')">
+                Request Re-upload
+              </button>
+              <button type="button" class="btn btn-outline qr-modal-action-btn" style="color:#b45309; border-color:#fcd34d;" onclick="submitQrReviewAction('VERIFICATION_REQUIRED')">
+                Verification Required
+              </button>
+            </div>
+            <button type="button" class="btn btn-primary qr-modal-action-btn" style="background:#059669; border-color:#059669; padding:8px 20px !important;" onclick="submitQrReviewAction('APPROVE')">
               Approve Payment
             </button>
           </div>
