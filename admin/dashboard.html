@@ -14,13 +14,37 @@
   
   <!-- Client-Side Route Guard -->
   <script>
+    function getAdminSession() {
+      try {
+        const aTok = localStorage.getItem('adminToken');
+        const aUsr = JSON.parse(localStorage.getItem('adminUser') || 'null');
+        const aRole = String(aUsr && aUsr.role || '').trim().toLowerCase();
+        if (aTok && aUsr && (aRole === 'admin' || aRole === 'manager')) {
+          return { token: aTok, user: aUsr };
+        }
+        const tok = localStorage.getItem('token');
+        const usr = JSON.parse(localStorage.getItem('user') || 'null');
+        const role = String(usr && usr.role || '').trim().toLowerCase();
+        if (tok && usr && (role === 'admin' || role === 'manager')) {
+          localStorage.setItem('adminToken', tok);
+          localStorage.setItem('adminUser', JSON.stringify(usr));
+          return { token: tok, user: usr };
+        }
+      } catch (_) {}
+      return null;
+    }
+
     (function() {
-      const token = localStorage.getItem('token');
-      const user = JSON.parse(localStorage.getItem('user') || 'null');
-      
-      if (!token || !user || (user.role !== 'admin' && user.role !== 'manager')) {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
+      const sess = getAdminSession();
+      if (!sess) {
+        localStorage.removeItem('adminToken');
+        localStorage.removeItem('adminUser');
+        const curUsr = JSON.parse(localStorage.getItem('user') || 'null');
+        const role = String(curUsr && curUsr.role || '').trim().toLowerCase();
+        if (!curUsr || role === 'admin' || role === 'manager') {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+        }
         window.location.replace('../admin-login.html');
       }
     })();
@@ -5304,25 +5328,34 @@
       const API_BASE = (window.location.hostname === 'localhost' || window.location.protocol === 'file:') ? 'http://localhost:8080' : '';
       
       window.fetch = async function(input, init = {}) {
-        if (typeof input === 'string' && input.startsWith('/api/')) {
+        const isApiUrl = typeof input === 'string' && input.startsWith('/api/');
+        if (isApiUrl) {
           input = API_BASE + input;
-        }
-
-        const token = localStorage.getItem('token');
-        if (token) {
-          init.headers = init.headers || {};
-          if (!init.headers['Authorization']) {
-            init.headers['Authorization'] = `Bearer ${token}`;
+          const sess = typeof getAdminSession === 'function' ? getAdminSession() : null;
+          const token = (sess && sess.token) || localStorage.getItem('token');
+          if (token) {
+            init = { ...init };
+            const headers = new Headers(init.headers || {});
+            headers.set('Authorization', `Bearer ${token}`);
+            init.headers = headers;
           }
         }
 
         try {
           const response = await originalFetch(input, init);
           
-          if (response.status === 401 || response.status === 403) {
+          if (isApiUrl && (response.status === 401 || response.status === 403)) {
             console.error('[API Error] Auth Failed (401/403). Redirecting to login.');
-            localStorage.removeItem('token');
-            localStorage.removeItem('user');
+            localStorage.removeItem('adminToken');
+            localStorage.removeItem('adminUser');
+            try {
+              const curUsr = JSON.parse(localStorage.getItem('user') || 'null');
+              const role = String(curUsr && curUsr.role || '').trim().toLowerCase();
+              if (!curUsr || role === 'admin' || role === 'manager') {
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+              }
+            } catch (_) {}
             window.location.replace('../admin-login.html');
             return response;
           }
@@ -5363,8 +5396,16 @@
     }
 
     function adminSignOut() {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
+      localStorage.removeItem('adminToken');
+      localStorage.removeItem('adminUser');
+      try {
+        const curUsr = JSON.parse(localStorage.getItem('user') || 'null');
+        const role = String(curUsr && curUsr.role || '').trim().toLowerCase();
+        if (!curUsr || role === 'admin' || role === 'manager') {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+        }
+      } catch (_) {}
       window.location.replace('../admin-login.html');
     }
 
@@ -5494,11 +5535,7 @@
     // Logout operation
     const logoutBtn = document.getElementById('logoutBtn');
     if (logoutBtn) {
-      logoutBtn.addEventListener('click', () => {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        window.location.replace('../admin-login.html');
-      });
+      logoutBtn.addEventListener('click', adminSignOut);
     }
 
     // API Fetches for Dashboard

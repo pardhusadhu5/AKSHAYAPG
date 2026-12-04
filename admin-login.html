@@ -229,12 +229,16 @@
           const data = await response.json();
 
           if (data.success) {
-            localStorage.setItem('token', data.token);
-            localStorage.setItem('user', JSON.stringify(data.user));
-            
-            if (data.user.role === 'admin' || data.user.role === 'manager') {
+            const role = String(data.user && data.user.role || '').trim().toLowerCase();
+            if (role === 'admin' || role === 'manager') {
+              localStorage.setItem('adminToken', data.token);
+              localStorage.setItem('adminUser', JSON.stringify(data.user));
+              localStorage.setItem('token', data.token);
+              localStorage.setItem('user', JSON.stringify(data.user));
               window.location.href = 'admin/dashboard.html';
             } else {
+              localStorage.setItem('token', data.token);
+              localStorage.setItem('user', JSON.stringify(data.user));
               window.location.href = 'index.html';
             }
           } else {

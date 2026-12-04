@@ -301,6 +301,13 @@
           const data = await res.json();
 
           if (res.ok && data.success) {
+            const role = String(data.user && data.user.role || '').trim().toLowerCase();
+            if (role !== 'student') {
+              AppToast.error('This account is not a student account. Please use the Admin Login portal.');
+              return;
+            }
+            localStorage.setItem('studentToken', data.token);
+            localStorage.setItem('studentUser', JSON.stringify(data.user));
             localStorage.setItem('token', data.token);
             localStorage.setItem('user', JSON.stringify(data.user));
             window.location.href = 'student/dashboard.html';

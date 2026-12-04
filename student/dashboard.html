@@ -14,13 +14,34 @@
   
   <!-- Client-Side Route Guard (Student verification) -->
   <script>
+    function getStudentSession() {
+      try {
+        const sTok = localStorage.getItem('studentToken');
+        const sUsr = JSON.parse(localStorage.getItem('studentUser') || 'null');
+        if (sTok && sUsr && String(sUsr.role || '').trim().toLowerCase() === 'student') {
+          return { token: sTok, user: sUsr };
+        }
+        const tok = localStorage.getItem('token');
+        const usr = JSON.parse(localStorage.getItem('user') || 'null');
+        if (tok && usr && String(usr.role || '').trim().toLowerCase() === 'student') {
+          localStorage.setItem('studentToken', tok);
+          localStorage.setItem('studentUser', JSON.stringify(usr));
+          return { token: tok, user: usr };
+        }
+      } catch (_) {}
+      return null;
+    }
+
     (function() {
-      const token = localStorage.getItem('token');
-      const user = JSON.parse(localStorage.getItem('user') || 'null');
-      
-      if (!token || !user || user.role !== 'student') {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
+      const sess = getStudentSession();
+      if (!sess) {
+        localStorage.removeItem('studentToken');
+        localStorage.removeItem('studentUser');
+        const curUsr = JSON.parse(localStorage.getItem('user') || 'null');
+        if (!curUsr || String(curUsr.role || '').trim().toLowerCase() === 'student') {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+        }
         window.location.replace('../student-login.html');
       }
     })();
@@ -1303,11 +1324,25 @@
     (function() {
       const originalFetch = window.fetch;
       const API_BASE = (window.location.protocol === 'file:') ? 'http://localhost:8080' : '';
-      window.fetch = function(input, init) {
-        if (typeof input === 'string' && input.startsWith('/api/')) {
+      window.fetch = async function(input, init = {}) {
+        const isApiUrl = typeof input === 'string' && input.startsWith('/api/');
+        if (isApiUrl) {
           input = API_BASE + input;
+          const sess = typeof getStudentSession === 'function' ? getStudentSession() : null;
+          if (sess && sess.token) {
+            init = { ...init };
+            const headers = new Headers(init.headers || {});
+            headers.set('Authorization', `Bearer ${sess.token}`);
+            init.headers = headers;
+          }
         }
-        return originalFetch(input, init);
+        const response = await originalFetch(input, init);
+        if (isApiUrl && response.status === 401) {
+          localStorage.removeItem('studentToken');
+          localStorage.removeItem('studentUser');
+          window.location.replace('../student-login.html');
+        }
+        return response;
       };
     })();
 
@@ -1445,8 +1480,15 @@
     // Logout
     if (logoutBtn) {
       logoutBtn.addEventListener('click', () => {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
+        localStorage.removeItem('studentToken');
+        localStorage.removeItem('studentUser');
+        try {
+          const usr = JSON.parse(localStorage.getItem('user') || 'null');
+          if (!usr || String(usr.role || '').trim().toLowerCase() === 'student') {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+          }
+        } catch (_) {}
         window.location.replace('../student-login.html');
       });
     }

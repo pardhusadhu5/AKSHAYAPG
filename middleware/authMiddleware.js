@@ -20,12 +20,17 @@ function verifyToken(req, res, next) {
 }
 
 function requireRole(allowedRoles) {
+  const normalizedAllowed = (Array.isArray(allowedRoles) ? allowedRoles : [allowedRoles])
+    .map(r => String(r || '').trim().toLowerCase())
+    .filter(Boolean);
+
   return (req, res, next) => {
     if (!req.user) {
       return res.status(401).json({ success: false, message: 'Unauthorized' });
     }
 
-    if (!allowedRoles.includes(req.user.role)) {
+    const userRole = String(req.user.role || '').trim().toLowerCase();
+    if (!userRole || !normalizedAllowed.includes(userRole)) {
       return res.status(403).json({ success: false, message: 'Forbidden: Insufficient Permissions' });
     }
 
