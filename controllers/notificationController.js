@@ -100,6 +100,21 @@ async function markAsRead(req, res) {
   try {
     const { id } = req.params;
     const db = await getDb();
+    const role = String(req.user.role || '').trim().toLowerCase();
+
+    if (role !== 'admin' && role !== 'manager') {
+      const { rows: sRows } = await db.query('SELECT id FROM students WHERE userId = $1', [req.user.id]);
+      const studentId = sRows[0]?.id || null;
+      const { rows: nRows } = await db.query('SELECT id, userId, studentId FROM notifications WHERE id = $1', [id]);
+      if (!nRows[0]) {
+        return res.status(404).json({ success: false, message: 'Notification not found.' });
+      }
+      const nUserId = nRows[0].userid ?? nRows[0].userId;
+      const nStudentId = nRows[0].studentid ?? nRows[0].studentId;
+      if (Number(nUserId) !== Number(req.user.id) && (!studentId || Number(nStudentId) !== Number(studentId))) {
+        return res.status(403).json({ success: false, message: 'Forbidden: Insufficient Permissions' });
+      }
+    }
 
     const { rows, rowCount } = await db.query(
       'UPDATE notifications SET isRead = 1, readAt = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *',
@@ -158,6 +173,21 @@ async function deleteNotification(req, res) {
   try {
     const { id } = req.params;
     const db = await getDb();
+    const role = String(req.user.role || '').trim().toLowerCase();
+
+    if (role !== 'admin' && role !== 'manager') {
+      const { rows: sRows } = await db.query('SELECT id FROM students WHERE userId = $1', [req.user.id]);
+      const studentId = sRows[0]?.id || null;
+      const { rows: nRows } = await db.query('SELECT id, userId, studentId FROM notifications WHERE id = $1', [id]);
+      if (!nRows[0]) {
+        return res.status(404).json({ success: false, message: 'Notification not found.' });
+      }
+      const nUserId = nRows[0].userid ?? nRows[0].userId;
+      const nStudentId = nRows[0].studentid ?? nRows[0].studentId;
+      if (Number(nUserId) !== Number(req.user.id) && (!studentId || Number(nStudentId) !== Number(studentId))) {
+        return res.status(403).json({ success: false, message: 'Forbidden: Insufficient Permissions' });
+      }
+    }
 
     const { rowCount } = await db.query('DELETE FROM notifications WHERE id = $1', [id]);
     if (rowCount === 0) {

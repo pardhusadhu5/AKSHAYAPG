@@ -14,18 +14,37 @@
   
   <!-- Client-Side Route Guard -->
   <script>
+    function decodeJwtPayloadClient(token) {
+      try {
+        if (!token || typeof token !== 'string' || token.split('.').length !== 3) return null;
+        const b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        const json = decodeURIComponent(atob(b64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
+        return JSON.parse(json);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function isValidAdminJwt(token) {
+      const payload = decodeJwtPayloadClient(token);
+      if (!payload) return false;
+      if (payload.exp && Date.now() >= payload.exp * 1000) return false;
+      const role = String(payload.role || '').trim().toLowerCase();
+      return role === 'admin' || role === 'manager';
+    }
+
     function getAdminSession() {
       try {
         const aTok = localStorage.getItem('adminToken');
         const aUsr = JSON.parse(localStorage.getItem('adminUser') || 'null');
         const aRole = String(aUsr && aUsr.role || '').trim().toLowerCase();
-        if (aTok && aUsr && (aRole === 'admin' || aRole === 'manager')) {
+        if (aTok && aUsr && (aRole === 'admin' || aRole === 'manager') && isValidAdminJwt(aTok)) {
           return { token: aTok, user: aUsr };
         }
         const tok = localStorage.getItem('token');
         const usr = JSON.parse(localStorage.getItem('user') || 'null');
         const role = String(usr && usr.role || '').trim().toLowerCase();
-        if (tok && usr && (role === 'admin' || role === 'manager')) {
+        if (tok && usr && (role === 'admin' || role === 'manager') && isValidAdminJwt(tok)) {
           localStorage.setItem('adminToken', tok);
           localStorage.setItem('adminUser', JSON.stringify(usr));
           return { token: tok, user: usr };
@@ -5495,13 +5514,16 @@
         if (isApiUrl) {
           input = API_BASE + input;
           const sess = typeof getAdminSession === 'function' ? getAdminSession() : null;
-          const token = (sess && sess.token) || localStorage.getItem('token');
-          if (token) {
-            init = { ...init };
-            const headers = new Headers(init.headers || {});
-            headers.set('Authorization', `Bearer ${token}`);
-            init.headers = headers;
+          if (!sess || !sess.token) {
+            localStorage.removeItem('adminToken');
+            localStorage.removeItem('adminUser');
+            window.location.replace('../admin-login.html');
+            throw new Error('Admin session expired or unauthorized.');
           }
+          init = { ...init };
+          const headers = new Headers(init.headers || {});
+          headers.set('Authorization', `Bearer ${sess.token}`);
+          init.headers = headers;
         }
 
         try {
@@ -5529,6 +5551,20 @@
           throw err;
         }
       };
+
+      // Server-backed session & role verification on dashboard load
+      (async function verifyAdminServerSession() {
+        try {
+          const res = await window.fetch('/api/auth/me');
+          const data = await res.json().catch(() => null);
+          const role = String(data && data.user && data.user.role || '').trim().toLowerCase();
+          if (!res.ok || !data || !data.success || (role !== 'admin' && role !== 'manager')) {
+            localStorage.removeItem('adminToken');
+            localStorage.removeItem('adminUser');
+            window.location.replace('../admin-login.html');
+          }
+        } catch (_) {}
+      })();
     })();
 
     if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -5541,8 +5577,8 @@
     let occupancyChartInst = null;
     let paymentChartInst = null;
 
-    // User metadata binding
-    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    // User metadata binding (role-scoped admin session)
+    const user = (typeof getAdminSession === 'function' && getAdminSession()?.user) || {};
     document.getElementById('profileName').innerText = user.name || 'Murali';
     document.getElementById('profileRole').innerText = user.role || 'Admin';
     document.getElementById('avatarText').innerText = (user.name || 'M').charAt(0).toUpperCase();
@@ -10801,7 +10837,12 @@
 
     async function handleCreateAnnouncement(e) {
       e.preventDefault();
-      const token = localStorage.getItem('adminToken') || localStorage.getItem('token');
+      const sess = typeof getAdminSession === 'function' ? getAdminSession() : null;
+      if (!sess || !sess.token) {
+        AppToast.show('Your admin session is invalid or expired. Redirecting to admin login...');
+        window.location.replace('../admin-login.html');
+        return;
+      }
       const submitBtn = document.getElementById('submitAnnBtn');
       if (submitBtn) { submitBtn.disabled = true; submitBtn.innerText = 'Publishing...'; }
 
@@ -10820,7 +10861,7 @@
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
+            'Authorization': `Bearer ${sess.token}`
           },
           body: JSON.stringify(payload)
         });
@@ -10832,7 +10873,7 @@
           fetchAdminAnnouncements();
           fetchAdminNotifications();
         } else {
-          AppToast.show('Failed to publish announcement: ' + data.message);
+          AppToast.show('Failed to publish announcement: ' + (data.message || `HTTP ${res.status}`));
         }
       } catch (err) {
         AppToast.show('Server error: ' + err.message);
@@ -10842,11 +10883,12 @@
     }
 
     async function toggleAnnouncementActive(id) {
-      const token = localStorage.getItem('adminToken') || localStorage.getItem('token');
+      const sess = typeof getAdminSession === 'function' ? getAdminSession() : null;
+      if (!sess || !sess.token) return window.location.replace('../admin-login.html');
       try {
         const res = await fetch(`/api/notifications/admin/announcements/${id}/toggle`, {
           method: 'PUT',
-          headers: { 'Authorization': `Bearer ${token}` }
+          headers: { 'Authorization': `Bearer ${sess.token}` }
         });
         const data = await res.json();
         if (data.success) {
@@ -10861,11 +10903,12 @@
 
     async function deleteAnnouncementItem(id) {
       if (!(await AppDialog.confirm('Are you sure you want to delete this announcement?'))) return;
-      const token = localStorage.getItem('adminToken') || localStorage.getItem('token');
+      const sess = typeof getAdminSession === 'function' ? getAdminSession() : null;
+      if (!sess || !sess.token) return window.location.replace('../admin-login.html');
       try {
         const res = await fetch(`/api/notifications/admin/announcements/${id}`, {
           method: 'DELETE',
-          headers: { 'Authorization': `Bearer ${token}` }
+          headers: { 'Authorization': `Bearer ${sess.token}` }
         });
         const data = await res.json();
         if (data.success) {

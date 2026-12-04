@@ -35,7 +35,7 @@ router.put('/:id/read', verifyToken, notificationController.markAsRead);
 router.delete('/:id', verifyToken, notificationController.deleteNotification);
 
 // Admin general notifications
-router.get('/', verifyToken, notificationController.getNotifications);
+router.get('/', verifyToken, requireRole(['admin', 'manager']), notificationController.getNotifications);
 
 // ==================== ANNOUNCEMENTS ==================== //
 // Active announcements for residents & public

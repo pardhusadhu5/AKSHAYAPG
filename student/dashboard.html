@@ -14,16 +14,34 @@
   
   <!-- Client-Side Route Guard (Student verification) -->
   <script>
+    function decodeStudentJwtPayload(token) {
+      try {
+        if (!token || typeof token !== 'string' || token.split('.').length !== 3) return null;
+        const b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        const json = decodeURIComponent(atob(b64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
+        return JSON.parse(json);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function isValidStudentJwt(token) {
+      const payload = decodeStudentJwtPayload(token);
+      if (!payload) return false;
+      if (payload.exp && Date.now() >= payload.exp * 1000) return false;
+      return String(payload.role || '').trim().toLowerCase() === 'student';
+    }
+
     function getStudentSession() {
       try {
         const sTok = localStorage.getItem('studentToken');
         const sUsr = JSON.parse(localStorage.getItem('studentUser') || 'null');
-        if (sTok && sUsr && String(sUsr.role || '').trim().toLowerCase() === 'student') {
+        if (sTok && sUsr && String(sUsr.role || '').trim().toLowerCase() === 'student' && isValidStudentJwt(sTok)) {
           return { token: sTok, user: sUsr };
         }
         const tok = localStorage.getItem('token');
         const usr = JSON.parse(localStorage.getItem('user') || 'null');
-        if (tok && usr && String(usr.role || '').trim().toLowerCase() === 'student') {
+        if (tok && usr && String(usr.role || '').trim().toLowerCase() === 'student' && isValidStudentJwt(tok)) {
           localStorage.setItem('studentToken', tok);
           localStorage.setItem('studentUser', JSON.stringify(usr));
           return { token: tok, user: usr };
