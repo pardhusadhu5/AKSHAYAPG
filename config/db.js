@@ -515,7 +515,7 @@ async function initializeDatabase(db) {
     WHERE file_hash IS NULL AND receiptFileHash IS NOT NULL AND TRIM(receiptFileHash) <> ''
   `).catch(() => {});
 
-  // Pre-index conflict check: report active duplicate UTRs without auto-deleting or auto-rejecting
+  // Pre-index conflict check: report ANY duplicate normalized UTRs across ALL statuses without auto-deleting or modifying records
   try {
     const conflictCheck = await db.query(`
       SELECT UPPER(TRIM(utr_number)) AS norm_utr, COUNT(*)::int AS cnt,
@@ -523,30 +523,33 @@ async function initializeDatabase(db) {
              ARRAY_AGG(status ORDER BY id ASC) AS statuses
       FROM qr_payment_submissions
       WHERE utr_number IS NOT NULL AND TRIM(utr_number) <> ''
-        AND status IN ('PENDING', 'UNDER_REVIEW', 'VERIFICATION_REQUIRED', 'VERIFIED', 'APPROVED')
       GROUP BY UPPER(TRIM(utr_number))
       HAVING COUNT(*) > 1
     `);
 
     if (conflictCheck.rows.length > 0) {
-      console.warn('[DB Migration] Active duplicate UTR conflicts detected; skipping idx_qr_unique_active_utr_norm creation until resolved manually:', conflictCheck.rows);
+      console.warn('[DB Migration] Duplicate UTR conflicts detected across submissions; preserving records and skipping idx_qr_unique_global_utr until resolved:', conflictCheck.rows);
     } else {
-      await db.query(`
-        CREATE UNIQUE INDEX IF NOT EXISTS idx_qr_unique_active_utr
-        ON qr_payment_submissions (normalizedUtr)
-        WHERE normalizedUtr IS NOT NULL AND normalizedUtr <> '' AND status IN ('PENDING', 'UNDER_REVIEW', 'VERIFICATION_REQUIRED', 'VERIFIED', 'APPROVED');
-      `).catch(() => {});
+      // Upgrade partial UTR indexes to full global uniqueness (covers pending, under review, approved, AND rejected)
+      await db.query(`DROP INDEX IF EXISTS idx_qr_unique_active_utr`).catch(() => {});
+      await db.query(`DROP INDEX IF EXISTS idx_qr_unique_active_utr_norm`).catch(() => {});
 
       await db.query(`
-        CREATE UNIQUE INDEX IF NOT EXISTS idx_qr_unique_active_utr_norm
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_qr_unique_global_utr
         ON qr_payment_submissions (UPPER(TRIM(utr_number)))
-        WHERE utr_number IS NOT NULL AND TRIM(utr_number) <> '' AND status IN ('PENDING', 'UNDER_REVIEW', 'VERIFICATION_REQUIRED', 'VERIFIED', 'APPROVED');
+        WHERE utr_number IS NOT NULL AND TRIM(utr_number) <> '';
       `).catch((err) => {
-        console.warn('[DB Migration] Could not create idx_qr_unique_active_utr_norm:', err.message);
+        console.warn('[DB Migration] Could not create idx_qr_unique_global_utr:', err.message);
       });
+
+      await db.query(`
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_qr_unique_global_normalizedutr
+        ON qr_payment_submissions (UPPER(TRIM(normalizedUtr)))
+        WHERE normalizedUtr IS NOT NULL AND TRIM(normalizedUtr) <> '';
+      `).catch(() => {});
     }
   } catch (err) {
-    console.warn('[DB Migration] Active UTR conflict inspection skipped:', err.message);
+    console.warn('[DB Migration] Global UTR conflict inspection skipped:', err.message);
   }
 
   await db.query(`
@@ -557,7 +560,7 @@ async function initializeDatabase(db) {
     CREATE INDEX IF NOT EXISTS idx_qr_sub_file_hash ON qr_payment_submissions(file_hash);
   `).catch(() => {});
 
-  // Extend receipts table for official metadata & one-receipt-per-submission guarantee
+  // Extend receipts table for official metadata & one-receipt-per-submission / per-UTR guarantee
   await db.query(`
     ALTER TABLE receipts
       ADD COLUMN IF NOT EXISTS receiptUrl TEXT,
@@ -573,11 +576,57 @@ async function initializeDatabase(db) {
     WHERE submissionId IS NOT NULL;
   `).catch(() => {});
 
-  // 7f. Admin Verification Audit Trail Table
+  try {
+    const recDupCheck = await db.query(`
+      SELECT UPPER(TRIM(utrNumber)) AS norm_utr, COUNT(*)::int AS cnt
+      FROM receipts
+      WHERE utrNumber IS NOT NULL AND TRIM(utrNumber) <> ''
+      GROUP BY UPPER(TRIM(utrNumber))
+      HAVING COUNT(*) > 1
+    `);
+    if (recDupCheck.rows.length > 0) {
+      console.warn('[DB Migration] Duplicate UTRs detected in receipts; preserving rows and skipping idx_receipts_unique_utr:', recDupCheck.rows);
+    } else {
+      await db.query(`
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_receipts_unique_utr
+        ON receipts (UPPER(TRIM(utrNumber)))
+        WHERE utrNumber IS NOT NULL AND TRIM(utrNumber) <> '';
+      `).catch((err) => {
+        console.warn('[DB Migration] Could not create idx_receipts_unique_utr:', err.message);
+      });
+    }
+  } catch (err) {
+    console.warn('[DB Migration] Receipts UTR conflict check skipped:', err.message);
+  }
+
+  try {
+    const histDupCheck = await db.query(`
+      SELECT UPPER(TRIM(referenceNumber)) AS norm_ref, COUNT(*)::int AS cnt
+      FROM paymentHistory
+      WHERE referenceNumber IS NOT NULL AND TRIM(referenceNumber) <> '' AND UPPER(TRIM(referenceNumber)) <> 'MANUAL'
+      GROUP BY UPPER(TRIM(referenceNumber))
+      HAVING COUNT(*) > 1
+    `);
+    if (histDupCheck.rows.length > 0) {
+      console.warn('[DB Migration] Duplicate referenceNumbers detected in paymentHistory; preserving rows and skipping idx_paymenthistory_unique_utr:', histDupCheck.rows);
+    } else {
+      await db.query(`
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_paymenthistory_unique_utr
+        ON paymentHistory (UPPER(TRIM(referenceNumber)))
+        WHERE referenceNumber IS NOT NULL AND TRIM(referenceNumber) <> '' AND UPPER(TRIM(referenceNumber)) <> 'MANUAL';
+      `).catch((err) => {
+        console.warn('[DB Migration] Could not create idx_paymenthistory_unique_utr:', err.message);
+      });
+    }
+  } catch (err) {
+    console.warn('[DB Migration] paymentHistory UTR conflict check skipped:', err.message);
+  }
+
+  // 7f. Admin Verification & Duplicate Attempt Audit Trail Table
   await db.query(`
     CREATE TABLE IF NOT EXISTS payment_verification_logs (
       id SERIAL PRIMARY KEY,
-      submissionId INTEGER NOT NULL REFERENCES qr_payment_submissions(id) ON DELETE CASCADE,
+      submissionId INTEGER REFERENCES qr_payment_submissions(id) ON DELETE CASCADE,
       feeId INTEGER REFERENCES payments(id) ON DELETE SET NULL,
       studentId INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
       previousStatus VARCHAR(50),
@@ -590,6 +639,13 @@ async function initializeDatabase(db) {
       createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
   `);
+
+  await db.query(`ALTER TABLE payment_verification_logs ALTER COLUMN submissionId DROP NOT NULL`).catch(() => {});
+  await db.query(`
+    ALTER TABLE payment_verification_logs
+      ADD COLUMN IF NOT EXISTS attemptedUtr VARCHAR(120),
+      ADD COLUMN IF NOT EXISTS conflictSubmissionId INTEGER REFERENCES qr_payment_submissions(id) ON DELETE SET NULL
+  `).catch(() => {});
 
   await db.query(`
     CREATE INDEX IF NOT EXISTS idx_pay_ver_logs_sub ON payment_verification_logs(submissionId);

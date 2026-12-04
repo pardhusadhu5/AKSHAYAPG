@@ -1355,6 +1355,19 @@ async function recordPayment(req, res) {
 
     const targetStudentId = payment.studentId || payment.studentid;
 
+    // Enforce global UTR uniqueness if admin supplies a real payment reference / UTR
+    const rawRef = referenceNumber ? String(referenceNumber).trim() : '';
+    const normManualRef = rawRef && rawRef.toUpperCase() !== 'MANUAL' ? rawRef.toUpperCase() : '';
+    if (normManualRef) {
+      const { conflict } = await findGlobalUtrConflict(db, normManualRef, targetStudentId, null);
+      if (conflict) {
+        return res.status(409).json({
+          success: false,
+          message: 'This UPI Transaction ID / Reference Number has already been used for another payment and cannot be reused.'
+        });
+      }
+    }
+
     let lateFee = parseFloat(payment.lateFee || payment.latefee || 0);
     if (waiveLateFee === true || waiveLateFee === 'true') {
       lateFee = 0;
@@ -1395,15 +1408,15 @@ async function recordPayment(req, res) {
       await db.query(
         `INSERT INTO paymentHistory (paymentId, amount, paymentDate, paymentMode, referenceNumber, notes)
          VALUES ($1, $2, CURRENT_TIMESTAMP, $3, $4, $5)`,
-        [id, payAmt, modeToSave, referenceNumber || 'MANUAL', notes || `Recorded by ${recordedBy}`]
+        [id, payAmt, modeToSave, normManualRef || 'MANUAL', notes || `Recorded by ${recordedBy}`]
       );
 
       // 3. Upsert Receipt record
       await db.query(
-        `INSERT INTO receipts (receiptNumber, studentId, feeId, amount, generatedAt)
-         VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP)
+        `INSERT INTO receipts (receiptNumber, studentId, feeId, amount, utrNumber, paymentMethod, approvedBy, generatedAt)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP)
          ON CONFLICT (receiptNumber) DO NOTHING`,
-        [receiptNumber, targetStudentId, id, payAmt]
+        [receiptNumber, targetStudentId, id, payAmt, normManualRef || null, modeToSave, recordedBy]
       );
 
       // 4. Update student overall payment status
@@ -1442,6 +1455,12 @@ async function recordPayment(req, res) {
       });
     } catch (txErr) {
       await db.query('ROLLBACK');
+      if (txErr && txErr.code === '23505') {
+        return res.status(409).json({
+          success: false,
+          message: 'This UPI Transaction ID / Reference Number has already been used for another payment and cannot be reused.'
+        });
+      }
       throw txErr;
     }
   } catch (err) {
@@ -1784,8 +1803,8 @@ const VERIFIED_UTR_STATUSES = ['VERIFIED', 'APPROVED'];
 const UTR_MESSAGES = {
   INVALID_FORMAT: 'UPI Transaction ID (UTR) must be exactly 12 numeric digits.',
   VERIFIED_CONFLICT: 'This UPI Transaction ID (UTR) has already been verified for a payment and cannot be reused.',
-  SAME_STUDENT_PENDING: 'You have already submitted this UTR. It is currently awaiting admin verification.',
-  OTHER_STUDENT_PENDING: 'This UPI Transaction ID (UTR) has already been submitted by another resident and cannot be reused.'
+  SAME_STUDENT_CONFLICT: 'You have already submitted this UPI Transaction ID (UTR). Please verify your transaction details and upload a unique receipt.',
+  OTHER_STUDENT_CONFLICT: 'This UPI Transaction ID has already been submitted for another payment. Please verify your transaction details and upload the correct receipt.'
 };
 
 function normalizeUtr(raw) {
@@ -1801,28 +1820,41 @@ function normalizeAndValidateUtr(raw) {
   return { valid: true, utr: cleaned, message: null };
 }
 
-async function findActiveUtrConflict(db, normUtr, currentStudentId) {
-  const { rows: activeSubs } = await db.query(
+/**
+ * Global duplicate UTR lookup across ALL payment tables and ALL submission statuses
+ * (PENDING, UNDER_REVIEW, VERIFICATION_REQUIRED, REUPLOAD_REQUIRED, REJECTED, VERIFIED, APPROVED).
+ * Never returns another student's private info in conflict messages.
+ */
+async function findGlobalUtrConflict(db, normUtr, currentStudentId, excludeSubmissionId = null) {
+  const { rows: existingSubs } = await db.query(
     `SELECT id, studentId, status
      FROM qr_payment_submissions
-     WHERE (UPPER(TRIM(COALESCE(utr_number, ''))) = $1 OR normalizedUtr = $1)
-       AND status = ANY($2::varchar[])
+     WHERE ($2::int IS NULL OR id <> $2)
+       AND (
+         UPPER(TRIM(COALESCE(utr_number, ''))) = $1 OR
+         UPPER(TRIM(COALESCE(normalizedUtr, ''))) = $1 OR
+         UPPER(TRIM(COALESCE(referenceNumber, ''))) = $1
+       )
      ORDER BY CASE WHEN status IN ('VERIFIED', 'APPROVED') THEN 0 ELSE 1 END, id ASC
      LIMIT 1`,
-    [normUtr, ACTIVE_UTR_STATUSES]
+    [normUtr, excludeSubmissionId]
   );
 
-  if (activeSubs[0]) {
-    const row = activeSubs[0];
+  if (existingSubs[0]) {
+    const row = existingSubs[0];
     const rowStatus = String(row.status || '').toUpperCase();
     const rowStudentId = Number(row.studentId ?? row.studentid);
+    let message = UTR_MESSAGES.OTHER_STUDENT_CONFLICT;
     if (VERIFIED_UTR_STATUSES.includes(rowStatus)) {
-      return { conflict: true, message: UTR_MESSAGES.VERIFIED_CONFLICT };
+      message = UTR_MESSAGES.VERIFIED_CONFLICT;
+    } else if (currentStudentId && rowStudentId === Number(currentStudentId)) {
+      message = UTR_MESSAGES.SAME_STUDENT_CONFLICT;
     }
-    if (currentStudentId && rowStudentId === Number(currentStudentId)) {
-      return { conflict: true, message: UTR_MESSAGES.SAME_STUDENT_PENDING };
-    }
-    return { conflict: true, message: UTR_MESSAGES.OTHER_STUDENT_PENDING };
+    return {
+      conflict: true,
+      conflictSubmissionId: row.id,
+      message
+    };
   }
 
   const { rows: histRows } = await db.query(
@@ -1832,10 +1864,51 @@ async function findActiveUtrConflict(db, normUtr, currentStudentId) {
     [normUtr]
   );
   if (histRows[0]) {
-    return { conflict: true, message: UTR_MESSAGES.VERIFIED_CONFLICT };
+    return {
+      conflict: true,
+      conflictSubmissionId: null,
+      message: UTR_MESSAGES.VERIFIED_CONFLICT
+    };
   }
 
-  return { conflict: false, message: null };
+  const { rows: recRows } = await db.query(
+    `SELECT id, submissionId FROM receipts
+     WHERE UPPER(TRIM(COALESCE(utrNumber, ''))) = $1
+       AND ($2::int IS NULL OR submissionId IS DISTINCT FROM $2)
+     LIMIT 1`,
+    [normUtr, excludeSubmissionId]
+  );
+  if (recRows[0]) {
+    return {
+      conflict: true,
+      conflictSubmissionId: recRows[0].submissionid ?? recRows[0].submissionId ?? null,
+      message: UTR_MESSAGES.VERIFIED_CONFLICT
+    };
+  }
+
+  return { conflict: false, conflictSubmissionId: null, message: null };
+}
+
+async function logDuplicateUtrAttempt(db, {
+  submissionId = null,
+  feeId = null,
+  studentId,
+  attemptedUtr,
+  conflictSubmissionId = null,
+  action = 'DUPLICATE_UTR_BLOCKED',
+  adminId = null,
+  adminName = null,
+  remarks = ''
+}) {
+  if (!studentId) return;
+  try {
+    await db.query(
+      `INSERT INTO payment_verification_logs
+        (submissionId, feeId, studentId, previousStatus, newStatus, action, adminId, adminName, bankVerified, remarks, attemptedUtr, conflictSubmissionId)
+       VALUES ($1, $2, $3, NULL, 'BLOCKED', $4, $5, $6, FALSE, $7, $8, $9)`,
+      [submissionId, feeId, studentId, action, adminId, adminName, remarks, attemptedUtr, conflictSubmissionId]
+    );
+  } catch (_) {}
 }
 
 /**
@@ -2442,10 +2515,48 @@ async function submitQrPaymentReceipt(req, res) {
       } catch (_) {}
     }
 
-    // 5. Global UTR Uniqueness Check (across ALL students & verified/pending submissions)
-    const activeConflict = await findActiveUtrConflict(db, normUtr, student.id);
+    // Check optional submissionId if student is updating their own existing mutable submission
+    let updateSubId = null;
+    let existingMutableSub = null;
+    if (req.body.submissionId !== undefined && req.body.submissionId !== null && String(req.body.submissionId).trim() !== '') {
+      updateSubId = parseInt(req.body.submissionId, 10);
+      if (!Number.isInteger(updateSubId) || updateSubId <= 0) {
+        removeLocalTempFile(req.file);
+        return res.status(400).json({ success: false, message: 'Invalid submission ID.' });
+      }
+      const { rows: exRows } = await db.query(
+        'SELECT * FROM qr_payment_submissions WHERE id = $1 AND studentId = $2',
+        [updateSubId, student.id]
+      );
+      existingMutableSub = exRows[0] || null;
+      if (!existingMutableSub) {
+        removeLocalTempFile(req.file);
+        return res.status(404).json({ success: false, message: 'Original payment submission was not found for your account.' });
+      }
+      const exStatus = String(existingMutableSub.status || '').toUpperCase();
+      if (!['UNDER_REVIEW', 'VERIFICATION_REQUIRED', 'REUPLOAD_REQUIRED'].includes(exStatus)) {
+        removeLocalTempFile(req.file);
+        return res.status(409).json({
+          success: false,
+          message: 'This payment submission can no longer be modified.'
+        });
+      }
+    }
+
+    // 5. Global UTR Uniqueness Check (across ALL students & ALL statuses including rejected)
+    const activeConflict = await findGlobalUtrConflict(db, normUtr, student.id, updateSubId);
     if (activeConflict.conflict) {
       removeLocalTempFile(req.file);
+      const parsedFeeId = req.body.feeId ? parseInt(req.body.feeId, 10) : null;
+      await logDuplicateUtrAttempt(db, {
+        submissionId: updateSubId,
+        feeId: Number.isInteger(parsedFeeId) && parsedFeeId > 0 ? parsedFeeId : null,
+        studentId: student.id,
+        attemptedUtr: normUtr,
+        conflictSubmissionId: activeConflict.conflictSubmissionId,
+        action: 'DUPLICATE_UTR_BLOCKED',
+        remarks: `Blocked duplicate UTR submission (${normUtr}): ${activeConflict.message}`
+      });
       return res.status(409).json({
         success: false,
         message: activeConflict.message
@@ -2458,10 +2569,11 @@ async function submitQrPaymentReceipt(req, res) {
     if (receiptFileHash) {
       const { rows: dupHashRows } = await db.query(
         `SELECT id, submissionNumber, status FROM qr_payment_submissions
-         WHERE (file_hash = $1 OR receiptFileHash = $1)
+         WHERE ($2::int IS NULL OR id <> $2)
+           AND (file_hash = $1 OR receiptFileHash = $1)
          ORDER BY id ASC
          LIMIT 1`,
-        [receiptFileHash]
+        [receiptFileHash, updateSubId]
       );
       if (dupHashRows[0]) {
         isDuplicateFile = true;
@@ -2533,8 +2645,10 @@ async function submitQrPaymentReceipt(req, res) {
 
       const { rows: dupRows } = await db.query(
         `SELECT id, submissionNumber FROM qr_payment_submissions
-         WHERE studentId = $1 AND feeId = $2 AND status IN ('UNDER_REVIEW', 'VERIFICATION_REQUIRED') LIMIT 1`,
-        [student.id, feeId]
+         WHERE studentId = $1 AND feeId = $2 AND status IN ('UNDER_REVIEW', 'VERIFICATION_REQUIRED')
+           AND ($3::int IS NULL OR id <> $3)
+         LIMIT 1`,
+        [student.id, feeId, updateSubId]
       );
       if (dupRows[0]) {
         removeLocalTempFile(req.file);
@@ -2546,8 +2660,10 @@ async function submitQrPaymentReceipt(req, res) {
     } else if (billingMonth) {
       const { rows: dupMonthRows } = await db.query(
         `SELECT id, submissionNumber FROM qr_payment_submissions
-         WHERE studentId = $1 AND billingMonth = $2 AND status IN ('UNDER_REVIEW', 'VERIFICATION_REQUIRED') LIMIT 1`,
-        [student.id, billingMonth]
+         WHERE studentId = $1 AND billingMonth = $2 AND status IN ('UNDER_REVIEW', 'VERIFICATION_REQUIRED')
+           AND ($3::int IS NULL OR id <> $3)
+         LIMIT 1`,
+        [student.id, billingMonth, updateSubId]
       );
       if (dupMonthRows[0]) {
         removeLocalTempFile(req.file);
@@ -2584,63 +2700,139 @@ async function submitQrPaymentReceipt(req, res) {
 
     let insertedRows;
     try {
-      const insertRes = await db.query(
-        `INSERT INTO qr_payment_submissions
-          (submissionNumber, qrConfigId, studentId, feeId, billingMonth, expectedAmount, amount, amountStatus, paymentDate,
-           referenceNumber, normalizedUtr, utr_number, ocrExtractedUtr, ocrCandidates, utrConfirmedByStudent,
-           receiptFileHash, file_hash, is_duplicate_file, fraudFlags, notes, receiptUrl, status, statusLabel,
-           submittedAt, createdAt, updatedAt)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, TRUE, $15, $16, $17, $18, $19, $20, $21, $22,
-                 CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-         RETURNING *`,
-        [
-          submissionNumber,
-          activeQr.qrConfigId || null,
-          student.id,
-          feeId,
-          billingMonth,
-          expectedAmount,
-          amount,
-          amountStatus,
-          paymentDateStr,
-          referenceNumber,
-          normUtr,
-          normUtr,
-          ocrExtractedUtr,
-          ocrCandidatesJson,
-          receiptFileHash,
-          receiptFileHash,
-          isDuplicateFile,
-          fraudFlags.length ? JSON.stringify(fraudFlags) : null,
-          notes,
-          receiptUrl,
-          enforcedStatus,
-          enforcedLabel
-        ]
-      );
-      insertedRows = insertRes.rows;
+      if (updateSubId && existingMutableSub) {
+        const updateRes = await db.query(
+          `UPDATE qr_payment_submissions
+           SET qrConfigId = $1,
+               feeId = $2,
+               billingMonth = $3,
+               expectedAmount = $4,
+               amount = $5,
+               amountStatus = $6,
+               paymentDate = $7,
+               referenceNumber = $8,
+               normalizedUtr = $9,
+               utr_number = $10,
+               ocrExtractedUtr = $11,
+               ocrCandidates = $12,
+               utrConfirmedByStudent = TRUE,
+               receiptFileHash = $13,
+               file_hash = $14,
+               is_duplicate_file = $15,
+               fraudFlags = $16,
+               notes = $17,
+               receiptUrl = $18,
+               status = $19,
+               statusLabel = $20,
+               submittedAt = CURRENT_TIMESTAMP,
+               updatedAt = CURRENT_TIMESTAMP
+           WHERE id = $21 AND studentId = $22
+           RETURNING *`,
+          [
+            activeQr.qrConfigId || null,
+            feeId,
+            billingMonth,
+            expectedAmount,
+            amount,
+            amountStatus,
+            paymentDateStr,
+            referenceNumber,
+            normUtr,
+            normUtr,
+            ocrExtractedUtr,
+            ocrCandidatesJson,
+            receiptFileHash,
+            receiptFileHash,
+            isDuplicateFile,
+            fraudFlags.length ? JSON.stringify(fraudFlags) : null,
+            notes,
+            receiptUrl,
+            enforcedStatus,
+            enforcedLabel,
+            updateSubId,
+            student.id
+          ]
+        );
+        insertedRows = updateRes.rows;
+      } else {
+        const insertRes = await db.query(
+          `INSERT INTO qr_payment_submissions
+            (submissionNumber, qrConfigId, studentId, feeId, billingMonth, expectedAmount, amount, amountStatus, paymentDate,
+             referenceNumber, normalizedUtr, utr_number, ocrExtractedUtr, ocrCandidates, utrConfirmedByStudent,
+             receiptFileHash, file_hash, is_duplicate_file, fraudFlags, notes, receiptUrl, status, statusLabel,
+             submittedAt, createdAt, updatedAt)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, TRUE, $15, $16, $17, $18, $19, $20, $21, $22,
+                   CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+           RETURNING *`,
+          [
+            submissionNumber,
+            activeQr.qrConfigId || null,
+            student.id,
+            feeId,
+            billingMonth,
+            expectedAmount,
+            amount,
+            amountStatus,
+            paymentDateStr,
+            referenceNumber,
+            normUtr,
+            normUtr,
+            ocrExtractedUtr,
+            ocrCandidatesJson,
+            receiptFileHash,
+            receiptFileHash,
+            isDuplicateFile,
+            fraudFlags.length ? JSON.stringify(fraudFlags) : null,
+            notes,
+            receiptUrl,
+            enforcedStatus,
+            enforcedLabel
+          ]
+        );
+        insertedRows = insertRes.rows;
+      }
     } catch (insertErr) {
       if (insertErr && insertErr.code === '23505') {
         removeLocalTempFile(req.file);
         if (receiptUrl) await deleteFile(receiptUrl).catch(() => {});
-        const raceConflict = await findActiveUtrConflict(db, normUtr, student.id).catch(() => ({
+        const raceConflict = await findGlobalUtrConflict(db, normUtr, student.id, updateSubId).catch(() => ({
           conflict: true,
-          message: UTR_MESSAGES.OTHER_STUDENT_PENDING
+          conflictSubmissionId: null,
+          message: UTR_MESSAGES.OTHER_STUDENT_CONFLICT
         }));
+        await logDuplicateUtrAttempt(db, {
+          submissionId: updateSubId,
+          feeId,
+          studentId: student.id,
+          attemptedUtr: normUtr,
+          conflictSubmissionId: raceConflict.conflictSubmissionId,
+          action: 'DUPLICATE_UTR_RACE_BLOCKED',
+          remarks: `Blocked concurrent duplicate UTR (${normUtr}) via DB unique constraint`
+        });
         return res.status(409).json({
           success: false,
-          message: raceConflict.message || UTR_MESSAGES.OTHER_STUDENT_PENDING
+          message: raceConflict.message || UTR_MESSAGES.OTHER_STUDENT_CONFLICT
         });
       }
       throw insertErr;
     }
 
     const inserted = insertedRows[0];
+    if (updateSubId && existingMutableSub && existingMutableSub.receipturl && existingMutableSub.receipturl !== receiptUrl) {
+      await deleteFile(existingMutableSub.receipturl).catch(() => {});
+    }
 
     await db.query(
       `INSERT INTO payment_verification_logs (submissionId, feeId, studentId, previousStatus, newStatus, action, remarks)
-       VALUES ($1, $2, $3, NULL, 'UNDER_REVIEW', 'SUBMITTED', $4)`,
-      [inserted.id, feeId, student.id, `Student confirmed UTR ${referenceNumber}${ocrExtractedUtr ? ' (OCR: ' + ocrExtractedUtr + ')' : ''}`]
+       VALUES ($1, $2, $3, $4, 'UNDER_REVIEW', $5, $6)`,
+      [
+        inserted.id,
+        feeId,
+        student.id,
+        existingMutableSub ? existingMutableSub.status : null,
+        existingMutableSub ? 'RESUBMITTED' : 'SUBMITTED',
+        `Student confirmed UTR ${referenceNumber}${ocrExtractedUtr ? ' (OCR: ' + ocrExtractedUtr + ')' : ''}`
+      ]
     ).catch(() => {});
 
     const submission = formatQrSubmissionRow({
@@ -2981,7 +3173,59 @@ async function reviewQrPaymentSubmission(req, res) {
       });
     }
 
-    // APPROVE path: Atomically update fee ledger + insert paymentHistory + generate single official receipt + log audit
+    // APPROVE path: Re-verify global UTR uniqueness across approved payments, paymentHistory, and official receipts BEFORE ledger updates
+    const rawApprovalRef = sub.utr_number || sub.normalizedUtr || sub.normalizedutr || sub.referenceNumber || sub.referencenumber || '';
+    const normApprovalUtr = String(rawApprovalRef).trim().toUpperCase();
+    if (normApprovalUtr) {
+      await client.query(`SELECT pg_advisory_xact_lock(hashtext('approve_utr:' || $1))`, [normApprovalUtr]);
+
+      const { rows: otherApprovedSubs } = await client.query(
+        `SELECT id, submissionNumber, officialReceiptNumber FROM qr_payment_submissions
+         WHERE id <> $1
+           AND status IN ('APPROVED', 'VERIFIED')
+           AND (
+             UPPER(TRIM(COALESCE(utr_number, ''))) = $2 OR
+             UPPER(TRIM(COALESCE(normalizedUtr, ''))) = $2 OR
+             UPPER(TRIM(COALESCE(referenceNumber, ''))) = $2
+           )
+         LIMIT 1`,
+        [subId, normApprovalUtr]
+      );
+      const { rows: existingHist } = await client.query(
+        `SELECT id FROM paymentHistory WHERE UPPER(TRIM(COALESCE(referenceNumber, ''))) = $1 LIMIT 1`,
+        [normApprovalUtr]
+      );
+      const { rows: existingRec } = await client.query(
+        `SELECT id, submissionId FROM receipts
+         WHERE UPPER(TRIM(COALESCE(utrNumber, ''))) = $1 OR submissionId = $2
+         LIMIT 1`,
+        [normApprovalUtr, subId]
+      );
+
+      if (otherApprovedSubs[0] || existingHist[0] || existingRec[0]) {
+        const conflictSubId = otherApprovedSubs[0]?.id ?? existingRec[0]?.submissionid ?? existingRec[0]?.submissionId ?? null;
+        await client.query('ROLLBACK');
+        client.release();
+        client = null;
+        await logDuplicateUtrAttempt(db, {
+          submissionId: subId,
+          feeId: sub.feeId ?? sub.feeid ?? null,
+          studentId,
+          attemptedUtr: normApprovalUtr,
+          conflictSubmissionId: conflictSubId,
+          action: 'DUPLICATE_APPROVAL_BLOCKED',
+          adminId: req.user.id,
+          adminName: reviewerName,
+          remarks: `Blocked duplicate admin approval for UTR ${normApprovalUtr}`
+        });
+        return res.status(409).json({
+          success: false,
+          message: 'Duplicate approval blocked: This UPI Transaction ID (UTR) already has an approved payment or official receipt.'
+        });
+      }
+    }
+
+    // Atomically update fee ledger + insert paymentHistory + generate single official receipt + log audit
     let targetFee = null;
     let feeId = sub.feeId ?? sub.feeid ?? null;
     const subBillingMonth = sub.billingMonth || sub.billingmonth || new Date(sub.paymentDate || sub.paymentdate || Date.now()).toISOString().slice(0, 7);
@@ -3037,31 +3281,54 @@ async function reviewQrPaymentSubmission(req, res) {
       [newPaid, newFeeStatus, feeId]
     );
 
-    const refNo = sub.referenceNumber || sub.referencenumber || submissionNumber;
+    const refNo = normApprovalUtr || sub.referenceNumber || sub.referencenumber || submissionNumber;
     const histNotes = rawRemarks || `QR/UPI payment verified by ${reviewerName} (${submissionNumber})`;
 
-    await client.query(
-      `INSERT INTO paymentHistory (paymentId, amount, paymentDate, paymentMode, referenceNumber, notes)
-       VALUES ($1, $2, $3, 'upi', $4, $5)`,
-      [feeId, payAmt, sub.paymentDate || sub.paymentdate || new Date(), refNo, histNotes]
-    );
+    try {
+      await client.query(
+        `INSERT INTO paymentHistory (paymentId, amount, paymentDate, paymentMode, referenceNumber, notes)
+         VALUES ($1, $2, $3, 'upi', $4, $5)`,
+        [feeId, payAmt, sub.paymentDate || sub.paymentdate || new Date(), refNo, histNotes]
+      );
 
-    const year = new Date().getFullYear();
-    let officialReceiptNumber = `HFR-${year}-${String(feeId).padStart(6, '0')}`;
-    const { rows: existingReceiptRows } = await client.query(
-      'SELECT id FROM receipts WHERE receiptNumber = $1',
-      [officialReceiptNumber]
-    );
-    if (existingReceiptRows.length > 0) {
-      officialReceiptNumber = `HFR-${year}-${String(feeId).padStart(6, '0')}-${subId}`;
+      const year = new Date().getFullYear();
+      var officialReceiptNumber = `HFR-${year}-${String(feeId).padStart(6, '0')}`;
+      const { rows: existingReceiptRows } = await client.query(
+        'SELECT id FROM receipts WHERE receiptNumber = $1',
+        [officialReceiptNumber]
+      );
+      if (existingReceiptRows.length > 0) {
+        officialReceiptNumber = `HFR-${year}-${String(feeId).padStart(6, '0')}-${subId}`;
+      }
+
+      var officialReceiptUrl = `/api/payments/receipt/${officialReceiptNumber}/pdf`;
+      await client.query(
+        `INSERT INTO receipts (receiptNumber, submissionId, feeId, studentId, amount, receiptUrl, utrNumber, paymentMethod, approvedBy, approvedById, generatedAt)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'QR / UPI', $8, $9, CURRENT_TIMESTAMP)`,
+        [officialReceiptNumber, subId, feeId, studentId, payAmt, officialReceiptUrl, refNo, reviewerName, req.user.id]
+      );
+    } catch (approveConstraintErr) {
+      if (approveConstraintErr && approveConstraintErr.code === '23505') {
+        await client.query('ROLLBACK');
+        client.release();
+        client = null;
+        await logDuplicateUtrAttempt(db, {
+          submissionId: subId,
+          feeId,
+          studentId,
+          attemptedUtr: refNo,
+          action: 'DUPLICATE_APPROVAL_BLOCKED',
+          adminId: req.user.id,
+          adminName: reviewerName,
+          remarks: `Blocked duplicate UTR approval (${refNo}) via database unique constraint`
+        });
+        return res.status(409).json({
+          success: false,
+          message: 'Duplicate approval blocked: This UPI Transaction ID (UTR) already has an approved payment or official receipt.'
+        });
+      }
+      throw approveConstraintErr;
     }
-
-    const officialReceiptUrl = `/api/payments/receipt/${officialReceiptNumber}/pdf`;
-    await client.query(
-      `INSERT INTO receipts (receiptNumber, submissionId, feeId, studentId, amount, receiptUrl, utrNumber, paymentMethod, approvedBy, approvedById, generatedAt)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'QR / UPI', $8, $9, CURRENT_TIMESTAMP)`,
-      [officialReceiptNumber, subId, feeId, studentId, payAmt, officialReceiptUrl, refNo, reviewerName, req.user.id]
-    );
 
     const finalRemarks = rawRemarks || 'Bank/UPI transaction verified and approved.';
     const { rows: updatedSubRows } = await client.query(
@@ -3198,9 +3465,11 @@ async function checkUtrAvailability(req, res) {
       'SELECT id FROM students WHERE userId = $1 LIMIT 1',
       [req.user.id]
     );
+    const rawExcludeId = req.query.excludeId ? parseInt(req.query.excludeId, 10) : null;
+    const excludeSubmissionId = Number.isInteger(rawExcludeId) && rawExcludeId > 0 ? rawExcludeId : null;
     const currentStudentId = stuRows[0] ? stuRows[0].id : null;
 
-    const conflict = await findActiveUtrConflict(db, utrCheck.utr, currentStudentId);
+    const conflict = await findGlobalUtrConflict(db, utrCheck.utr, currentStudentId, excludeSubmissionId);
     if (conflict.conflict) {
       return res.status(200).json({
         available: false,

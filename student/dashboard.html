@@ -3188,6 +3188,7 @@
     let qrUtrCheckSeq = 0;
     let qrUtrAbortController = null;
     let isQrSubmitting = false;
+    let activeResubmitSubmissionId = null;
 
     function normalizeClientUtr(val) {
       return String(val || '').trim().toUpperCase();
@@ -3309,7 +3310,8 @@
       setQrUtrStatusUi('checking', 'Checking UTR availability...');
 
       try {
-        const res = await fetch(`/api/student/check-utr?utr=${encodeURIComponent(norm)}`, {
+        const excludeParam = activeResubmitSubmissionId ? `&excludeId=${encodeURIComponent(activeResubmitSubmissionId)}` : '';
+        const res = await fetch(`/api/student/check-utr?utr=${encodeURIComponent(norm)}${excludeParam}`, {
           headers: { 'Authorization': `Bearer ${token}` },
           signal: qrUtrAbortController.signal
         });
@@ -3676,6 +3678,7 @@
     function scrollToQrUploadForFee(feeObj) {
       const sel = document.getElementById('qrSubmitFeeSelect');
       const sec = document.getElementById('studentQrPaymentSection');
+      activeResubmitSubmissionId = (feeObj && feeObj.resubmitSubmissionId) ? Number(feeObj.resubmitSubmissionId) : null;
       if (sel && feeObj) {
         const key = feeObj.id ? String(feeObj.id) : `month:${feeObj.billingMonth || ''}`;
         if (studentQrFeeOptionsMap[key]) {
@@ -3738,7 +3741,7 @@
             </button>
           ` : ''}
           ${canReupload ? `
-            <button type="button" class="btn btn-primary" style="padding:4px 9px; font-size:0.75rem; background:#ea580c; border-color:#ea580c;" onclick='scrollToQrUploadForFee(${JSON.stringify({ id: sub.feeId, billingMonth: sub.billingMonth, amountDue: sub.amount })})'>
+            <button type="button" class="btn btn-primary" style="padding:4px 9px; font-size:0.75rem; background:#ea580c; border-color:#ea580c;" onclick='scrollToQrUploadForFee(${JSON.stringify({ id: sub.feeId, billingMonth: sub.billingMonth, amountDue: sub.amount, resubmitSubmissionId: (sub.status === "REUPLOAD_REQUIRED" || sub.status === "VERIFICATION_REQUIRED") ? sub.id : null })})'>
               Upload New Receipt
             </button>
           ` : ''}
@@ -3795,7 +3798,7 @@
               <div class="ui-mc-actions">
                 <a href="${escapeStudentQrHtml(sub.receiptUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="text-decoration:none;">View Proof</a>
                 ${isApproved && sub.officialReceiptNumber ? `<button type="button" class="btn btn-outline btn-sm" style="color:#2563eb; border-color:#93c5fd;" onclick="downloadReceiptPdf('${escapeStudentQrHtml(sub.officialReceiptNumber)}')">Official PDF</button>` : ''}
-                ${canReupload ? `<button type="button" class="btn btn-primary btn-sm" style="background:#ea580c; border-color:#ea580c;" onclick='scrollToQrUploadForFee(${JSON.stringify({ id: sub.feeId, billingMonth: sub.billingMonth, amountDue: sub.amount })})'>Re-upload</button>` : ''}
+                ${canReupload ? `<button type="button" class="btn btn-primary btn-sm" style="background:#ea580c; border-color:#ea580c;" onclick='scrollToQrUploadForFee(${JSON.stringify({ id: sub.feeId, billingMonth: sub.billingMonth, amountDue: sub.amount, resubmitSubmissionId: (sub.status === "REUPLOAD_REQUIRED" || sub.status === "VERIFICATION_REQUIRED") ? sub.id : null })})'>Re-upload</button>` : ''}
               </div>
             </div>
           `;
@@ -3821,6 +3824,11 @@
       const btn = document.getElementById('qrSubmitBtn');
       const fb = document.getElementById('studentQrSubmitFeedback');
 
+      if (fb) {
+        fb.style.display = 'none';
+        fb.innerText = '';
+      }
+
       if (!fileEl || !fileEl.files || !fileEl.files[0]) {
         AppToast.show('Please select your payment screenshot or PDF receipt file.');
         updateQrSubmitButtonState();
@@ -3834,15 +3842,6 @@
         if (refEl) refEl.focus();
         return;
       }
-      if (qrUtrAvailabilityState === 'unavailable') {
-        AppToast.show('This UTR is unavailable and cannot be submitted.');
-        if (refEl) refEl.focus();
-        return;
-      }
-      if (qrUtrAvailabilityState === 'checking') {
-        AppToast.show('Please wait for the UTR availability check to finish.');
-        return;
-      }
       if (confirmChk && !confirmChk.checked) {
         AppToast.show('Please confirm that the Transaction ID / UTR and Amount match your receipt before submitting.');
         confirmChk.focus();
@@ -3850,8 +3849,30 @@
         return;
       }
 
+      // Mandatory live re-check when student clicks Submit (prevents submitting duplicate UTR without clearing file/form)
+      await checkQrUtrAvailability(normalizedUtr, { force: true });
+      if (qrUtrAvailabilityState === 'unavailable') {
+        const dupMsg = document.getElementById('qrUtrAvailabilityStatus')?.textContent || 'This UPI Transaction ID has already been submitted for another payment. Please verify your transaction details and upload the correct receipt.';
+        if (fb) {
+          fb.style.display = 'block';
+          fb.style.background = '#fee2e2';
+          fb.style.color = '#b91c1c';
+          fb.style.border = '1px solid #fca5a5';
+          fb.innerText = dupMsg;
+        }
+        AppToast.show(dupMsg);
+        if (refEl) refEl.focus();
+        return;
+      }
+      if (qrUtrAvailabilityState === 'invalid') {
+        AppToast.show('UPI Transaction ID (UTR) must be exactly 12 numeric digits.');
+        if (refEl) refEl.focus();
+        return;
+      }
+
       const meta = (sel && studentQrFeeOptionsMap[sel.value]) || {};
       const formData = new FormData();
+      if (activeResubmitSubmissionId) formData.append('submissionId', String(activeResubmitSubmissionId));
       if (meta.feeId) formData.append('feeId', String(meta.feeId));
       if (meta.billingMonth) formData.append('billingMonth', meta.billingMonth);
       formData.append('amount', amtEl.value);
@@ -3885,6 +3906,7 @@
           }
           document.getElementById('studentQrSubmitForm').reset();
           if (dtEl) dtEl.value = new Date().toISOString().split('T')[0];
+          activeResubmitSubmissionId = null;
           qrUtrCheckedValue = '';
           lastOcrExtractedUtr = null;
           lastOcrCandidates = [];

@@ -14826,6 +14826,11 @@
           if (typeof fetchPaymentsLedger === 'function') fetchPaymentsLedger();
           if (typeof fetchStatsAndRecent === 'function') fetchStatsAndRecent();
         } else {
+          const flagsBanner = document.getElementById('qrModalFraudAlertBanner');
+          if (flagsBanner) {
+            flagsBanner.style.display = 'block';
+            flagsBanner.innerHTML = `<strong>&#9888; Verification Blocked:</strong><br>${escapeQrHtml(data.message || 'Verification action failed.')}`;
+          }
           AppToast.show(data.message || 'Verification action failed.');
         }
       } catch (err) {
