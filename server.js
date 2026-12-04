@@ -32,11 +32,14 @@ const reminderRoutes = require('./routes/reminderRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 const complaintRoutes = require('./routes/complaintRoutes');
 const foodRoutes = require('./routes/foodRoutes');
+const paymentController = require('./controllers/paymentController');
+const { verifyToken, requireRole } = require('./middleware/authMiddleware');
 
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/rooms', roomRoutes);
 app.use('/api/payments', paymentRoutes);
+app.get('/api/student/check-utr', verifyToken, requireRole(['student']), paymentController.checkUtrAvailability);
 app.use('/api/expenses', expenseRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/reminders', reminderRoutes);

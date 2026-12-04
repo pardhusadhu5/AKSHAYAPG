@@ -14599,7 +14599,10 @@
               <div style="font-size:0.73rem; color:var(--text-muted); margin-top:2px;">Paid: ${payDt}</div>
               ${sub.referenceNumber ? `<div style="font-size:0.72rem; font-family:monospace; color:#0f172a; margin-top:2px;"><strong>Confirmed UTR:</strong> ${escapeQrHtml(sub.referenceNumber)}</div>` : ''}
               ${sub.ocrExtractedUtr ? `<div style="font-size:0.7rem; font-family:monospace; color:#475569;">OCR UTR: ${escapeQrHtml(sub.ocrExtractedUtr)}</div>` : ''}
-              ${sub.fraudFlags && sub.fraudFlags.length > 0 ? `<div style="display:inline-block; font-size:0.68rem; background:#fee2e2; color:#991b1b; padding:2px 6px; border-radius:4px; margin-top:4px; font-weight:700;">⚠ ${sub.fraudFlags.length} Alert(s)</div>` : ''}
+              <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:4px;">
+                ${sub.isDuplicateFile ? `<span class="duplicate-file-badge" style="display:inline-flex; align-items:center; gap:4px; font-size:0.68rem; background:#fef3c7; color:#92400e; border:1px solid #f59e0b; padding:2px 7px; border-radius:4px; font-weight:800;">&#9888; Duplicate File</span>` : ''}
+                ${sub.fraudFlags && sub.fraudFlags.length > 0 ? `<span style="display:inline-block; font-size:0.68rem; background:#fee2e2; color:#991b1b; padding:2px 6px; border-radius:4px; font-weight:700;">&#9888; ${sub.fraudFlags.length} Alert(s)</span>` : ''}
+              </div>
             </td>
             <td>
               <div style="margin-bottom:5px;">${getQrStatusBadgeHtml(sub.status, sub.statusLabel)}</div>
@@ -14640,7 +14643,10 @@
                   <div class="ui-mc-title">${escapeQrHtml(sub.studentName || 'Student')}</div>
                   <div class="ui-mc-sub">${escapeQrHtml(sub.submissionNumber)} &bull; ${escapeQrHtml(sub.billingMonth || 'Hostel Fee')}</div>
                 </div>
-                ${getQrStatusBadgeHtml(sub.status, sub.statusLabel)}
+                <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
+                  ${getQrStatusBadgeHtml(sub.status, sub.statusLabel)}
+                  ${sub.isDuplicateFile ? `<span class="duplicate-file-badge" style="display:inline-flex; align-items:center; gap:4px; font-size:0.68rem; background:#fef3c7; color:#92400e; border:1px solid #f59e0b; padding:2px 7px; border-radius:4px; font-weight:800;">&#9888; Duplicate File</span>` : ''}
+                </div>
               </div>
               <div class="ui-mc-grid">
                 <div><div class="ui-mc-label">Amount</div><div class="ui-mc-val" style="color:#059669;">₹${Number(sub.amount || 0).toLocaleString('en-IN')}</div></div>
@@ -14707,13 +14713,23 @@
       const ocrEl = document.getElementById('qrModalOcrRef');
       if (ocrEl) ocrEl.innerText = sub.ocrExtractedUtr ? sub.ocrExtractedUtr : 'Manual / Not auto-detected';
       document.getElementById('qrModalNotes').innerText = sub.notes || 'None';
-      document.getElementById('qrModalStatusWrap').innerHTML = getQrStatusBadgeHtml(sub.status, sub.statusLabel);
+      const dupBadgeHtml = sub.isDuplicateFile
+        ? `<span class="duplicate-file-badge" style="display:inline-flex; align-items:center; gap:4px; margin-left:6px; font-size:0.72rem; background:#fef3c7; color:#92400e; border:1px solid #f59e0b; padding:2px 8px; border-radius:999px; font-weight:800;">&#9888; Duplicate File</span>`
+        : '';
+      document.getElementById('qrModalStatusWrap').innerHTML = getQrStatusBadgeHtml(sub.status, sub.statusLabel) + dupBadgeHtml;
 
       const flagsBanner = document.getElementById('qrModalFraudAlertBanner');
       if (flagsBanner) {
-        if (sub.fraudFlags && sub.fraudFlags.length > 0) {
+        const alertLines = [];
+        if (sub.isDuplicateFile) {
+          alertLines.push('Duplicate File: This exact screenshot/PDF byte hash matches a previous receipt submission. Carefully compare UTR and bank statement before approving.');
+        }
+        if (Array.isArray(sub.fraudFlags)) {
+          sub.fraudFlags.forEach(f => alertLines.push(String(f)));
+        }
+        if (alertLines.length > 0) {
           flagsBanner.style.display = 'block';
-          flagsBanner.innerHTML = '<strong>⚠ Verification Attention Required:</strong><br>' + sub.fraudFlags.map(f => escapeQrHtml(f)).join('<br>');
+          flagsBanner.innerHTML = '<strong>&#9888; Verification Attention Required:</strong><br>' + alertLines.map(f => escapeQrHtml(f)).join('<br>');
         } else {
           flagsBanner.style.display = 'none';
         }

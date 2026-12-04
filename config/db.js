@@ -491,7 +491,10 @@ async function initializeDatabase(db) {
       ADD COLUMN IF NOT EXISTS normalizedUtr VARCHAR(120),
       ADD COLUMN IF NOT EXISTS receiptFileHash VARCHAR(64),
       ADD COLUMN IF NOT EXISTS bankVerified BOOLEAN NOT NULL DEFAULT FALSE,
-      ADD COLUMN IF NOT EXISTS fraudFlags TEXT
+      ADD COLUMN IF NOT EXISTS fraudFlags TEXT,
+      ADD COLUMN IF NOT EXISTS utr_number VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS file_hash VARCHAR(64),
+      ADD COLUMN IF NOT EXISTS is_duplicate_file BOOLEAN NOT NULL DEFAULT FALSE
   `).catch(() => {});
 
   await db.query(`
@@ -501,13 +504,57 @@ async function initializeDatabase(db) {
   `).catch(() => {});
 
   await db.query(`
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_qr_unique_active_utr
-    ON qr_payment_submissions (normalizedUtr)
-    WHERE normalizedUtr IS NOT NULL AND normalizedUtr <> '' AND status IN ('UNDER_REVIEW', 'VERIFICATION_REQUIRED', 'APPROVED');
+    UPDATE qr_payment_submissions
+    SET utr_number = UPPER(TRIM(COALESCE(normalizedUtr, referenceNumber)))
+    WHERE utr_number IS NULL AND COALESCE(normalizedUtr, referenceNumber) IS NOT NULL AND TRIM(COALESCE(normalizedUtr, referenceNumber)) <> ''
   `).catch(() => {});
 
   await db.query(`
+    UPDATE qr_payment_submissions
+    SET file_hash = receiptFileHash
+    WHERE file_hash IS NULL AND receiptFileHash IS NOT NULL AND TRIM(receiptFileHash) <> ''
+  `).catch(() => {});
+
+  // Pre-index conflict check: report active duplicate UTRs without auto-deleting or auto-rejecting
+  try {
+    const conflictCheck = await db.query(`
+      SELECT UPPER(TRIM(utr_number)) AS norm_utr, COUNT(*)::int AS cnt,
+             ARRAY_AGG(id ORDER BY id ASC) AS submission_ids,
+             ARRAY_AGG(status ORDER BY id ASC) AS statuses
+      FROM qr_payment_submissions
+      WHERE utr_number IS NOT NULL AND TRIM(utr_number) <> ''
+        AND status IN ('PENDING', 'UNDER_REVIEW', 'VERIFICATION_REQUIRED', 'VERIFIED', 'APPROVED')
+      GROUP BY UPPER(TRIM(utr_number))
+      HAVING COUNT(*) > 1
+    `);
+
+    if (conflictCheck.rows.length > 0) {
+      console.warn('[DB Migration] Active duplicate UTR conflicts detected; skipping idx_qr_unique_active_utr_norm creation until resolved manually:', conflictCheck.rows);
+    } else {
+      await db.query(`
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_qr_unique_active_utr
+        ON qr_payment_submissions (normalizedUtr)
+        WHERE normalizedUtr IS NOT NULL AND normalizedUtr <> '' AND status IN ('PENDING', 'UNDER_REVIEW', 'VERIFICATION_REQUIRED', 'VERIFIED', 'APPROVED');
+      `).catch(() => {});
+
+      await db.query(`
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_qr_unique_active_utr_norm
+        ON qr_payment_submissions (UPPER(TRIM(utr_number)))
+        WHERE utr_number IS NOT NULL AND TRIM(utr_number) <> '' AND status IN ('PENDING', 'UNDER_REVIEW', 'VERIFICATION_REQUIRED', 'VERIFIED', 'APPROVED');
+      `).catch((err) => {
+        console.warn('[DB Migration] Could not create idx_qr_unique_active_utr_norm:', err.message);
+      });
+    }
+  } catch (err) {
+    console.warn('[DB Migration] Active UTR conflict inspection skipped:', err.message);
+  }
+
+  await db.query(`
     CREATE INDEX IF NOT EXISTS idx_qr_sub_filehash ON qr_payment_submissions(receiptFileHash);
+  `).catch(() => {});
+
+  await db.query(`
+    CREATE INDEX IF NOT EXISTS idx_qr_sub_file_hash ON qr_payment_submissions(file_hash);
   `).catch(() => {});
 
   // Extend receipts table for official metadata & one-receipt-per-submission guarantee

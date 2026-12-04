@@ -1778,9 +1778,64 @@ function computeLocalFileHash(fileObj) {
   return crypto.createHash('sha256').update(buf).digest('hex');
 }
 
+const ACTIVE_UTR_STATUSES = ['PENDING', 'UNDER_REVIEW', 'VERIFICATION_REQUIRED', 'VERIFIED', 'APPROVED'];
+const VERIFIED_UTR_STATUSES = ['VERIFIED', 'APPROVED'];
+
+const UTR_MESSAGES = {
+  INVALID_FORMAT: 'UPI Transaction ID (UTR) must be exactly 12 numeric digits.',
+  VERIFIED_CONFLICT: 'This UPI Transaction ID (UTR) has already been verified for a payment and cannot be reused.',
+  SAME_STUDENT_PENDING: 'You have already submitted this UTR. It is currently awaiting admin verification.',
+  OTHER_STUDENT_PENDING: 'This UPI Transaction ID (UTR) has already been submitted by another resident and cannot be reused.'
+};
+
 function normalizeUtr(raw) {
   if (!raw) return '';
   return String(raw).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+function normalizeAndValidateUtr(raw) {
+  const cleaned = raw !== undefined && raw !== null ? String(raw).trim().toUpperCase() : '';
+  if (!cleaned || !/^\d{12}$/.test(cleaned)) {
+    return { valid: false, utr: cleaned, message: UTR_MESSAGES.INVALID_FORMAT };
+  }
+  return { valid: true, utr: cleaned, message: null };
+}
+
+async function findActiveUtrConflict(db, normUtr, currentStudentId) {
+  const { rows: activeSubs } = await db.query(
+    `SELECT id, studentId, status
+     FROM qr_payment_submissions
+     WHERE (UPPER(TRIM(COALESCE(utr_number, ''))) = $1 OR normalizedUtr = $1)
+       AND status = ANY($2::varchar[])
+     ORDER BY CASE WHEN status IN ('VERIFIED', 'APPROVED') THEN 0 ELSE 1 END, id ASC
+     LIMIT 1`,
+    [normUtr, ACTIVE_UTR_STATUSES]
+  );
+
+  if (activeSubs[0]) {
+    const row = activeSubs[0];
+    const rowStatus = String(row.status || '').toUpperCase();
+    const rowStudentId = Number(row.studentId ?? row.studentid);
+    if (VERIFIED_UTR_STATUSES.includes(rowStatus)) {
+      return { conflict: true, message: UTR_MESSAGES.VERIFIED_CONFLICT };
+    }
+    if (currentStudentId && rowStudentId === Number(currentStudentId)) {
+      return { conflict: true, message: UTR_MESSAGES.SAME_STUDENT_PENDING };
+    }
+    return { conflict: true, message: UTR_MESSAGES.OTHER_STUDENT_PENDING };
+  }
+
+  const { rows: histRows } = await db.query(
+    `SELECT id FROM paymentHistory
+     WHERE UPPER(TRIM(COALESCE(referenceNumber, ''))) = $1
+     LIMIT 1`,
+    [normUtr]
+  );
+  if (histRows[0]) {
+    return { conflict: true, message: UTR_MESSAGES.VERIFIED_CONFLICT };
+  }
+
+  return { conflict: false, message: null };
 }
 
 /**
@@ -2023,11 +2078,14 @@ function formatQrSubmissionRow(row) {
     amountStatus: row.amountStatus || row.amountstatus || 'EXACT',
     paymentDate: row.paymentDate || row.paymentdate,
     referenceNumber: row.referenceNumber || row.referencenumber || null,
+    utrNumber: row.utr_number || row.referenceNumber || row.referencenumber || null,
     normalizedUtr: row.normalizedUtr || row.normalizedutr || null,
     ocrExtractedUtr: row.ocrExtractedUtr || row.ocrextractedutr || null,
     ocrCandidates: Array.isArray(parsedCandidates) ? parsedCandidates : [],
     utrConfirmedByStudent: Boolean(row.utrConfirmedByStudent ?? row.utrconfirmedbystudent),
     receiptFileHash: row.receiptFileHash || row.receiptfilehash || null,
+    fileHash: row.file_hash || row.receiptFileHash || row.receiptfilehash || null,
+    isDuplicateFile: Boolean(row.is_duplicate_file),
     bankVerified: Boolean(row.bankVerified ?? row.bankverified),
     fraudFlags: Array.isArray(parsedFlags) ? parsedFlags : [],
     notes: row.notes || null,
@@ -2355,15 +2413,18 @@ async function submitQrPaymentReceipt(req, res) {
     }
 
     // 4. Validate Transaction ID / UTR & confirmation
-    const referenceNumber = req.body.referenceNumber ? String(req.body.referenceNumber).trim() : '';
-    const normUtr = normalizeUtr(referenceNumber);
-    if (!normUtr || normUtr.length < 6) {
+    const rawUtrInput = req.body.referenceNumber ?? req.body.utr ?? '';
+    const utrCheck = normalizeAndValidateUtr(rawUtrInput);
+    if (!utrCheck.valid) {
       removeLocalTempFile(req.file);
       return res.status(400).json({
         success: false,
-        message: 'A valid UPI Transaction ID / UTR (minimum 6 alphanumeric characters) is required. If auto-detection fails, please enter it manually.'
+        message: utrCheck.message
       });
     }
+    const normUtr = utrCheck.utr;
+    const referenceNumber = normUtr;
+
     if (req.body.utrConfirmed === 'false' || req.body.utrConfirmed === false) {
       removeLocalTempFile(req.file);
       return res.status(400).json({
@@ -2381,49 +2442,30 @@ async function submitQrPaymentReceipt(req, res) {
       } catch (_) {}
     }
 
-    // 5. Duplicate UTR Fraud Prevention (across ALL students & invoices)
-    const { rows: dupUtrSubs } = await db.query(
-      `SELECT id, submissionNumber, studentId, status FROM qr_payment_submissions
-       WHERE normalizedUtr = $1 AND status IN ('UNDER_REVIEW', 'VERIFICATION_REQUIRED', 'APPROVED')
-       LIMIT 1`,
-      [normUtr]
-    );
-    if (dupUtrSubs[0]) {
+    // 5. Global UTR Uniqueness Check (across ALL students & verified/pending submissions)
+    const activeConflict = await findActiveUtrConflict(db, normUtr, student.id);
+    if (activeConflict.conflict) {
       removeLocalTempFile(req.file);
       return res.status(409).json({
         success: false,
-        message: `Duplicate Transaction ID blocked: UTR "${referenceNumber}" is already linked to payment submission ${dupUtrSubs[0].submissionnumber || dupUtrSubs[0].submissionNumber} (${dupUtrSubs[0].status}).`
+        message: activeConflict.message
       });
     }
 
-    const { rows: dupHistRows } = await db.query(
-      `SELECT id, paymentId FROM paymentHistory
-       WHERE UPPER(REGEXP_REPLACE(TRIM(COALESCE(referenceNumber, '')), '[^A-Za-z0-9]', '', 'g')) = $1
-       LIMIT 1`,
-      [normUtr]
-    );
-    if (dupHistRows[0]) {
-      removeLocalTempFile(req.file);
-      return res.status(409).json({
-        success: false,
-        message: `Duplicate Transaction ID blocked: UTR "${referenceNumber}" has already been used for a verified payment.`
-      });
-    }
-
-    // 6. Reused / Manipulated Screenshot Fraud Check via SHA-256 hash
+    // 6. Duplicate File Detection via SHA-256 bytes hash (non-blocking: flags for admin review)
+    let isDuplicateFile = false;
+    let duplicateFileMatch = null;
     if (receiptFileHash) {
       const { rows: dupHashRows } = await db.query(
-        `SELECT id, submissionNumber, studentId, status FROM qr_payment_submissions
-         WHERE receiptFileHash = $1 AND status IN ('UNDER_REVIEW', 'VERIFICATION_REQUIRED', 'APPROVED')
+        `SELECT id, submissionNumber, status FROM qr_payment_submissions
+         WHERE (file_hash = $1 OR receiptFileHash = $1)
+         ORDER BY id ASC
          LIMIT 1`,
         [receiptFileHash]
       );
       if (dupHashRows[0]) {
-        removeLocalTempFile(req.file);
-        return res.status(409).json({
-          success: false,
-          message: `Duplicate receipt image detected: This exact payment screenshot/file was already submitted (${dupHashRows[0].submissionnumber || dupHashRows[0].submissionNumber}). Reused screenshots are rejected.`
-        });
+        isDuplicateFile = true;
+        duplicateFileMatch = dupHashRows[0];
       }
     }
 
@@ -2520,15 +2562,11 @@ async function submitQrPaymentReceipt(req, res) {
       fraudFlags.push(`UTR_MODIFIED_BY_STUDENT: OCR extracted "${ocrExtractedUtr}", confirmed "${referenceNumber}"`);
     }
 
-    // Also warn admin if exact same file hash was previously REJECTED
-    if (receiptFileHash) {
-      const { rows: prevRejectedHash } = await db.query(
-        `SELECT submissionNumber FROM qr_payment_submissions WHERE receiptFileHash = $1 AND status IN ('REJECTED', 'REUPLOAD_REQUIRED') LIMIT 1`,
-        [receiptFileHash]
+    // Flag duplicate file hash clearly for admin review (non-blocking)
+    if (isDuplicateFile && duplicateFileMatch) {
+      fraudFlags.push(
+        `DUPLICATE_FILE: Uploaded receipt file matches earlier submission ${duplicateFileMatch.submissionnumber || duplicateFileMatch.submissionNumber} (${duplicateFileMatch.status})`
       );
-      if (prevRejectedHash[0]) {
-        fraudFlags.push(`PREVIOUSLY_REJECTED_FILE: Matches earlier submission ${prevRejectedHash[0].submissionnumber || prevRejectedHash[0].submissionNumber}`);
-      }
     }
 
     // 8. Upload proof securely via Cloudinary (with local disk fallback)
@@ -2544,36 +2582,58 @@ async function submitQrPaymentReceipt(req, res) {
     const enforcedStatus = 'UNDER_REVIEW';
     const enforcedLabel = QR_STATUS_LABELS.UNDER_REVIEW;
 
-    const { rows: insertedRows } = await db.query(
-      `INSERT INTO qr_payment_submissions
-        (submissionNumber, qrConfigId, studentId, feeId, billingMonth, expectedAmount, amount, amountStatus, paymentDate,
-         referenceNumber, normalizedUtr, ocrExtractedUtr, ocrCandidates, utrConfirmedByStudent, receiptFileHash,
-         fraudFlags, notes, receiptUrl, status, statusLabel, submittedAt, createdAt, updatedAt)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, TRUE, $14, $15, $16, $17, $18, $19,
-               CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-       RETURNING *`,
-      [
-        submissionNumber,
-        activeQr.qrConfigId || null,
-        student.id,
-        feeId,
-        billingMonth,
-        expectedAmount,
-        amount,
-        amountStatus,
-        paymentDateStr,
-        referenceNumber,
-        normUtr,
-        ocrExtractedUtr,
-        ocrCandidatesJson,
-        receiptFileHash,
-        fraudFlags.length ? JSON.stringify(fraudFlags) : null,
-        notes,
-        receiptUrl,
-        enforcedStatus,
-        enforcedLabel
-      ]
-    );
+    let insertedRows;
+    try {
+      const insertRes = await db.query(
+        `INSERT INTO qr_payment_submissions
+          (submissionNumber, qrConfigId, studentId, feeId, billingMonth, expectedAmount, amount, amountStatus, paymentDate,
+           referenceNumber, normalizedUtr, utr_number, ocrExtractedUtr, ocrCandidates, utrConfirmedByStudent,
+           receiptFileHash, file_hash, is_duplicate_file, fraudFlags, notes, receiptUrl, status, statusLabel,
+           submittedAt, createdAt, updatedAt)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, TRUE, $15, $16, $17, $18, $19, $20, $21, $22,
+                 CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+         RETURNING *`,
+        [
+          submissionNumber,
+          activeQr.qrConfigId || null,
+          student.id,
+          feeId,
+          billingMonth,
+          expectedAmount,
+          amount,
+          amountStatus,
+          paymentDateStr,
+          referenceNumber,
+          normUtr,
+          normUtr,
+          ocrExtractedUtr,
+          ocrCandidatesJson,
+          receiptFileHash,
+          receiptFileHash,
+          isDuplicateFile,
+          fraudFlags.length ? JSON.stringify(fraudFlags) : null,
+          notes,
+          receiptUrl,
+          enforcedStatus,
+          enforcedLabel
+        ]
+      );
+      insertedRows = insertRes.rows;
+    } catch (insertErr) {
+      if (insertErr && insertErr.code === '23505') {
+        removeLocalTempFile(req.file);
+        if (receiptUrl) await deleteFile(receiptUrl).catch(() => {});
+        const raceConflict = await findActiveUtrConflict(db, normUtr, student.id).catch(() => ({
+          conflict: true,
+          message: UTR_MESSAGES.OTHER_STUDENT_PENDING
+        }));
+        return res.status(409).json({
+          success: false,
+          message: raceConflict.message || UTR_MESSAGES.OTHER_STUDENT_PENDING
+        });
+      }
+      throw insertErr;
+    }
 
     const inserted = insertedRows[0];
 
@@ -3118,6 +3178,48 @@ async function reviewQrPaymentSubmission(req, res) {
   }
 }
 
+/**
+ * GET /api/student/check-utr?utr=<utr>
+ * Advisory availability check for student UTR input (does not leak other students' details).
+ */
+async function checkUtrAvailability(req, res) {
+  try {
+    const rawUtr = req.query.utr ?? '';
+    const utrCheck = normalizeAndValidateUtr(rawUtr);
+    if (!utrCheck.valid) {
+      return res.status(400).json({
+        available: false,
+        message: utrCheck.message
+      });
+    }
+
+    const db = await getDb();
+    const { rows: stuRows } = await db.query(
+      'SELECT id FROM students WHERE userId = $1 LIMIT 1',
+      [req.user.id]
+    );
+    const currentStudentId = stuRows[0] ? stuRows[0].id : null;
+
+    const conflict = await findActiveUtrConflict(db, utrCheck.utr, currentStudentId);
+    if (conflict.conflict) {
+      return res.status(200).json({
+        available: false,
+        message: conflict.message
+      });
+    }
+
+    return res.status(200).json({
+      available: true
+    });
+  } catch (err) {
+    console.error('Check UTR Availability Error:', err);
+    return res.status(500).json({
+      available: false,
+      message: 'Unable to verify UTR availability right now.'
+    });
+  }
+}
+
 module.exports = {
   createOrder,
   verifyPayment,
@@ -3137,6 +3239,7 @@ module.exports = {
   upsertAdminPaymentQr,
   deleteAdminPaymentQr,
   submitQrPaymentReceipt,
+  checkUtrAvailability,
   getMyQrSubmissions,
   getAdminQrSubmissions,
   reviewQrPaymentSubmission,

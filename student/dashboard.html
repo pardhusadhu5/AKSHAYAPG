@@ -699,9 +699,10 @@
                 <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--dark-slate); margin-bottom:5px;" for="qrSubmitRefInput">
                   2. UPI Transaction ID / UTR * <span id="qrOcrDetectedBadge" style="display:none; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; font-size:0.7rem; padding:2px 7px; border-radius:999px; margin-left:6px; font-weight:700;">Automatically detected from screenshot</span>
                 </label>
-                <input type="text" id="qrSubmitRefInput" required placeholder="Auto-filled via OCR or enter Transaction ID / UTR manually" style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.88rem; font-family:monospace; font-weight:600;">
+                <input type="text" id="qrSubmitRefInput" required autocomplete="off" placeholder="Enter 12-digit Transaction ID / UTR (or auto-fill via OCR)" style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.88rem; font-family:monospace; font-weight:600; transition:border-color 0.15s ease;">
+                <div id="qrUtrAvailabilityStatus" aria-live="polite" style="display:none; margin-top:6px; padding:7px 10px; border-radius:7px; font-size:0.78rem; font-weight:600; align-items:center; gap:6px;"></div>
                 <div id="qrOcrCandidatesBox" style="display:none; margin-top:6px; font-size:0.76rem; color:var(--dark-slate);"></div>
-                <div id="qrOcrManualHint" style="font-size:0.74rem; color:var(--text-muted); margin-top:4px;">Always verify or edit the detected UTR before submitting. OCR assists entry and does not verify payment.</div>
+                <div id="qrOcrManualHint" style="font-size:0.74rem; color:var(--text-muted); margin-top:4px;">Enter the exact 12-digit numeric UPI Transaction ID / UTR. OCR assists entry and does not verify payment.</div>
               </div>
 
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
@@ -3181,6 +3182,184 @@
     let currentActiveQrData = null;
     let lastOcrExtractedUtr = null;
     let lastOcrCandidates = [];
+    let qrUtrAvailabilityState = 'idle'; // 'idle' | 'invalid' | 'checking' | 'available' | 'unavailable' | 'error'
+    let qrUtrCheckedValue = '';
+    let qrUtrDebounceTimer = null;
+    let qrUtrCheckSeq = 0;
+    let qrUtrAbortController = null;
+    let isQrSubmitting = false;
+
+    function normalizeClientUtr(val) {
+      return String(val || '').trim().toUpperCase();
+    }
+
+    function setQrUtrStatusUi(state, message) {
+      const box = document.getElementById('qrUtrAvailabilityStatus');
+      const refInput = document.getElementById('qrSubmitRefInput');
+      qrUtrAvailabilityState = state;
+
+      if (refInput) {
+        if (state === 'invalid' || state === 'unavailable') {
+          refInput.style.borderColor = '#ef4444';
+        } else if (state === 'available') {
+          refInput.style.borderColor = '#10b981';
+        } else {
+          refInput.style.borderColor = '#cbd5e1';
+        }
+      }
+
+      if (!box) {
+        updateQrSubmitButtonState();
+        return;
+      }
+
+      if (state === 'idle' || !message) {
+        box.style.display = 'none';
+        box.textContent = '';
+        updateQrSubmitButtonState();
+        return;
+      }
+
+      box.style.display = 'flex';
+      if (state === 'checking') {
+        box.style.background = '#eff6ff';
+        box.style.border = '1px solid #bfdbfe';
+        box.style.color = '#1d4ed8';
+      } else if (state === 'available') {
+        box.style.background = '#ecfdf5';
+        box.style.border = '1px solid #a7f3d0';
+        box.style.color = '#047857';
+      } else if (state === 'error') {
+        box.style.background = '#fefce8';
+        box.style.border = '1px solid #fde047';
+        box.style.color = '#854d0e';
+      } else {
+        box.style.background = '#fef2f2';
+        box.style.border = '1px solid #fecaca';
+        box.style.color = '#b91c1c';
+      }
+      box.textContent = message;
+      updateQrSubmitButtonState();
+    }
+
+    function updateQrSubmitButtonState() {
+      const btn = document.getElementById('qrSubmitBtn');
+      if (!btn) return;
+      const fileEl = document.getElementById('qrSubmitFileInput');
+      const amtEl = document.getElementById('qrSubmitAmountInput');
+      const dtEl = document.getElementById('qrSubmitDateInput');
+      const refEl = document.getElementById('qrSubmitRefInput');
+      const confirmChk = document.getElementById('qrConfirmUtrCheckbox');
+
+      const hasFile = Boolean(fileEl && fileEl.files && fileEl.files[0]);
+      const amt = amtEl ? parseFloat(amtEl.value) : 0;
+      const hasValidAmt = Number.isFinite(amt) && amt > 0;
+      const hasDate = Boolean(dtEl && String(dtEl.value || '').trim());
+      const normUtr = refEl ? normalizeClientUtr(refEl.value) : '';
+      const hasValidUtr = /^\d{12}$/.test(normUtr);
+      const isConfirmed = Boolean(confirmChk && confirmChk.checked);
+      const checkPendingOrBlocked =
+        qrUtrAvailabilityState === 'checking' ||
+        qrUtrAvailabilityState === 'unavailable' ||
+        qrUtrAvailabilityState === 'invalid';
+
+      const shouldDisable = isQrSubmitting || !hasFile || !hasValidAmt || !hasDate || !hasValidUtr || !isConfirmed || checkPendingOrBlocked;
+      btn.disabled = shouldDisable;
+      btn.style.opacity = shouldDisable ? '0.58' : '1';
+      btn.style.cursor = shouldDisable ? 'not-allowed' : 'pointer';
+    }
+
+    async function checkQrUtrAvailability(rawValue, options = {}) {
+      const norm = normalizeClientUtr(rawValue);
+      const force = Boolean(options.force);
+
+      if (qrUtrDebounceTimer) {
+        clearTimeout(qrUtrDebounceTimer);
+        qrUtrDebounceTimer = null;
+      }
+
+      if (!norm) {
+        if (qrUtrAbortController) { qrUtrAbortController.abort(); qrUtrAbortController = null; }
+        qrUtrCheckSeq++;
+        qrUtrCheckedValue = '';
+        setQrUtrStatusUi('idle', '');
+        return;
+      }
+
+      if (!/^\d{12}$/.test(norm)) {
+        if (qrUtrAbortController) { qrUtrAbortController.abort(); qrUtrAbortController = null; }
+        qrUtrCheckSeq++;
+        qrUtrCheckedValue = '';
+        setQrUtrStatusUi('invalid', 'UPI Transaction ID (UTR) must be exactly 12 numeric digits.');
+        return;
+      }
+
+      if (!force && norm === qrUtrCheckedValue && (qrUtrAvailabilityState === 'available' || qrUtrAvailabilityState === 'unavailable')) {
+        updateQrSubmitButtonState();
+        return;
+      }
+
+      const token = localStorage.getItem('token');
+      if (!token) return;
+
+      if (qrUtrAbortController) qrUtrAbortController.abort();
+      qrUtrAbortController = new AbortController();
+      const seq = ++qrUtrCheckSeq;
+      qrUtrCheckedValue = norm;
+      setQrUtrStatusUi('checking', 'Checking UTR availability...');
+
+      try {
+        const res = await fetch(`/api/student/check-utr?utr=${encodeURIComponent(norm)}`, {
+          headers: { 'Authorization': `Bearer ${token}` },
+          signal: qrUtrAbortController.signal
+        });
+        const data = await res.json().catch(() => ({}));
+        if (seq !== qrUtrCheckSeq) return;
+
+        const currentInputEl = document.getElementById('qrSubmitRefInput');
+        if (currentInputEl && normalizeClientUtr(currentInputEl.value) !== norm) return;
+
+        if (!res.ok) {
+          setQrUtrStatusUi('invalid', data.message || 'UPI Transaction ID (UTR) must be exactly 12 numeric digits.');
+          return;
+        }
+        if (data.available) {
+          setQrUtrStatusUi('available', 'UTR is valid and available for submission.');
+        } else {
+          setQrUtrStatusUi('unavailable', data.message || 'This UPI Transaction ID (UTR) cannot be reused.');
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        if (seq !== qrUtrCheckSeq) return;
+        setQrUtrStatusUi('error', 'Could not verify UTR availability live — final validation will run on submit.');
+      }
+    }
+
+    function scheduleQrUtrCheck(rawValue, immediate = false) {
+      const norm = normalizeClientUtr(rawValue);
+      if (qrUtrDebounceTimer) {
+        clearTimeout(qrUtrDebounceTimer);
+        qrUtrDebounceTimer = null;
+      }
+      if (!norm) {
+        checkQrUtrAvailability('');
+        return;
+      }
+      if (!/^\d{12}$/.test(norm)) {
+        checkQrUtrAvailability(norm);
+        return;
+      }
+      if (immediate) {
+        checkQrUtrAvailability(norm, { force: false });
+        return;
+      }
+      qrUtrCheckSeq++;
+      if (qrUtrAbortController) { qrUtrAbortController.abort(); qrUtrAbortController = null; }
+      setQrUtrStatusUi('checking', 'Validating UTR availability...');
+      qrUtrDebounceTimer = setTimeout(() => {
+        checkQrUtrAvailability(norm, { force: true });
+      }, 350);
+    }
 
     function parseUtrFromOcrText(rawText) {
       if (!rawText || typeof rawText !== 'string') return { primary: null, candidates: [], hasAmbiguity: false };
@@ -3247,8 +3426,9 @@
     function applyOcrCandidate(utrValue) {
       const refInput = document.getElementById('qrSubmitRefInput');
       if (refInput) {
-        refInput.value = utrValue;
+        refInput.value = normalizeClientUtr(utrValue);
         refInput.focus();
+        scheduleQrUtrCheck(refInput.value, true);
       }
     }
 
@@ -3267,8 +3447,10 @@
 
       if (!file) {
         if (progressBox) progressBox.style.display = 'none';
+        updateQrSubmitButtonState();
         return;
       }
+      updateQrSubmitButtonState();
 
       if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
         if (progressBox) {
@@ -3276,7 +3458,7 @@
           progressBox.style.background = '#fefce8';
           progressBox.style.borderColor = '#fde047';
           progressBox.style.color = '#854d0e';
-          progressBox.innerText = 'PDF receipt selected — please enter or confirm the UPI Transaction ID / UTR manually below.';
+          progressBox.innerText = 'PDF receipt selected — please enter or confirm the 12-digit UPI Transaction ID / UTR manually below.';
         }
         return;
       }
@@ -3316,10 +3498,8 @@
         lastOcrCandidates = parsed.candidates || [];
 
         if (parsed.primary) {
-          if (refInput && !refInput.value.trim()) {
-            refInput.value = parsed.primary;
-          } else if (refInput) {
-            refInput.value = parsed.primary;
+          if (refInput) {
+            refInput.value = normalizeClientUtr(parsed.primary);
           }
           if (detectedBadge) detectedBadge.style.display = 'inline-block';
           if (progressBox) {
@@ -3335,6 +3515,9 @@
             candBox.innerHTML = '<strong>Multiple IDs found — click to select:</strong> ' + parsed.candidates.map(c =>
               `<button type="button" class="btn btn-outline" style="padding:2px 8px; font-size:0.74rem; margin:2px; font-family:monospace;" onclick="applyOcrCandidate('${escapeStudentQrHtml(c)}')">${escapeStudentQrHtml(c)}</button>`
             ).join('');
+          }
+          if (refInput && refInput.value) {
+            scheduleQrUtrCheck(refInput.value, true);
           }
         } else {
           if (progressBox) {
@@ -3487,6 +3670,7 @@
       if (ctxInv) ctxInv.innerText = meta ? `${meta.invoiceNumber || 'Current'} (${meta.billingMonth || 'Current'})` : '—';
       if (ctxOut) ctxOut.innerText = meta ? `₹${Number(meta.amount || 0).toLocaleString('en-IN')}` : '—';
       if (ctxStat && meta) ctxStat.innerText = (meta.status || 'pending').toUpperCase();
+      updateQrSubmitButtonState();
     }
 
     function scrollToQrUploadForFee(feeObj) {
@@ -3639,16 +3823,30 @@
 
       if (!fileEl || !fileEl.files || !fileEl.files[0]) {
         AppToast.show('Please select your payment screenshot or PDF receipt file.');
+        updateQrSubmitButtonState();
         return;
       }
-      if (!refEl || !refEl.value.trim() || refEl.value.trim().length < 6) {
-        AppToast.show('Please verify or enter a valid UPI Transaction ID / UTR (at least 6 characters).');
+      const normalizedUtr = refEl ? normalizeClientUtr(refEl.value) : '';
+      if (refEl) refEl.value = normalizedUtr;
+      if (!normalizedUtr || !/^\d{12}$/.test(normalizedUtr)) {
+        setQrUtrStatusUi('invalid', 'UPI Transaction ID (UTR) must be exactly 12 numeric digits.');
+        AppToast.show('UPI Transaction ID (UTR) must be exactly 12 numeric digits.');
         if (refEl) refEl.focus();
+        return;
+      }
+      if (qrUtrAvailabilityState === 'unavailable') {
+        AppToast.show('This UTR is unavailable and cannot be submitted.');
+        if (refEl) refEl.focus();
+        return;
+      }
+      if (qrUtrAvailabilityState === 'checking') {
+        AppToast.show('Please wait for the UTR availability check to finish.');
         return;
       }
       if (confirmChk && !confirmChk.checked) {
         AppToast.show('Please confirm that the Transaction ID / UTR and Amount match your receipt before submitting.');
         confirmChk.focus();
+        updateQrSubmitButtonState();
         return;
       }
 
@@ -3658,7 +3856,7 @@
       if (meta.billingMonth) formData.append('billingMonth', meta.billingMonth);
       formData.append('amount', amtEl.value);
       formData.append('paymentDate', dtEl.value);
-      formData.append('referenceNumber', refEl.value.trim());
+      formData.append('referenceNumber', normalizedUtr);
       formData.append('utrConfirmed', 'true');
       if (lastOcrExtractedUtr) formData.append('ocrExtractedUtr', lastOcrExtractedUtr);
       if (lastOcrCandidates && lastOcrCandidates.length > 0) formData.append('ocrCandidates', JSON.stringify(lastOcrCandidates));
@@ -3666,6 +3864,7 @@
       formData.append('receipt', fileEl.files[0]);
 
       try {
+        isQrSubmitting = true;
         if (btn) {
           btn.disabled = true;
           btn.innerText = 'Uploading Receipt...';
@@ -3686,6 +3885,16 @@
           }
           document.getElementById('studentQrSubmitForm').reset();
           if (dtEl) dtEl.value = new Date().toISOString().split('T')[0];
+          qrUtrCheckedValue = '';
+          lastOcrExtractedUtr = null;
+          lastOcrCandidates = [];
+          const progBox = document.getElementById('qrOcrProgressBox');
+          const detBadge = document.getElementById('qrOcrDetectedBadge');
+          const cBox = document.getElementById('qrOcrCandidatesBox');
+          if (progBox) progBox.style.display = 'none';
+          if (detBadge) detBadge.style.display = 'none';
+          if (cBox) { cBox.style.display = 'none'; cBox.innerHTML = ''; }
+          setQrUtrStatusUi('idle', '');
           await fetchStudentFees();
         } else {
           if (fb) {
@@ -3695,18 +3904,49 @@
             fb.style.border = '1px solid #fca5a5';
             fb.innerText = data.message || 'Failed to upload receipt.';
           }
+          if (res.status === 409) {
+            qrUtrCheckedValue = normalizedUtr;
+            setQrUtrStatusUi('unavailable', data.message || 'This UPI Transaction ID (UTR) cannot be reused.');
+          }
           AppToast.show(data.message || 'Failed to upload receipt.');
         }
       } catch (err) {
         AppToast.show('Error submitting payment receipt: ' + err.message);
       } finally {
+        isQrSubmitting = false;
         if (btn) {
-          btn.disabled = false;
           btn.innerHTML = '<i data-lucide="upload-cloud" style="width:18px; height:18px;"></i> Submit Payment Receipt for Admin Verification';
           if (window.lucide) lucide.createIcons();
         }
+        updateQrSubmitButtonState();
       }
     }
+
+    // Wire live UTR validation & submit button state listeners
+    (function initQrUtrLiveValidation() {
+      const refInput = document.getElementById('qrSubmitRefInput');
+      const fileInput = document.getElementById('qrSubmitFileInput');
+      const amtInput = document.getElementById('qrSubmitAmountInput');
+      const dateInput = document.getElementById('qrSubmitDateInput');
+      const confirmChk = document.getElementById('qrConfirmUtrCheckbox');
+
+      if (refInput) {
+        refInput.addEventListener('input', () => {
+          scheduleQrUtrCheck(refInput.value, false);
+        });
+        refInput.addEventListener('blur', () => {
+          const norm = normalizeClientUtr(refInput.value);
+          if (refInput.value !== norm) refInput.value = norm;
+          scheduleQrUtrCheck(norm, true);
+        });
+      }
+      [fileInput, amtInput, dateInput, confirmChk].forEach((el) => {
+        if (!el) return;
+        el.addEventListener('change', updateQrSubmitButtonState);
+        el.addEventListener('input', updateQrSubmitButtonState);
+      });
+      updateQrSubmitButtonState();
+    })();
 
     // Wire fetchStudentFees into menu tab switching
     document.querySelectorAll('.menu-item').forEach(item => {
