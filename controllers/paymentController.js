@@ -6,6 +6,7 @@ const { sendPaymentReceiptEmail } = require('../services/emailService');
 const { createNotification } = require('../services/notificationService');
 const { syncReqFilesToCloudinary, deleteFile } = require('../services/uploadService');
 const { broadcastAdminEvent } = require('../services/realtimeService');
+const { formatBillingMonthLabel, ensureAdvanceFeeInvoice } = require('../services/rentBillingHelper');
 const fs = require('fs');
 const path = require('path');
 
@@ -59,7 +60,10 @@ async function createOrder(req, res) {
       return res.status(404).json({ success: false, message: 'Hostel fee invoice not found.' });
     }
 
-    const amountDue = fee.amountDue - fee.amountPaid;
+    const feeRawDue = parseFloat(fee.amountDue ?? fee.amountdue ?? 0);
+    const feeLate = parseFloat(fee.lateFee ?? fee.latefee ?? 0);
+    const feePaid = parseFloat(fee.amountPaid ?? fee.amountpaid ?? 0);
+    const amountDue = Math.max(0, (feeRawDue + feeLate) - feePaid);
     if (amountDue <= 0 || fee.status === 'paid') {
       return res.status(400).json({ success: false, message: 'This hostel fee has already been fully paid.' });
     }
@@ -689,7 +693,7 @@ async function downloadReceiptPdf(req, res) {
       bedNumber: receipt.bedNumber || receipt.bednumber || 'Unassigned',
       floor: receipt.floor || 'Ground Floor',
       collegeName: receipt.collegeName || receipt.collegename,
-      billingMonth: receipt.billingMonth || receipt.billingmonth,
+      billingMonth: formatBillingMonthLabel(receipt.billingMonth || receipt.billingmonth),
       amountDue: receipt.amountDue ?? receipt.amountdue,
       amountPaid: receipt.amount ?? receipt.amountPaid ?? receipt.amountpaid,
       paymentMethod: isQrSubmission ? 'QR / UPI (Admin Verified)' : (receipt.paymentMethod || receipt.paymentmethod || 'Online (Razorpay)'),
@@ -799,7 +803,9 @@ async function getStudentFees(req, res) {
       [student.id]
     );
 
-    const admissionFeeInvoice = fees.find(f => (f.billingMonth || f.billingmonth) === 'ADMISSION');
+    const admissionFeeInvoice = fees.find(f =>
+      ['ADMISSION', 'ADVANCE_FEE'].includes(String(f.billingMonth || f.billingmonth || '').toUpperCase())
+    );
 
     // Current month identifier e.g. '2026-11'
     const now = new Date();
@@ -814,10 +820,11 @@ async function getStudentFees(req, res) {
         invoiceNumber: `INV-${currentMonthStr.replace('-', '')}-${String(student.id).padStart(4, '0')}`,
         studentId: student.id,
         billingMonth: currentMonthStr,
-        amountDue: parseFloat(student.monthlyRent || student.monthlyrent || 8500),
+        billingMonthLabel: formatBillingMonthLabel(currentMonthStr),
+        amountDue: parseFloat(student.monthlyRent || student.monthlyrent || 0),
         lateFee: 0,
         amountPaid: 0,
-        pendingBalance: parseFloat(student.monthlyRent || student.monthlyrent || 8500),
+        pendingBalance: parseFloat(student.monthlyRent || student.monthlyrent || 0),
         status: 'unpaid',
         dueDate: new Date(now.getFullYear(), now.getMonth(), 5).toISOString().split('T')[0],
         isGenerated: false
@@ -831,6 +838,7 @@ async function getStudentFees(req, res) {
         invoiceNumber: currentFeeRow.invoiceNumber || currentFeeRow.invoicenumber || `INV-${currentMonthStr.replace('-', '')}-${String(student.id).padStart(4, '0')}`,
         studentId: student.id,
         billingMonth: currentFeeRow.billingMonth || currentFeeRow.billingmonth,
+        billingMonthLabel: formatBillingMonthLabel(currentFeeRow.billingMonth || currentFeeRow.billingmonth),
         amountDue: due,
         lateFee: late,
         amountPaid: paid,
@@ -947,6 +955,7 @@ async function getStudentFees(req, res) {
         depositDeductionsAmount: parseFloat(student.depositDeductionsAmount || student.depositdeductionsamount || 0)
       },
       admissionFeeInvoice,
+      advanceFeeInvoice: admissionFeeInvoice,
       currentFee,
       previousDues,
       history,
@@ -1045,7 +1054,7 @@ async function getAllPayments(req, res) {
       params.push(`%${search}%`);
     }
 
-    query += ` ORDER BY p.billingMonth DESC, p.id DESC`;
+    query += ` ORDER BY CASE WHEN p.billingMonth ~ '^\\d{4}-\\d{2}$' THEN 1 ELSE 0 END DESC, p.billingMonth DESC, p.id DESC`;
 
     const { rows } = await db.query(query, params);
 
@@ -1085,6 +1094,7 @@ async function getAllPayments(req, res) {
         applicationId: p.applicationId || p.applicationid || '',
         roomNumber: p.roomNumber || p.roomnumber || null,
         billingMonth: p.billingMonth || p.billingmonth || '',
+        billingMonthLabel: formatBillingMonthLabel(p.billingMonth || p.billingmonth || ''),
         billingCycleType: p.billingCycleType || p.billingcycletype || 'CALENDAR_MONTH',
         cycleStartDate: p.cycleStartDate || p.cyclestartdate || null,
         cycleEndDate: p.cycleEndDate || p.cycleenddate || null,
@@ -1210,11 +1220,12 @@ async function generateMonthlyFee(req, res) {
     const cycleType = settings.billingCycleType || 'CALENDAR_MONTH';
     const dueDayNum = Math.min(Math.max(parseInt(settings.rentDueDay || 5, 10), 1), 28);
 
-    // 2. Query all active allocated students
+    // 2. Query all active allocated students along with room rent fallback
     const { rows: students } = await db.query(
-      `SELECT id, studentName, monthlyRent, joinDate, checkInDate 
-       FROM students 
-       WHERE status = 'active' AND roomId IS NOT NULL`
+      `SELECT s.id, s.studentName, s.monthlyRent, s.joinDate, s.checkInDate, r.monthlyFee AS "roomMonthlyFee"
+       FROM students s
+       LEFT JOIN rooms r ON s.roomId = r.id
+       WHERE s.status = 'active' AND s.roomId IS NOT NULL`
     );
 
     if (students.length === 0) {
@@ -1224,8 +1235,10 @@ async function generateMonthlyFee(req, res) {
     const [yearStr, monthStr] = billingMonth.split('-');
     const year = parseInt(yearStr, 10);
     const month = parseInt(monthStr, 10); // 1-12
+    const monthDisplayLabel = formatBillingMonthLabel(billingMonth);
 
     let generatedCount = 0;
+    let advanceGeneratedCount = 0;
     let skippedCount = 0;
     const generatedInvoices = [];
 
@@ -1233,6 +1246,14 @@ async function generateMonthlyFee(req, res) {
 
     try {
       for (const stud of students) {
+        const rentAmount = parseFloat(stud.monthlyRent ?? stud.monthlyrent ?? stud.roomMonthlyFee ?? stud.roommonthlyfee ?? 0);
+
+        // Idempotently ensure single Advance Fee (= 1 full monthlyRent) if none generated yet
+        if (rentAmount > 0) {
+          const advRes = await ensureAdvanceFeeInvoice(db, stud.id, rentAmount);
+          if (advRes.created) advanceGeneratedCount++;
+        }
+
         // Prevent duplicate invoice generation for the same student and month
         const { rows: existingRows } = await db.query(
           `SELECT id, invoiceNumber FROM payments WHERE studentId = $1 AND billingMonth = $2`,
@@ -1240,6 +1261,11 @@ async function generateMonthlyFee(req, res) {
         );
 
         if (existingRows.length > 0) {
+          skippedCount++;
+          continue;
+        }
+
+        if (Number.isNaN(rentAmount) || rentAmount <= 0) {
           skippedCount++;
           continue;
         }
@@ -1263,7 +1289,6 @@ async function generateMonthlyFee(req, res) {
         const cleanMonth = billingMonth.replace('-', '');
         const randomSalt = Math.floor(1000 + Math.random() * 9000);
         const invoiceNumber = `INV-${cleanMonth}-${String(stud.id).padStart(4, '0')}-${randomSalt}`;
-        const rentAmount = parseFloat(stud.monthlyRent || stud.monthlyrent || 8500);
 
         const { rows: inserted } = await db.query(
           `INSERT INTO payments (
@@ -1292,10 +1317,10 @@ async function generateMonthlyFee(req, res) {
         generatedInvoices.push(inserted[0]);
       }
 
-      if (generatedCount > 0) {
+      if (generatedCount > 0 || advanceGeneratedCount > 0) {
         await db.query(
           `INSERT INTO notifications (type, message) VALUES ($1, $2)`,
-          ['payment_due', `Generated monthly rent invoices for ${generatedCount} student(s) for ${billingMonth}.`]
+          ['payment_due', `Generated ${generatedCount} monthly rent invoice(s) (${monthDisplayLabel}) and ${advanceGeneratedCount} advance fee invoice(s).`]
         );
       }
 
@@ -1303,10 +1328,12 @@ async function generateMonthlyFee(req, res) {
 
       res.status(200).json({
         success: true,
-        message: `Billing run complete for ${billingMonth}. ${generatedCount} invoice(s) generated, ${skippedCount} skipped (already billed).`,
+        message: `Billing run complete for ${monthDisplayLabel}. ${generatedCount} monthly invoice(s) generated${advanceGeneratedCount > 0 ? `, ${advanceGeneratedCount} advance fee(s) created` : ''}, ${skippedCount} skipped (already billed).`,
         generatedCount,
+        advanceGeneratedCount,
         skippedCount,
         billingMonth,
+        billingMonthLabel: monthDisplayLabel,
         cycleType
       });
     } catch (txErr) {
@@ -1376,16 +1403,23 @@ async function recordPayment(req, res) {
     const amountDue = parseFloat(payment.amountDue || payment.amountdue || 0);
     const currentPaid = parseFloat(payment.amountPaid || payment.amountpaid || 0);
     const totalEffectiveDue = amountDue + lateFee;
-    const newTotalPaid = currentPaid + payAmt;
+    const remainingDue = Math.max(0, totalEffectiveDue - currentPaid);
 
+    // Enforce Akshaya Deluxe Full Monthly Payment Only policy (partial payments not accepted)
+    if (remainingDue > 0 && payAmt + 0.01 < remainingDue) {
+      return res.status(400).json({
+        success: false,
+        message: `Partial payments are not accepted. Full pending settlement of ₹${remainingDue.toLocaleString('en-IN')} is required.`
+      });
+    }
+
+    const newTotalPaid = currentPaid + payAmt;
     let nextStatus = 'pending';
     let advanceAmount = 0;
 
-    if (newTotalPaid >= totalEffectiveDue) {
+    if (newTotalPaid + 0.01 >= totalEffectiveDue) {
       nextStatus = 'paid';
       advanceAmount = Math.max(0, newTotalPaid - totalEffectiveDue);
-    } else if (newTotalPaid > 0) {
-      nextStatus = 'partial';
     }
 
     const receiptNumber = `HFR-${new Date().getFullYear()}-${String(payment.id).padStart(6, '0')}`;
@@ -1437,7 +1471,7 @@ async function recordPayment(req, res) {
         `INSERT INTO notifications (type, message) VALUES ($1, $2)`,
         [
           'payment_received',
-          `Payment of ₹${payAmt.toLocaleString('en-IN')} recorded for ${payment.studentName} (${payment.billingMonth}). Status: ${nextStatus.toUpperCase()}.`
+          `Payment of ₹${payAmt.toLocaleString('en-IN')} recorded for ${payment.studentName || payment.studentname} (${formatBillingMonthLabel(payment.billingMonth || payment.billingmonth)}). Status: ${nextStatus.toUpperCase()}.`
         ]
       );
 
@@ -1632,18 +1666,18 @@ async function getStudentRentHistory(req, res) {
     // Run live overdue check
     await checkAndApplyOverdueLateFees(db);
 
-    // Fetch all student invoices
-    const { rows: invoices } = await db.query(
+    // Fetch all student invoices chronologically (monthly descending, then Advance Fee)
+    const { rows: rawInvoices } = await db.query(
       `SELECT p.*, r.receiptNumber 
        FROM payments p
        LEFT JOIN receipts r ON r.feeId = p.id
        WHERE p.studentId = $1
-       ORDER BY p.billingMonth DESC, p.id DESC`,
+       ORDER BY CASE WHEN p.billingMonth ~ '^\\d{4}-\\d{2}$' THEN 1 ELSE 0 END DESC, p.billingMonth DESC, p.id DESC`,
       [studentId]
     );
 
     // Fetch all payment transactions
-    const { rows: transactions } = await db.query(
+    const { rows: rawTransactions } = await db.query(
       `SELECT ph.*, p.billingMonth, p.invoiceNumber 
        FROM paymentHistory ph
        JOIN payments p ON ph.paymentId = p.id
@@ -1656,25 +1690,59 @@ async function getStudentRentHistory(req, res) {
     let totalPaid = 0;
     let totalPending = 0;
 
-    invoices.forEach(inv => {
-      const due = parseFloat(inv.amountDue || inv.amountdue || 0);
-      const late = parseFloat(inv.lateFee || inv.latefee || 0);
-      const paid = parseFloat(inv.amountPaid || inv.amountpaid || 0);
+    const invoices = rawInvoices.map(inv => {
+      const due = parseFloat(inv.amountDue ?? inv.amountdue ?? 0);
+      const late = parseFloat(inv.lateFee ?? inv.latefee ?? 0);
+      const paid = parseFloat(inv.amountPaid ?? inv.amountpaid ?? 0);
+      const bMonth = inv.billingMonth || inv.billingmonth || '';
       totalBilled += (due + late);
       totalPaid += paid;
       totalPending += Math.max(0, (due + late) - paid);
+      return {
+        ...inv,
+        invoiceNumber: inv.invoiceNumber || inv.invoicenumber || `INV-${String(inv.id).padStart(5, '0')}`,
+        billingMonth: bMonth,
+        billingMonthLabel: formatBillingMonthLabel(bMonth),
+        amountDue: due,
+        lateFee: late,
+        amountPaid: paid,
+        dueDate: inv.dueDate || inv.duedate || null,
+        status: inv.status || 'pending',
+        receiptNumber: inv.receiptNumber || inv.receiptnumber || null
+      };
     });
+
+    const transactions = rawTransactions.map(tx => {
+      const bMonth = tx.billingMonth || tx.billingmonth || '';
+      return {
+        ...tx,
+        billingMonth: bMonth,
+        billingMonthLabel: formatBillingMonthLabel(bMonth),
+        paymentDate: tx.paymentDate || tx.paymentdate || tx.createdAt || tx.createdat,
+        paymentMode: tx.paymentMode || tx.paymentmode || 'Manual',
+        referenceNumber: tx.referenceNumber || tx.referencenumber || '—',
+        amount: parseFloat(tx.amount ?? 0)
+      };
+    });
+
+    const fullName = String(student.studentName || student.studentname || 'Student').trim() || 'Student';
+    const customId = student.studentCustomId || student.studentcustomid || student.applicationId || student.applicationid || `AKS${String(student.id).padStart(6, '0')}`;
+    const roomNum = student.roomNumber || student.roomnumber || null;
+    const bedNum = student.bedNumber ?? student.bednumber ?? null;
+    const bedLbl = student.bedLabel || student.bedlabel || (bedNum ? `Bed ${bedNum}` : null);
+    const monthlyRentVal = parseFloat(student.monthlyRent ?? student.monthlyrent ?? 0);
 
     res.status(200).json({
       success: true,
       student: {
         id: student.id,
-        name: student.studentName,
-        phone: student.phone,
-        customId: student.studentCustomId || `AKS${String(student.id).padStart(6, '0')}`,
-        roomNumber: student.roomNumber || 'Unassigned',
-        bedLabel: student.bedLabel || (student.bedNumber ? `Bed ${student.bedNumber}` : 'Unassigned'),
-        monthlyRent: student.monthlyRent
+        name: fullName,
+        studentName: fullName,
+        phone: student.phone || '—',
+        customId,
+        roomNumber: roomNum || 'Unassigned',
+        bedLabel: bedLbl || 'Unassigned',
+        monthlyRent: Number.isNaN(monthlyRentVal) ? 0 : monthlyRentVal
       },
       summary: {
         totalBilled,
@@ -1723,14 +1791,16 @@ async function sendDueReminders(req, res) {
       const sId = item.studentId || item.studentid;
       const sName = item.studentName || item.studentname || 'Student';
       const bMonth = item.billingMonth || item.billingmonth || '';
+      const bMonthLabel = formatBillingMonthLabel(bMonth);
       const curStatus = (item.status || 'pending').toUpperCase();
-      const balance = Math.max(0, (parseFloat(item.amountDue || item.amountdue || 0) + parseFloat(item.lateFee || item.latefee || 0)) - parseFloat(item.amountPaid || item.amountpaid || 0));
+      const fullAmt = parseFloat(item.amountDue || item.amountdue || 0) + parseFloat(item.lateFee || item.latefee || 0);
       const dueStr = (item.dueDate || item.duedate) ? new Date(item.dueDate || item.duedate).toLocaleDateString('en-IN') : 'immediate';
-      const msg = `Dear ${sName}, your hostel rent of ₹${balance.toLocaleString('en-IN')} for ${bMonth} is ${curStatus} (${dueStr}). Please complete your payment to avoid late fees. - Akshaya Deluxe Boys Hostel`;
+      const msg = `Dear ${sName}, your hostel rent of ₹${fullAmt.toLocaleString('en-IN')} for ${bMonthLabel} is ${curStatus} (${dueStr}). Please complete your payment to avoid late fees. - Akshaya Deluxe Boys Hostel`;
 
       await db.query(
-        `INSERT INTO reminders (studentId, title, message, channel, status) VALUES ($1, $2, $3, 'whatsapp', 'sent')`,
-        [sId, `Rent ${curStatus}: ${bMonth}`, msg]
+        `INSERT INTO reminders (studentId, title, message, channel, status, rentMonth, reminderStage, recipientRole, outstandingAmount)
+         VALUES ($1, $2, $3, 'whatsapp', 'sent', $4, 'MANUAL', 'PARENT', $5)`,
+        [sId, `Rent ${curStatus}: ${bMonthLabel}`, msg, bMonth, fullAmt]
       );
       sentCount++;
     }

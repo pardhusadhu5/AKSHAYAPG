@@ -4,6 +4,7 @@ const path = require('path');
 const { addAdminClient, broadcastAdminEvent } = require('../services/realtimeService');
 const { sendWelcomeWhatsApp } = require('../services/whatsappService');
 const { createNotification } = require('../services/notificationService');
+const { ensureAdvanceFeeInvoice, resolveStudentApplicableRent } = require('../services/rentBillingHelper');
 
 async function getStats(req, res) {
   try {
@@ -528,6 +529,9 @@ async function addStudent(req, res) {
         await db.query(`INSERT INTO allocations (studentId, roomId, bedId, status) VALUES ($1, $2, $3, $4)`, [studentId, targetRoomId, targetBedId, 'active']);
       }
 
+      // 3b. Generate initial Advance Fee invoice (= 1 full monthlyRent) if applicable
+      await ensureAdvanceFeeInvoice(db, studentId, rentFee);
+
       // 4. Create Notification
       await db.query(`INSERT INTO notifications (type, message) VALUES ($1, $2)`, ['new_student', `New student registered: ${studentName} (${customId}).`]);
 
@@ -867,24 +871,14 @@ async function reviewApplication(req, res) {
       targetAppStatus = 'APPROVED';
       targetStudentStatus = 'active';
       targetUserStatus = 'active';
-      const feeAmount = admissionFee ? parseFloat(admissionFee) : (parseFloat(student.monthlyRent) || 8500);
+      const resolvedRent = await resolveStudentApplicableRent(db, id);
+      const feeAmount = admissionFee ? parseFloat(admissionFee) : resolvedRent;
 
-      // Check if admission invoice already generated in payments table
-      const { rows: existingFee } = await db.query(
-        "SELECT id FROM payments WHERE studentId = $1 AND billingMonth = 'ADMISSION'",
-        [id]
-      );
-
-      if (existingFee.length === 0) {
-        await db.query(
-          `INSERT INTO payments (studentId, billingMonth, amountDue, amountPaid, status) VALUES ($1, $2, $3, 0, 'pending')`,
-          [id, 'ADMISSION', feeAmount]
-        );
-      }
+      await ensureAdvanceFeeInvoice(db, id, feeAmount > 0 ? feeAmount : null);
 
       await db.query(
         `INSERT INTO notifications (type, message) VALUES ($1, $2)`,
-        ['application_approved', `Application ${student.applicationId || student.id} approved for ${student.studentName}. Initial fee invoice generated.`]
+        ['application_approved', `Application ${student.applicationId || student.applicationid || student.id} approved for ${student.studentName || student.studentname}.`]
       );
 
       // Send WhatsApp welcome message (safe async, non-blocking)
@@ -1060,6 +1054,8 @@ async function allocateRoomToStudent(req, res) {
       `INSERT INTO allocations (studentId, roomId, bedId, status) VALUES ($1, $2, $3, 'active')`,
       [id, roomId, bedId]
     );
+
+    await ensureAdvanceFeeInvoice(db, id, roomFee);
 
     await db.query('COMMIT');
 

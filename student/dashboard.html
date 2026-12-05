@@ -2065,6 +2065,20 @@
       });
     }
 
+    function formatStudentBillingMonth(rawMonth) {
+      const val = String(rawMonth || '').trim();
+      if (!val) return 'Hostel Fee';
+      const upper = val.toUpperCase();
+      if (upper === 'ADMISSION' || upper === 'ADVANCE_FEE' || upper === 'ADVANCE FEE') return 'Advance Fee';
+      const match = val.match(/^(\d{4})-(\d{2})$/);
+      if (!match) return val;
+      const year = Number(match[1]);
+      const monthIdx = Number(match[2]) - 1;
+      if (monthIdx < 0 || monthIdx > 11) return val;
+      const dt = new Date(Date.UTC(year, monthIdx, 1));
+      return dt.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    }
+
     // Payments and simulated Razorpay payments loaders
     async function fetchMyPayments() {
       const token = localStorage.getItem('token');
@@ -2102,7 +2116,7 @@
             
             const row = document.createElement('tr');
             row.innerHTML = `
-              <td><strong>${esc(pay.billingMonth || '')}</strong></td>
+              <td><strong>${esc(formatStudentBillingMonth(pay.billingMonth || ''))}</strong></td>
               <td>${isPaid && paidDt ? esc(String(paidDt).split('T')[0].split(' ')[0]) : 'Pending'}</td>
               <td>₹${Number(pay.amountDue || 0).toLocaleString('en-IN')}</td>
               <td style="font-family:monospace; font-size:0.8rem;">${esc(refLabel)}</td>
@@ -2163,12 +2177,12 @@
       <div><div class="lbl">Student Name</div><div class="val">${esc(rec.studentName || '—')}</div></div>
       <div><div class="lbl">Mobile Number</div><div class="val">${esc(rec.phone || '—')}</div></div>
       <div><div class="lbl">Room &amp; Bed</div><div class="val">Room ${esc(rec.roomNumber || '—')} · Bed ${esc(rec.bedNumber || '—')}</div></div>
-      <div><div class="lbl">Billing Cycle</div><div class="val">${esc(rec.billingMonth || '—')}</div></div>
+      <div><div class="lbl">Billing Cycle</div><div class="val">${esc(rec.billingMonthLabel || formatStudentBillingMonth(rec.billingMonth || ''))}</div></div>
     </div>
     <table>
       <thead><tr><th>Description</th><th style="text-align:right;">Amount (INR)</th></tr></thead>
       <tbody>
-        <tr><td>Hostel Fee (${esc(rec.billingMonth || '')})</td><td style="text-align:right;">₹${Number(rec.amountDue || 0).toLocaleString('en-IN')}</td></tr>
+        <tr><td>Hostel Fee (${esc(rec.billingMonthLabel || formatStudentBillingMonth(rec.billingMonth || ''))})</td><td style="text-align:right;">₹${Number(rec.amountDue || 0).toLocaleString('en-IN')}</td></tr>
         <tr class="total-row"><td>Amount Paid</td><td style="text-align:right;">₹${Number(rec.amountPaid || 0).toLocaleString('en-IN')}</td></tr>
       </tbody>
     </table>
@@ -2200,7 +2214,7 @@
               UiRender.drawerSection('Official Payment Receipt', [
                 ['Receipt #', `<span style="font-family:monospace; font-weight:700;">${esc(rec.receiptNo || '—')}</span>`],
                 ['Date', esc(rec.date || '—')],
-                ['Billing Month', esc(rec.billingMonth || '—')],
+                ['Billing Cycle', esc(rec.billingMonthLabel || formatStudentBillingMonth(rec.billingMonth || ''))],
                 ['Status', `<strong>${esc(String(rec.status || 'PAID').toUpperCase())}</strong>`]
               ]),
               UiRender.drawerSection('Resident Details', [
@@ -2217,7 +2231,7 @@
             window._activePrintableReceipt = rec;
             DetailDrawer.open({
               title: `Receipt ${rec.receiptNo || ''}`,
-              subtitle: `Akshaya Deluxe Boys Hostel · ${rec.billingMonth || ''}`,
+              subtitle: `Akshaya Deluxe Boys Hostel · ${rec.billingMonthLabel || formatStudentBillingMonth(rec.billingMonth || '')}`,
               bodyHtml,
               footerHtml: `
                 <button type="button" class="btn btn-primary" onclick="printStudentReceiptCard(window._activePrintableReceipt)">Print / Save PDF</button>
@@ -2677,7 +2691,7 @@
       const bodyHtml = [
         UiRender.drawerSection('Invoice Summary', [
           ['Invoice #', `<span style="font-family:monospace; font-weight:700;">${esc(invNo)}</span>`],
-          ['Billing Cycle', esc(h.billingMonth || '—')],
+          ['Billing Cycle', esc(formatStudentBillingMonth(h.billingMonth || ''))],
           ['Status', `<strong>${esc(String(h.status || 'pending').toUpperCase())}</strong>`],
           ['Due Date', esc(dStr)],
           ['Paid Date', esc(pStr)],
@@ -2715,7 +2729,7 @@
 
       DetailDrawer.open({
         title: `Invoice ${invNo}`,
-        subtitle: `${h.billingMonth || 'Hostel Fee'}`,
+        subtitle: `${formatStudentBillingMonth(h.billingMonth || '')}`,
         bodyHtml,
         footerHtml: footerButtons
       });
@@ -2796,7 +2810,7 @@
         row.innerHTML = `
           <td>
             <div style="font-family:monospace; font-weight:700; color:var(--primary-deep); font-size:0.82rem;">${esc(invNo)}</div>
-            <div style="font-weight:700; color:var(--dark-slate); font-size:0.84rem; margin-top:2px;">${esc(h.billingMonth || '—')}</div>
+            <div style="font-weight:700; color:var(--dark-slate); font-size:0.84rem; margin-top:2px;">${esc(formatStudentBillingMonth(h.billingMonth || ''))}</div>
           </td>
           <td style="font-size:0.8rem;">
             <div style="color:${isOverdueStatus ? '#dc2626' : 'inherit'}; font-weight:${isOverdueStatus ? '700' : '500'};">Due: ${esc(dStr)}</div>
@@ -2822,7 +2836,7 @@
           card.innerHTML = `
             <div class="ui-mc-head">
               <div>
-                <div class="ui-mc-title">${esc(h.billingMonth || 'Hostel Fee')}</div>
+                <div class="ui-mc-title">${esc(formatStudentBillingMonth(h.billingMonth || ''))}</div>
                 <div class="ui-mc-sub">${esc(invNo)}${h.receiptNumber ? ' · ' + esc(h.receiptNumber) : ''}</div>
               </div>
               ${statusBadge}
@@ -2895,7 +2909,7 @@
           if (cfNetBalance) cfNetBalance.innerText = `₹${pendingAmt.toLocaleString('en-IN')}`;
 
           if (currentFeeMonthLabel) {
-            const cycleText = currentFee.billingMonth || 'Current Month';
+            const cycleText = currentFee.billingMonth ? formatStudentBillingMonth(currentFee.billingMonth) : 'Current Month';
             const invText = currentFee.invoiceNumber ? ` (${currentFee.invoiceNumber})` : '';
             currentFeeMonthLabel.innerText = `${cycleText}${invText}`;
           }
@@ -2988,7 +3002,7 @@
                 const dStr = due.dueDate ? new Date(due.dueDate).toLocaleDateString('en-IN') : 'N/A';
                 item.innerHTML = `
                   <div>
-                    <h4 style="margin:0; font-size:0.95rem; color:#991b1b;">${UiRender.escapeHtml(due.billingMonth)} Fee ${due.invoiceNumber ? `(${UiRender.escapeHtml(due.invoiceNumber)})` : ''}</h4>
+                    <h4 style="margin:0; font-size:0.95rem; color:#991b1b;">${UiRender.escapeHtml(formatStudentBillingMonth(due.billingMonth))} Fee ${due.invoiceNumber ? `(${UiRender.escapeHtml(due.invoiceNumber)})` : ''}</h4>
                     <span style="font-size:0.8rem; color:#b91c1c; font-weight:700;">₹${Number(bal).toLocaleString('en-IN')} &bull; ${UiRender.escapeHtml(due.status.toUpperCase())} &bull; Due: ${dStr}</span>
                   </div>
                   <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
@@ -3116,7 +3130,7 @@
 
       if (modalStudentName && currentStudentProfile) modalStudentName.innerText = currentStudentProfile.name || 'Student';
       if (modalRoomInfo && currentStudentProfile) modalRoomInfo.innerText = `Room ${currentStudentProfile.roomNumber} (Bed ${currentStudentProfile.bedNumber})`;
-      if (modalBillingMonth) modalBillingMonth.innerText = feeObj.billingMonth || 'Hostel Fee';
+      if (modalBillingMonth) modalBillingMonth.innerText = formatStudentBillingMonth(feeObj.billingMonth || '');
       if (modalFeeAmount) modalFeeAmount.innerText = `₹${Number(feeObj.amountDue || 8500).toLocaleString('en-IN')}`;
 
       openModal('paymentConfirmModal');
@@ -3161,7 +3175,7 @@
             amount: orderData.amount,
             currency: orderData.currency || 'INR',
             name: 'Akshaya Deluxe Boys Hostel',
-            description: `Hostel Rent Fee - ${orderData.billingMonth}`,
+            description: `Hostel Rent Fee - ${formatStudentBillingMonth(orderData.billingMonth)}`,
             order_id: orderData.orderId,
             prefill: {
               name: orderData.studentName,
@@ -3217,7 +3231,7 @@
         if (verifyData.success) {
           // Show Success Modal
           document.getElementById('successReceiptNo').innerText = verifyData.receiptNumber || 'N/A';
-          document.getElementById('successBillingMonth').innerText = verifyData.billingMonth || activeFeePaymentTarget.billingMonth;
+          document.getElementById('successBillingMonth').innerText = formatStudentBillingMonth(verifyData.billingMonth || activeFeePaymentTarget.billingMonth);
           document.getElementById('successAmount').innerText = `₹${Number(verifyData.amountPaid || activeFeePaymentTarget.amountDue).toLocaleString('en-IN')}`;
           document.getElementById('successPaymentId').innerText = verifyData.transactionId || payload.razorpay_payment_id;
 
@@ -3684,7 +3698,7 @@
           status: currentFee.status || 'pending',
           amount: bal
         };
-        opts.push(`<option value="${escapeStudentQrHtml(key)}">${escapeStudentQrHtml(currentFee.billingMonth || 'Current Month')} — ₹${bal.toLocaleString('en-IN')} (${escapeStudentQrHtml(currentFee.invoiceNumber || 'Current Due')})</option>`);
+        opts.push(`<option value="${escapeStudentQrHtml(key)}">${escapeStudentQrHtml(currentFee.billingMonth ? formatStudentBillingMonth(currentFee.billingMonth) : 'Current Month')} — ₹${bal.toLocaleString('en-IN')} (${escapeStudentQrHtml(currentFee.invoiceNumber || 'Current Due')})</option>`);
       }
 
       (previousDues || []).forEach(due => {
@@ -3699,7 +3713,7 @@
           status: due.status || 'overdue',
           amount: bal
         };
-        opts.push(`<option value="${escapeStudentQrHtml(key)}">${escapeStudentQrHtml(due.billingMonth)} — ₹${bal.toLocaleString('en-IN')} (${escapeStudentQrHtml(due.invoiceNumber || 'Due')})</option>`);
+        opts.push(`<option value="${escapeStudentQrHtml(key)}">${escapeStudentQrHtml(formatStudentBillingMonth(due.billingMonth))} — ₹${bal.toLocaleString('en-IN')} (${escapeStudentQrHtml(due.invoiceNumber || 'Due')})</option>`);
       });
 
       const currentMonthFallback = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
@@ -3733,7 +3747,7 @@
       const ctxStat = document.getElementById('qrCtxStatusBadge');
       if (ctxName && currentStudentProfile) ctxName.innerText = currentStudentProfile.name || 'Student';
       if (ctxId && currentStudentProfile) ctxId.innerText = currentStudentProfile.applicationId || `STU-${currentStudentProfile.id}`;
-      if (ctxInv) ctxInv.innerText = meta ? `${meta.invoiceNumber || 'Current'} (${meta.billingMonth || 'Current'})` : '—';
+      if (ctxInv) ctxInv.innerText = meta ? `${meta.invoiceNumber || 'Current'} (${meta.billingMonth ? formatStudentBillingMonth(meta.billingMonth) : 'Current'})` : '—';
       if (ctxOut) ctxOut.innerText = meta ? `₹${Number(meta.amount || 0).toLocaleString('en-IN')}` : '—';
       if (ctxStat && meta) ctxStat.innerText = (meta.status || 'pending').toUpperCase();
       updateQrSubmitButtonState();
@@ -3816,7 +3830,7 @@
           <tr>
             <td>
               <div style="font-family:monospace; font-weight:700; color:var(--primary-deep); font-size:0.8rem;">${escapeStudentQrHtml(sub.submissionNumber)}</div>
-              <div style="font-weight:700; font-size:0.84rem; margin-top:2px;">${escapeStudentQrHtml(sub.billingMonth || 'Hostel Fee')}</div>
+              <div style="font-weight:700; font-size:0.84rem; margin-top:2px;">${escapeStudentQrHtml(sub.billingMonth ? formatStudentBillingMonth(sub.billingMonth) : 'Hostel Fee')}</div>
               ${sub.invoiceNumber ? `<div style="font-size:0.72rem; color:var(--text-muted); font-family:monospace;">${escapeStudentQrHtml(sub.invoiceNumber)}</div>` : ''}
             </td>
             <td style="font-size:0.78rem;">
@@ -3851,7 +3865,7 @@
               <div class="ui-mc-head">
                 <div>
                   <div class="ui-mc-title">${escapeStudentQrHtml(sub.submissionNumber)}</div>
-                  <div class="ui-mc-sub">${escapeStudentQrHtml(sub.billingMonth || 'Hostel Fee')} &bull; Paid ${pDt}</div>
+                  <div class="ui-mc-sub">${escapeStudentQrHtml(sub.billingMonth ? formatStudentBillingMonth(sub.billingMonth) : 'Hostel Fee')} &bull; Paid ${pDt}</div>
                 </div>
                 ${badgeHtml}
               </div>

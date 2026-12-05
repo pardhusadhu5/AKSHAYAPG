@@ -778,13 +778,152 @@
         flex: 1 1 auto;
         justify-content: center;
       }
+      #paymentsPanel .list-container-card {
+        padding: 14px !important;
+      }
+      #paymentsPanel .lcc-header > div:last-child {
+        width: 100%;
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px !important;
+      }
+      #paymentsPanel .lcc-header > div:last-child > button {
+        width: 100%;
+        justify-content: center;
+        min-height: 38px;
+        padding: 7px 10px !important;
+        font-size: 0.76rem !important;
+      }
+      #paymentsPanel #paymentSearchInput,
+      #paymentsPanel #depositSearchInput {
+        min-width: 0;
+      }
+      #paymentsPanel .pay-filter-btn,
+      #paymentsPanel .dep-filter-btn {
+        min-height: 34px;
+      }
     }
 
-    @media (max-width: 520px) {
+    @media (max-width: 767px) {
       .finance-kpi-grid,
       .kpi-grid {
-        grid-template-columns: 1fr !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
         gap: 10px !important;
+        margin-bottom: 16px !important;
+      }
+      .finance-kpi-grid .stat-widget,
+      .kpi-grid .kpi-card {
+        padding: 12px 13px !important;
+        min-width: 0 !important;
+      }
+      .finance-kpi-grid .stat-widget h3,
+      .kpi-grid .kpi-value {
+        font-size: 1.18rem !important;
+        word-break: break-word;
+      }
+      .finance-kpi-grid .stat-widget h4,
+      .kpi-grid .kpi-title {
+        font-size: 0.68rem !important;
+      }
+    }
+
+    /* Notification Bell Overlay & Responsive Panel */
+    .noti-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
+      z-index: 1040;
+      display: none;
+    }
+    .noti-overlay.active {
+      display: block;
+    }
+    body.noti-scroll-locked {
+      overflow: hidden !important;
+      overscroll-behavior: none;
+    }
+    #headerActionsWrap.noti-open {
+      z-index: 1060 !important;
+    }
+    #notiDropdown {
+      position: absolute;
+      right: 0;
+      top: 44px;
+      width: 340px;
+      max-width: min(360px, calc(100vw - 24px));
+      max-height: min(480px, calc(100vh - 90px));
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
+      border: 1px solid #e2e8f0;
+      padding: 14px;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 1060;
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+    #notiItemsList {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    @media (max-width: 768px) {
+      #notiDropdown {
+        position: fixed !important;
+        left: 12px !important;
+        right: 12px !important;
+        top: 66px !important;
+        width: auto !important;
+        max-width: calc(100vw - 24px) !important;
+        max-height: calc(100dvh - 84px) !important;
+        padding: 14px !important;
+        border-radius: 14px !important;
+        box-shadow: 0 22px 48px rgba(15, 23, 42, 0.28) !important;
+        z-index: 1060 !important;
+      }
+    }
+
+    /* Rent Ledger Modal Responsive Grids */
+    .rent-ledger-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      font-size: 0.85rem;
+    }
+    .rent-ledger-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .rent-ledger-table-wrap {
+      max-height: 210px;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid #E5E7EB;
+      border-radius: 8px;
+    }
+    .rent-ledger-table-wrap table {
+      min-width: 540px;
+    }
+    @media (max-width: 640px) {
+      .rent-ledger-meta-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+        font-size: 0.8rem !important;
+      }
+      .rent-ledger-summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px !important;
       }
     }
 
@@ -2256,8 +2395,9 @@
 </head>
 <body>
 
-  <!-- Sidebar Backdrop Overlay for Mobile -->
+  <!-- Sidebar & Notification Backdrop Overlays for Mobile -->
   <div class="sidebar-overlay" id="sidebarOverlay"></div>
+  <div class="noti-overlay" id="notiOverlay"></div>
 
   <!-- Mobile Header -->
   <div class="mobile-header">
@@ -2345,20 +2485,23 @@
         <p id="panelSubtitle">Welcome back to Akshaya Deluxe PG console.</p>
       </div>
       
-      <div style="display:flex; align-items:center; gap:20px; position:relative; z-index: 100;">
+      <div id="headerActionsWrap" style="display:flex; align-items:center; gap:20px; position:relative; z-index: 100;">
         <!-- Notification Center -->
         <div style="position:relative;">
-          <button id="notiBtn" title="Notifications &amp; Pending Receipts" style="background:none; border:none; color:var(--dark-slate); cursor:pointer; position:relative; padding:6px; display:flex; align-items:center; justify-content:center; transition:var(--transition-fast);" aria-label="Notifications">
+          <button id="notiBtn" type="button" title="Notifications &amp; Pending Receipts" style="background:none; border:none; color:var(--dark-slate); cursor:pointer; position:relative; padding:6px; min-width:38px; min-height:38px; display:flex; align-items:center; justify-content:center; transition:var(--transition-fast); touch-action:manipulation;" aria-label="Notifications" aria-expanded="false" aria-controls="notiDropdown">
             <i data-lucide="bell" style="width:22px; height:22px;"></i>
             <span id="notiBadge" style="position:absolute; top:-2px; right:-2px; background:#ef4444; color:white; font-size:0.65rem; font-weight:700; min-width:16px; height:16px; padding:0 4px; border-radius:999px; display:none; align-items:center; justify-content:center; border:2px solid white; box-sizing:border-box;">0</span>
           </button>
-          <!-- Notification Dropdown Menu -->
-          <div id="notiDropdown" style="position:absolute; right:0; top:40px; width:320px; max-width:92vw; background:white; border-radius:var(--radius-md); box-shadow:var(--shadow-lg); border:1px solid rgba(0,0,0,0.06); padding:16px; display:none; flex-direction:column; gap:12px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(0,0,0,0.05); padding-bottom:8px; margin-bottom:4px;">
+          <!-- Notification Dropdown / Mobile Panel -->
+          <div id="notiDropdown" role="dialog" aria-label="Notifications">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(0,0,0,0.06); padding-bottom:8px; margin-bottom:2px; gap:8px;">
               <h4 style="margin:0; font-weight:800; font-size:0.9rem; color:var(--dark-slate);">Notifications</h4>
-              <button onclick="markAllAdminNotisRead()" style="background:none; border:none; color:var(--primary-brand); font-size:0.75rem; cursor:pointer; font-weight:700;">Mark all read</button>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <button type="button" onclick="markAllAdminNotisRead()" style="background:none; border:none; color:var(--primary-brand); font-size:0.75rem; cursor:pointer; font-weight:700; padding:4px;">Mark all read</button>
+                <button type="button" id="closeNotiPanelBtn" onclick="closeAdminNotiPanel()" aria-label="Close notifications" style="background:#f1f5f9; border:none; color:#475569; width:28px; height:28px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; font-size:1.05rem; cursor:pointer; line-height:1;">&times;</button>
+              </div>
             </div>
-            <div style="text-align:center; padding:12px; color:var(--text-muted); font-size:0.8rem;">Loading alerts...</div>
+            <div id="notiItemsList" style="text-align:center; padding:12px; color:var(--text-muted); font-size:0.8rem;">Loading alerts...</div>
           </div>
         </div>
 
@@ -2744,8 +2887,8 @@
       <div class="list-container-card" style="background:white; padding:24px; border-radius:12px; border:1px solid #E5E7EB;">
         <div class="lcc-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; flex-wrap:wrap; gap:12px;">
           <div>
-            <h3 style="margin:0; font-size:1.2rem; font-weight:800; color:var(--dark-slate);">Monthly Rent Invoices & Ledger</h3>
-            <p style="margin:4px 0 0 0; font-size:0.8rem; color:var(--text-muted);">Generate automatic monthly rent invoices, record partial/advance payments, manage late fee penalties, and trigger payment reminders.</p>
+            <h3 style="margin:0; font-size:1.2rem; font-weight:800; color:var(--dark-slate);">Monthly Rent Invoices &amp; Ledger</h3>
+            <p style="margin:4px 0 0 0; font-size:0.8rem; color:var(--text-muted);">Generate automatic monthly rent &amp; advance fee invoices, collect full monthly payments, manage late fees, and trigger reminders.</p>
           </div>
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
             <button class="btn btn-primary" style="padding:7px 13px; font-size:0.8rem; display:inline-flex; align-items:center; gap:5px;" onclick="triggerMonthlyBillingRun()">
@@ -5101,7 +5244,7 @@
         <div class="form-group" style="margin-bottom:14px;">
           <label style="display:block; font-size:0.85rem; font-weight:700; margin-bottom:4px;">Payment Amount (₹) *</label>
           <input type="number" step="0.01" min="1" id="recPayAmount" required style="width:100%; padding:9px 12px; font-size:1rem; font-weight:700; border:1px solid #cbd5e1; border-radius:6px;" oninput="calculateRecordPaymentPreview()">
-          <span style="font-size:0.75rem; color:var(--text-muted);" id="recPayAmountHint">Enter amount to record partial, exact, or advance payment.</span>
+          <span style="font-size:0.75rem; color:var(--text-muted);" id="recPayAmountHint">Full invoice payment is required (partial payments are not supported).</span>
         </div>
 
         <div style="margin-bottom:14px;" id="recPayWaiveLateFeeGroup">
@@ -5708,6 +5851,29 @@
     })();
 
     if (typeof lucide !== 'undefined') lucide.createIcons();
+
+    // Shared full billing month display helper (preserves raw DB values)
+    function formatBillingMonthLabel(rawMonth) {
+      const raw = String(rawMonth || '').trim();
+      if (!raw) return 'Advance Fee';
+      const upper = raw.toUpperCase();
+      if (upper === 'ADMISSION' || upper === 'ADVANCE_FEE' || upper === 'ADMISSION FEE' || upper === 'ADVANCE FEE') {
+        return 'Advance Fee';
+      }
+      const match = /^(\d{4})-(\d{2})$/.exec(raw);
+      if (match) {
+        const y = parseInt(match[1], 10);
+        const mIdx = parseInt(match[2], 10) - 1;
+        if (mIdx >= 0 && mIdx <= 11) {
+          return new Date(Date.UTC(y, mIdx, 1)).toLocaleDateString('en-US', {
+            month: 'long',
+            year: 'numeric',
+            timeZone: 'UTC'
+          });
+        }
+      }
+      return raw;
+    }
 
     // Global active room details tracking
     let activeDetailsRoomId = null;
@@ -8634,8 +8800,9 @@
       const paidVal = Number(pay.amountPaid || 0);
       const balanceVal = Number(pay.pendingAmount ?? Math.max(0, (dueVal + lateVal) - paidVal));
       const statusStr = (pay.status || 'pending').toUpperCase();
-      const isAdmission = !pay.billingMonth || String(pay.billingMonth).toLowerCase() === 'admission';
-      const cycleLabel = isAdmission ? 'Admission Fee' : pay.billingMonth;
+      const rawCycle = String(pay.billingMonth || '').trim();
+      const isAdmission = !rawCycle || ['ADMISSION', 'ADVANCE_FEE'].includes(rawCycle.toUpperCase());
+      const cycleLabel = pay.billingMonthLabel || formatBillingMonthLabel(rawCycle);
 
       const bodyHtml = [
         UiRender.drawerSection('Invoice Summary', [
@@ -8720,20 +8887,8 @@
           : `<span class="room-pill unassigned"><i data-lucide="help-circle" style="width:12px; height:12px;"></i>Unassigned</span>`;
 
         const rawMonth = pay.billingMonth || '';
-        let monthLabel = rawMonth;
-        let isAdmission = false;
-        if (!rawMonth || rawMonth === 'ADMISSION' || rawMonth.toLowerCase() === 'admission') {
-          monthLabel = 'Admission Fee';
-          isAdmission = true;
-        } else if (/^\d{4}-\d{2}$/.test(rawMonth)) {
-          try {
-            const [y, m] = rawMonth.split('-');
-            const monthDate = new Date(parseInt(y), parseInt(m) - 1, 1);
-            monthLabel = monthDate.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
-          } catch (_) {
-            monthLabel = rawMonth;
-          }
-        }
+        const isAdmission = !rawMonth || ['ADMISSION', 'ADVANCE_FEE'].includes(String(rawMonth).trim().toUpperCase());
+        const monthLabel = pay.billingMonthLabel || formatBillingMonthLabel(rawMonth);
         const monthHtml = `<span class="month-pill ${isAdmission ? 'admission' : ''}">${UiRender.escapeHtml(monthLabel)}</span>`;
 
         let dueHtml = '—';
@@ -9594,7 +9749,7 @@
       document.getElementById('recPayStudentName').innerText = studentName;
       document.getElementById('recPayRoom').innerText = room || 'Unassigned';
       document.getElementById('recPayInvoiceNum').innerText = invoiceNum;
-      document.getElementById('recPayMonth').innerText = month;
+      document.getElementById('recPayMonth').innerText = formatBillingMonthLabel(month);
       document.getElementById('recPayAmountDue').innerText = `₹${currentRecPay.amountDue.toLocaleString('en-IN')}`;
       document.getElementById('recPayLateFee').innerText = `₹${currentRecPay.lateFee.toLocaleString('en-IN')}`;
       document.getElementById('recPayAlreadyPaid').innerText = `₹${currentRecPay.amountPaid.toLocaleString('en-IN')}`;
@@ -9631,15 +9786,15 @@
       const totalDue = currentRecPay.amountDue + effLate;
       const newTotalPaid = currentRecPay.amountPaid + payAmt;
 
-      if (newTotalPaid >= totalDue) {
+      if (newTotalPaid + 0.01 >= totalDue) {
         const advance = newTotalPaid - totalDue;
-        statusEl.innerText = advance > 0 ? `PAID (Advance: ₹${advance.toLocaleString('en-IN')})` : 'PAID (Fully Cleared)';
+        statusEl.innerText = advance > 0.01 ? `PAID (Excess: ₹${advance.toLocaleString('en-IN')})` : 'PAID (Fully Cleared)';
         statusEl.style.color = '#10b981';
         balEl.innerText = '₹0';
       } else if (newTotalPaid > 0) {
         const remaining = totalDue - newTotalPaid;
-        statusEl.innerText = 'PARTIALLY PAID';
-        statusEl.style.color = '#d97706';
+        statusEl.innerText = `FULL PAYMENT REQUIRED (Short by ₹${remaining.toLocaleString('en-IN')})`;
+        statusEl.style.color = '#dc2626';
         balEl.innerText = `₹${remaining.toLocaleString('en-IN')}`;
       } else {
         statusEl.innerText = 'PENDING';
@@ -9657,6 +9812,14 @@
       const referenceNumber = document.getElementById('recPayReference').value;
       const notes = document.getElementById('recPayNotes').value;
       const waiveLateFee = document.getElementById('recPayWaiveLateFee')?.checked || false;
+
+      const effLate = waiveLateFee ? 0 : (currentRecPay.lateFee || 0);
+      const totalDue = (currentRecPay.amountDue || 0) + effLate;
+      const remainingDue = Math.max(0, totalDue - (currentRecPay.amountPaid || 0));
+      if (remainingDue > 0 && (Number.isNaN(amount) || amount + 0.01 < remainingDue)) {
+        AppToast.show(`Partial payments are not accepted. Please enter the full remaining amount (₹${remainingDue.toLocaleString('en-IN')}).`, 'warning');
+        return;
+      }
 
       const submitBtn = document.getElementById('recPaySubmitBtn');
       if (submitBtn) {
@@ -9774,106 +9937,119 @@
         const data = await res.json();
 
         if (data.success) {
-          const s = data.student;
-          const sum = data.summary;
+          const esc = UiRender.escapeHtml;
+          const s = data.student || {};
+          const sum = data.summary || { totalBilled: 0, totalPaid: 0, totalPending: 0, invoiceCount: 0 };
           const invoices = data.invoices || [];
           const txns = data.transactions || [];
+          const studentFullName = String(s.name || s.studentName || s.studentname || 'Student').trim() || 'Student';
+          const customId = s.customId || s.studentCustomId || '';
+          const roomNum = s.roomNumber && s.roomNumber !== 'Unassigned' ? s.roomNumber : null;
+          const bedLbl = s.bedLabel && s.bedLabel !== 'Unassigned' ? s.bedLabel : null;
+          const roomBedDisplay = roomNum ? `Room ${roomNum}${bedLbl ? ' / ' + bedLbl : ''}` : 'Unassigned';
+          const monthlyRentNum = parseFloat(s.monthlyRent ?? s.monthlyrent ?? 0);
+          const phoneDisplay = s.phone || '—';
 
-          document.getElementById('rentHistoryStudentName').innerText = `${s.name} — Rent Ledger`;
+          document.getElementById('rentHistoryStudentName').innerText = `${studentFullName} — Rent Ledger`;
 
           container.innerHTML = `
-            <div style="background:#f8fafc; padding:14px 18px; border-radius:8px; border:1px solid #e2e8f0; margin-bottom:18px;">
-              <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:10px; font-size:0.85rem;">
-                <div><strong>Custom ID:</strong> ${s.customId}</div>
-                <div><strong>Room / Bed:</strong> Room ${s.roomNumber} (${s.bedLabel})</div>
-                <div><strong>Monthly Rent:</strong> ₹${parseFloat(s.monthlyRent || 0).toLocaleString('en-IN')}</div>
-                <div><strong>Phone:</strong> ${s.phone}</div>
+            <div style="background:#f8fafc; padding:14px 16px; border-radius:10px; border:1px solid #e2e8f0; margin-bottom:16px;">
+              <div class="rent-ledger-meta-grid">
+                <div><strong>Student:</strong> ${esc(studentFullName)}${customId ? ` <span style="color:var(--text-muted); font-size:0.74rem;">(${esc(customId)})</span>` : ''}</div>
+                <div><strong>Room / Bed:</strong> ${esc(roomBedDisplay)}</div>
+                <div><strong>Monthly Rent:</strong> ₹${Number(Number.isNaN(monthlyRentNum) ? 0 : monthlyRentNum).toLocaleString('en-IN')}</div>
+                <div><strong>Phone:</strong> ${esc(phoneDisplay)}</div>
               </div>
             </div>
 
-            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:12px; margin-bottom:18px;">
-              <div style="background:white; padding:12px; border:1px solid #e2e8f0; border-radius:8px; text-align:center;">
-                <div style="font-size:0.75rem; color:var(--text-muted);">Total Billed</div>
-                <div style="font-size:1.15rem; font-weight:800; color:var(--dark-slate);">₹${sum.totalBilled.toLocaleString('en-IN')}</div>
+            <div class="rent-ledger-summary-grid">
+              <div style="background:white; padding:12px; border:1px solid #e2e8f0; border-radius:10px; text-align:center;">
+                <div style="font-size:0.72rem; color:var(--text-muted); text-transform:uppercase; font-weight:700;">Total Billed</div>
+                <div style="font-size:1.1rem; font-weight:800; color:var(--dark-slate); margin-top:3px;">₹${Number(sum.totalBilled || 0).toLocaleString('en-IN')}</div>
               </div>
-              <div style="background:white; padding:12px; border:1px solid #e2e8f0; border-radius:8px; text-align:center;">
-                <div style="font-size:0.75rem; color:var(--text-muted);">Total Paid</div>
-                <div style="font-size:1.15rem; font-weight:800; color:#10b981;">₹${sum.totalPaid.toLocaleString('en-IN')}</div>
+              <div style="background:white; padding:12px; border:1px solid #e2e8f0; border-radius:10px; text-align:center;">
+                <div style="font-size:0.72rem; color:var(--text-muted); text-transform:uppercase; font-weight:700;">Total Paid</div>
+                <div style="font-size:1.1rem; font-weight:800; color:#10b981; margin-top:3px;">₹${Number(sum.totalPaid || 0).toLocaleString('en-IN')}</div>
               </div>
-              <div style="background:white; padding:12px; border:1px solid #e2e8f0; border-radius:8px; text-align:center;">
-                <div style="font-size:0.75rem; color:var(--text-muted);">Pending Balance</div>
-                <div style="font-size:1.15rem; font-weight:800; color:${sum.totalPending > 0 ? '#ef4444' : '#10b981'};">₹${sum.totalPending.toLocaleString('en-IN')}</div>
+              <div style="background:white; padding:12px; border:1px solid #e2e8f0; border-radius:10px; text-align:center;">
+                <div style="font-size:0.72rem; color:var(--text-muted); text-transform:uppercase; font-weight:700;">Pending Balance</div>
+                <div style="font-size:1.1rem; font-weight:800; color:${Number(sum.totalPending || 0) > 0 ? '#ef4444' : '#10b981'}; margin-top:3px;">₹${Number(sum.totalPending || 0).toLocaleString('en-IN')}</div>
               </div>
-              <div style="background:white; padding:12px; border:1px solid #e2e8f0; border-radius:8px; text-align:center;">
-                <div style="font-size:0.75rem; color:var(--text-muted);">Total Invoices</div>
-                <div style="font-size:1.15rem; font-weight:800; color:var(--primary-deep);">${sum.invoiceCount}</div>
+              <div style="background:white; padding:12px; border:1px solid #e2e8f0; border-radius:10px; text-align:center;">
+                <div style="font-size:0.72rem; color:var(--text-muted); text-transform:uppercase; font-weight:700;">Total Invoices</div>
+                <div style="font-size:1.1rem; font-weight:800; color:var(--primary-deep); margin-top:3px;">${Number(sum.invoiceCount || invoices.length)}</div>
               </div>
             </div>
 
-            <h4 style="margin:16px 0 8px 0; font-size:0.95rem; font-weight:800;">Generated Invoices</h4>
-            <div style="max-height:180px; overflow-y:auto; border:1px solid #E5E7EB; border-radius:6px; margin-bottom:18px;">
-              <table class="data-table" style="width:100%; font-size:0.75rem;">
+            <h4 style="margin:14px 0 8px 0; font-size:0.95rem; font-weight:800;">Generated Invoices</h4>
+            <div class="rent-ledger-table-wrap" style="margin-bottom:16px;">
+              <table class="data-table" style="width:100%; font-size:0.76rem; margin:0;">
                 <thead style="background:#f8fafc;">
                   <tr>
-                    <th style="padding:6px 8px;">Invoice #</th>
-                    <th style="padding:6px 8px;">Month</th>
-                    <th style="padding:6px 8px;">Due Date</th>
-                    <th style="padding:6px 8px; text-align:right;">Due</th>
-                    <th style="padding:6px 8px; text-align:right;">Late</th>
-                    <th style="padding:6px 8px; text-align:right;">Paid</th>
-                    <th style="padding:6px 8px; text-align:center;">Status</th>
-                    <th style="padding:6px 8px; text-align:center;">Action</th>
+                    <th style="padding:7px 9px;">Invoice #</th>
+                    <th style="padding:7px 9px;">Month</th>
+                    <th style="padding:7px 9px;">Due Date</th>
+                    <th style="padding:7px 9px; text-align:right;">Due</th>
+                    <th style="padding:7px 9px; text-align:right;">Late</th>
+                    <th style="padding:7px 9px; text-align:right;">Paid</th>
+                    <th style="padding:7px 9px; text-align:center;">Status</th>
+                    <th style="padding:7px 9px; text-align:center;">Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   ${invoices.length > 0 ? invoices.map(inv => {
-                    const due = parseFloat(inv.amountDue || inv.amountdue || 0);
-                    const late = parseFloat(inv.lateFee || inv.latefee || 0);
-                    const paid = parseFloat(inv.amountPaid || inv.amountpaid || 0);
+                    const due = parseFloat(inv.amountDue ?? inv.amountdue ?? 0);
+                    const late = parseFloat(inv.lateFee ?? inv.latefee ?? 0);
+                    const paid = parseFloat(inv.amountPaid ?? inv.amountpaid ?? 0);
                     const st = (inv.status || 'pending').toLowerCase();
                     const dStr = (inv.dueDate || inv.duedate) ? formatStandardDate(inv.dueDate || inv.duedate) : '—';
                     const invNo = inv.invoiceNumber || inv.invoicenumber || `INV-${inv.id}`;
+                    const rawBMonth = inv.billingMonth || inv.billingmonth || '';
+                    const bMonthDisplay = inv.billingMonthLabel || formatBillingMonthLabel(rawBMonth);
                     return `
                       <tr>
-                        <td style="padding:6px 8px; font-family:monospace; font-weight:700;">${invNo}</td>
-                        <td style="padding:6px 8px;">${inv.billingMonth || inv.billingmonth}</td>
-                        <td style="padding:6px 8px;">${dStr}</td>
-                        <td style="padding:6px 8px; text-align:right;">₹${due.toLocaleString('en-IN')}</td>
-                        <td style="padding:6px 8px; text-align:right; color:#ef4444;">${late > 0 ? '+₹' + late.toLocaleString('en-IN') : '—'}</td>
-                        <td style="padding:6px 8px; text-align:right; color:#10b981; font-weight:700;">₹${paid.toLocaleString('en-IN')}</td>
-                        <td style="padding:6px 8px; text-align:center;"><span class="status-badge ${st === 'paid' ? 'active' : (st === 'partial' ? 'partially' : 'inactive')}">${st.toUpperCase()}</span></td>
-                        <td style="padding:6px 8px; text-align:center;">
-                          ${st !== 'paid' ? `<button class="btn btn-primary" style="padding:3px 7px; font-size:0.65rem; background:#10b981; border-color:#10b981;" onclick="closeModal('studentRentHistoryModal'); openRecordPaymentModal(${inv.id}, '${invNo.replace(/'/g, "\\'")}', '${(s.name || '').replace(/'/g, "\\'")}', '${(s.roomNumber || '').replace(/'/g, "\\'")}', '${inv.billingMonth || inv.billingmonth}', ${due}, ${late}, ${paid})">Pay</button>` : ''}
+                        <td style="padding:7px 9px; font-family:monospace; font-weight:700; white-space:nowrap;">${esc(invNo)}</td>
+                        <td style="padding:7px 9px; font-weight:700; white-space:nowrap;">${esc(bMonthDisplay)}</td>
+                        <td style="padding:7px 9px; white-space:nowrap;">${esc(dStr)}</td>
+                        <td style="padding:7px 9px; text-align:right; white-space:nowrap;">₹${due.toLocaleString('en-IN')}</td>
+                        <td style="padding:7px 9px; text-align:right; color:#ef4444; white-space:nowrap;">${late > 0 ? '+₹' + late.toLocaleString('en-IN') : '—'}</td>
+                        <td style="padding:7px 9px; text-align:right; color:#10b981; font-weight:700; white-space:nowrap;">₹${paid.toLocaleString('en-IN')}</td>
+                        <td style="padding:7px 9px; text-align:center;"><span class="status-badge ${st === 'paid' ? 'active' : (st === 'partial' ? 'partially' : 'inactive')}">${esc(st.toUpperCase())}</span></td>
+                        <td style="padding:7px 9px; text-align:center;">
+                          ${st !== 'paid' ? `<button class="btn btn-primary" style="padding:4px 9px; font-size:0.7rem; background:#10b981; border-color:#10b981;" onclick="closeModal('studentRentHistoryModal'); openRecordPaymentModal(${inv.id}, '${invNo.replace(/'/g, "\\'")}', '${studentFullName.replace(/'/g, "\\'")}', '${(roomNum || 'Unassigned').replace(/'/g, "\\'")}', '${rawBMonth.replace(/'/g, "\\'")}', ${due}, ${late}, ${paid})">Pay</button>` : '—'}
                         </td>
                       </tr>
                     `;
-                  }).join('') : '<tr><td colspan="8" style="text-align:center; padding:12px; color:var(--text-muted);">No invoices generated for this student.</td></tr>'}
+                  }).join('') : '<tr><td colspan="8" style="text-align:center; padding:14px; color:var(--text-muted);">No invoices generated for this student.</td></tr>'}
                 </tbody>
               </table>
             </div>
 
-            <h4 style="margin:16px 0 8px 0; font-size:0.95rem; font-weight:800;">Payment Transactions</h4>
-            <div style="max-height:160px; overflow-y:auto; border:1px solid #E5E7EB; border-radius:6px;">
-              <table class="data-table" style="width:100%; font-size:0.75rem;">
+            <h4 style="margin:14px 0 8px 0; font-size:0.95rem; font-weight:800;">Payment Transactions</h4>
+            <div class="rent-ledger-table-wrap">
+              <table class="data-table" style="width:100%; font-size:0.76rem; margin:0;">
                 <thead style="background:#f8fafc;">
                   <tr>
-                    <th style="padding:6px 8px;">Date</th>
-                    <th style="padding:6px 8px;">Cycle</th>
-                    <th style="padding:6px 8px;">Mode</th>
-                    <th style="padding:6px 8px;">Reference #</th>
-                    <th style="padding:6px 8px; text-align:right;">Amount</th>
+                    <th style="padding:7px 9px;">Date</th>
+                    <th style="padding:7px 9px;">Cycle</th>
+                    <th style="padding:7px 9px;">Mode</th>
+                    <th style="padding:7px 9px;">Reference #</th>
+                    <th style="padding:7px 9px; text-align:right;">Amount</th>
                   </tr>
                 </thead>
                 <tbody>
-                  ${txns.length > 0 ? txns.map(tx => `
+                  ${txns.length > 0 ? txns.map(tx => {
+                    const txMonthDisplay = tx.billingMonthLabel || formatBillingMonthLabel(tx.billingMonth || tx.billingmonth || '');
+                    return `
                     <tr>
-                      <td style="padding:6px 8px; white-space:nowrap;">${formatStandardDate(tx.paymentDate || tx.paymentdate || tx.createdAt)}</td>
-                      <td style="padding:6px 8px;">${tx.billingMonth || tx.billingmonth || '—'}</td>
-                      <td style="padding:6px 8px;">${tx.paymentMode || tx.paymentmode}</td>
-                      <td style="padding:6px 8px; font-family:monospace;">${tx.referenceNumber || tx.referencenumber || '—'}</td>
-                      <td style="padding:6px 8px; text-align:right; font-weight:700; color:#10b981;">₹${parseFloat(tx.amount || 0).toLocaleString('en-IN')}</td>
+                      <td style="padding:7px 9px; white-space:nowrap;">${esc(formatStandardDate(tx.paymentDate || tx.paymentdate || tx.createdAt))}</td>
+                      <td style="padding:7px 9px; font-weight:600; white-space:nowrap;">${esc(txMonthDisplay)}</td>
+                      <td style="padding:7px 9px; white-space:nowrap;">${esc(tx.paymentMode || tx.paymentmode || 'Manual')}</td>
+                      <td style="padding:7px 9px; font-family:monospace; white-space:nowrap;">${esc(tx.referenceNumber || tx.referencenumber || '—')}</td>
+                      <td style="padding:7px 9px; text-align:right; font-weight:700; color:#10b981; white-space:nowrap;">₹${parseFloat(tx.amount || 0).toLocaleString('en-IN')}</td>
                     </tr>
-                  `).join('') : '<tr><td colspan="5" style="text-align:center; padding:12px; color:var(--text-muted);">No transaction receipts found.</td></tr>'}
+                  `;
+                  }).join('') : '<tr><td colspan="5" style="text-align:center; padding:14px; color:var(--text-muted);">No transaction receipts found.</td></tr>'}
                 </tbody>
               </table>
             </div>
@@ -10403,7 +10579,7 @@
       meta.slice.forEach(log => {
         const stuName = esc(log.studentName || ('Student ID ' + log.studentId));
         const parName = esc(log.parentName || 'Parent');
-        const rentMonth = esc(log.rentMonth || '—');
+        const rentMonth = esc(log.rentMonth ? formatBillingMonthLabel(log.rentMonth) : '—');
         const stage = esc(log.reminderStage || 'MANUAL');
         const outAmt = Number(log.outstandingAmount || 0);
         const recRole = esc(log.recipientRole || (log.channel === 'whatsapp' ? 'PARENT' : 'RECIPIENT'));
@@ -10708,8 +10884,35 @@
       }
     }
 
-    function openQrVerificationFromNotification(statusFilter = 'UNDER_REVIEW') {
+    const notiBtn = document.getElementById('notiBtn');
+    const notiDropdown = document.getElementById('notiDropdown');
+    const notiOverlay = document.getElementById('notiOverlay');
+    const headerActionsWrap = document.getElementById('headerActionsWrap');
+
+    function closeAdminNotiPanel() {
       if (notiDropdown) notiDropdown.style.display = 'none';
+      if (notiOverlay) notiOverlay.classList.remove('active');
+      if (headerActionsWrap) headerActionsWrap.classList.remove('noti-open');
+      if (notiBtn) notiBtn.setAttribute('aria-expanded', 'false');
+      document.body.classList.remove('noti-scroll-locked');
+    }
+
+    function openAdminNotiPanel() {
+      if (!notiDropdown) return;
+      if (typeof closeAdminProfileMenu === 'function') closeAdminProfileMenu();
+      notiDropdown.style.display = 'flex';
+      if (notiOverlay) notiOverlay.classList.add('active');
+      if (headerActionsWrap) headerActionsWrap.classList.add('noti-open');
+      if (notiBtn) notiBtn.setAttribute('aria-expanded', 'true');
+      if (window.innerWidth <= 767) {
+        document.body.classList.add('noti-scroll-locked');
+      }
+      fetchAdminNotifications();
+      if (typeof fetchAdminQrSubmissionsBadge === 'function') fetchAdminQrSubmissionsBadge();
+    }
+
+    function openQrVerificationFromNotification(statusFilter = 'UNDER_REVIEW') {
+      closeAdminNotiPanel();
       const targetFilter = statusFilter || 'UNDER_REVIEW';
       activeQrSubStatusFilter = targetFilter;
       document.querySelectorAll('.qr-filter-btn').forEach(b => {
@@ -10725,7 +10928,7 @@
       if (id) {
         await markAdminNotiRead(id);
       }
-      if (notiDropdown) notiDropdown.style.display = 'none';
+      closeAdminNotiPanel();
       const t = String(type || '').toLowerCase();
       const c = String(category || '').toUpperCase();
       const m = String(rawMessage || '').toLowerCase();
@@ -10742,24 +10945,39 @@
       }
     }
 
-    const notiBtn = document.getElementById('notiBtn');
-    const notiDropdown = document.getElementById('notiDropdown');
     if (notiBtn && notiDropdown) {
       notiBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (typeof closeAdminProfileMenu === 'function') closeAdminProfileMenu();
-        const isOpening = notiDropdown.style.display === 'none' || notiDropdown.style.display === '';
-        notiDropdown.style.display = isOpening ? 'flex' : 'none';
-        if (isOpening) {
-          fetchAdminNotifications();
-          if (typeof fetchAdminQrSubmissionsBadge === 'function') fetchAdminQrSubmissionsBadge();
+        const isClosed = notiDropdown.style.display === 'none' || notiDropdown.style.display === '';
+        if (isClosed) {
+          openAdminNotiPanel();
+        } else {
+          closeAdminNotiPanel();
         }
       });
     }
 
+    if (notiOverlay) {
+      notiOverlay.addEventListener('click', () => closeAdminNotiPanel());
+    }
+
     document.addEventListener('click', (e) => {
-      if (notiDropdown && !notiDropdown.contains(e.target) && e.target !== notiBtn) {
-        notiDropdown.style.display = 'none';
+      if (notiDropdown && notiDropdown.style.display !== 'none' && notiDropdown.style.display !== '' && !notiDropdown.contains(e.target) && !notiBtn?.contains(e.target)) {
+        closeAdminNotiPanel();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && notiDropdown && notiDropdown.style.display === 'flex') {
+        closeAdminNotiPanel();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (window.innerWidth > 767) {
+        document.body.classList.remove('noti-scroll-locked');
+      } else if (notiDropdown && notiDropdown.style.display === 'flex') {
+        document.body.classList.add('noti-scroll-locked');
       }
     });
 
@@ -10796,15 +11014,18 @@
         : '';
 
       let contentHtml = `
-        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(0,0,0,0.06); padding-bottom:8px; margin-bottom:6px;">
-          <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(0,0,0,0.06); padding-bottom:8px; margin-bottom:6px; gap:8px;">
+          <div style="min-width:0;">
             <h4 style="margin:0; font-weight:800; font-size:0.9rem; color:var(--dark-slate);">Alerts &amp; Review Queue</h4>
             <span style="font-size:0.7rem; color:var(--text-muted);">${latestNotiUnreadCount} unread alert${latestNotiUnreadCount === 1 ? '' : 's'} &bull; ${latestQrPendingCount} pending receipt${latestQrPendingCount === 1 ? '' : 's'}</span>
           </div>
-          <button onclick="markAllAdminNotisRead()" style="background:none; border:none; color:var(--primary-brand); font-size:0.75rem; cursor:pointer; font-weight:700;">Mark all read</button>
+          <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+            <button type="button" onclick="markAllAdminNotisRead()" style="background:none; border:none; color:var(--primary-brand); font-size:0.75rem; cursor:pointer; font-weight:700; padding:4px; white-space:nowrap;">Mark all read</button>
+            <button type="button" id="closeNotiPanelBtn" onclick="closeAdminNotiPanel()" aria-label="Close notifications" style="background:#f1f5f9; border:none; color:#475569; width:28px; height:28px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; font-size:1.05rem; cursor:pointer; line-height:1;">&times;</button>
+          </div>
         </div>
         ${pendingSummaryPill}
-        <div id="notiItemsList" style="max-height:340px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;">
+        <div id="notiItemsList">
       `;
 
       if (notifications.length === 0) {
@@ -13285,7 +13506,7 @@
               <td style="font-weight:600;">${r.studentname || r.studentName}</td>
               <td>${r.phone || '—'}</td>
               <td>Room ${r.roomnumber || r.roomNumber || '—'}</td>
-              <td>${r.billingmonth || r.billingMonth}</td>
+              <td>${UiRender.escapeHtml(formatBillingMonthLabel(r.billingmonth || r.billingMonth))}</td>
               <td>₹${due.toLocaleString('en-IN')}</td>
               <td style="font-weight:700; color:#16A34A;">₹${paid.toLocaleString('en-IN')}</td>
               <td style="font-weight:700; color:${bal > 0 ? '#DC2626' : '#16A34A'};">₹${bal.toLocaleString('en-IN')}</td>
@@ -13308,7 +13529,7 @@
               <td style="font-weight:600;">${r.studentname || r.studentName}</td>
               <td>${r.phone || '—'}</td>
               <td>Room ${r.roomnumber || r.roomNumber || '—'}</td>
-              <td>${r.billingmonth || r.billingMonth}</td>
+              <td>${UiRender.escapeHtml(formatBillingMonthLabel(r.billingmonth || r.billingMonth))}</td>
               <td>${dueStr}</td>
               <td style="font-weight:700; color:#DC2626;">${days} days</td>
               <td style="font-weight:800; color:#DC2626;">₹${bal.toLocaleString('en-IN')}</td>
@@ -15348,7 +15569,7 @@
               <div style="font-family:monospace; font-weight:700; color:var(--primary-deep); font-size:0.78rem;">${escapeQrHtml(sub.submissionNumber)}</div>
               <div style="font-size:0.73rem; color:var(--text-muted); margin-top:2px;">${subDt}</div>
               <div style="margin-top:5px; padding-top:4px; border-top:1px dashed #e2e8f0;">
-                <span style="font-weight:700; font-size:0.78rem; color:var(--dark-slate);">${escapeQrHtml(sub.billingMonth || 'Hostel Fee')}</span>
+                <span style="font-weight:700; font-size:0.78rem; color:var(--dark-slate);">${escapeQrHtml(sub.billingMonth ? formatBillingMonthLabel(sub.billingMonth) : 'Hostel Fee')}</span>
                 <span style="display:block; font-size:0.71rem; color:var(--text-muted); font-family:monospace;">${escapeQrHtml(sub.invoiceNumber || 'Direct / Custom')}</span>
               </div>
             </td>
@@ -15409,7 +15630,7 @@
               <div class="ui-mc-head">
                 <div>
                   <div class="ui-mc-title">${escapeQrHtml(sub.studentName || 'Student')}</div>
-                  <div class="ui-mc-sub">${escapeQrHtml(sub.submissionNumber)} &bull; ${escapeQrHtml(sub.billingMonth || 'Hostel Fee')}</div>
+                  <div class="ui-mc-sub">${escapeQrHtml(sub.submissionNumber)} &bull; ${escapeQrHtml(sub.billingMonth ? formatBillingMonthLabel(sub.billingMonth) : 'Hostel Fee')}</div>
                 </div>
                 <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
                   ${getQrStatusBadgeHtml(sub.status, sub.statusLabel)}
@@ -15473,7 +15694,7 @@
 
       document.getElementById('qrModalSubNo').innerText = sub.submissionNumber || '';
       document.getElementById('qrModalStudent').innerText = `${sub.studentName || 'Student'} (${sub.studentCustomId || 'ID Pending'})`;
-      document.getElementById('qrModalInvoice').innerText = `${sub.billingMonth || 'Hostel Fee'} ${sub.invoiceNumber ? '(' + sub.invoiceNumber + ')' : ''}`;
+      document.getElementById('qrModalInvoice').innerText = `${sub.billingMonth ? formatBillingMonthLabel(sub.billingMonth) : 'Hostel Fee'} ${sub.invoiceNumber ? '(' + sub.invoiceNumber + ')' : ''}`;
       const expTxt = sub.expectedAmount != null ? ` (Expected: ₹${Number(sub.expectedAmount).toLocaleString('en-IN')})` : '';
       document.getElementById('qrModalAmount').innerText = `₹${Number(sub.amount || 0).toLocaleString('en-IN')}${expTxt}`;
       document.getElementById('qrModalPayDate').innerText = sub.paymentDate ? formatStandardDate(sub.paymentDate) : '—';

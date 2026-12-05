@@ -1,4 +1,5 @@
 const { getDb } = require('../config/db');
+const { ensureAdvanceFeeInvoice } = require('../services/rentBillingHelper');
 
 // Helper function to convert numeric index to alphabetical bed suffix (1 -> A, 2 -> B, 6 -> F)
 function getBedLetter(index) {
@@ -892,6 +893,8 @@ async function allocateStudent(req, res) {
       `INSERT INTO allocations (studentId, roomId, bedId, reason, notes, status) VALUES ($1, $2, $3, $4, $5, $6)`,
       [studentId, roomId, bedId, reason || 'Admission Allocation', notes || null, 'active']
     );
+
+    await ensureAdvanceFeeInvoice(db, studentId, parseFloat(monthlyRentFee));
 
     // 9. Add Notification
     await db.query(
