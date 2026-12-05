@@ -1094,6 +1094,57 @@
       }
     }
 
+    /* Room & Bed Management Statistics Grid (Mobile 2-Col, Tablet 3-Col, Desktop Auto-Fit) */
+    #roomKpiBar.room-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    @media (max-width: 767px) {
+      #roomKpiBar.room-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+        margin-bottom: 16px !important;
+      }
+      #roomKpiBar.room-kpi-grid .stat-widget {
+        min-width: 0 !important;
+        padding: 12px 14px !important;
+        min-height: 88px;
+        border-radius: 12px !important;
+        border: 1px solid #e2e8f0 !important;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        box-sizing: border-box;
+      }
+      #roomKpiBar.room-kpi-grid .room-kpi-label {
+        font-size: 0.72rem !important;
+        line-height: 1.25;
+        letter-spacing: 0.03em;
+        word-break: break-word;
+      }
+      #roomKpiBar.room-kpi-grid .room-kpi-value {
+        font-size: 1.4rem !important;
+        line-height: 1.15;
+        margin-top: 6px !important;
+        font-variant-numeric: tabular-nums;
+      }
+    }
+    @media (min-width: 768px) and (max-width: 1023px) {
+      #roomKpiBar.room-kpi-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 12px !important;
+      }
+      #roomKpiBar.room-kpi-grid .stat-widget {
+        min-width: 0 !important;
+        box-sizing: border-box;
+      }
+    }
+
     /* ========================================================
        APPLICATIONS SECTION REDESIGN (DESKTOP, TABLET & MOBILE)
        ======================================================== */
@@ -2532,7 +2583,7 @@
           <h3 style="font-size:1.25rem; font-weight:800; color:var(--dark-slate); margin:0;">Room & Bed Management</h3>
           <p style="margin:4px 0 0 0; font-size:0.85rem; color:var(--text-muted);">Manage hostel rooms, bed assignments, and occupancy statuses.</p>
         </div>
-        <div style="display:flex; gap:12px;">
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
           <button class="btn btn-primary" onclick="openAllocateModal()" style="padding:10px 18px; font-size:0.9rem; display:flex; align-items:center; gap:8px;">
             <i data-lucide="user-plus" style="width:16px; height:16px;"></i> Allocate Student
           </button>
@@ -2543,34 +2594,34 @@
       </div>
 
       <!-- Room & Bed Metrics Bar -->
-      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:12px; margin-bottom:20px;" id="roomKpiBar">
+      <div class="room-kpi-grid" id="roomKpiBar">
         <div class="stat-widget" style="background:white; padding:12px 16px; border-radius:10px; border:1px solid #E5E7EB;">
-          <div style="font-size:0.7rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Total Rooms</div>
-          <div style="font-size:1.35rem; font-weight:800; color:var(--dark-slate); margin-top:2px;" id="kpiTotalRooms">--</div>
+          <div class="room-kpi-label" style="font-size:0.7rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Total Rooms</div>
+          <div class="room-kpi-value" style="font-size:1.35rem; font-weight:800; color:var(--dark-slate); margin-top:2px;" id="kpiTotalRooms">--</div>
         </div>
         <div class="stat-widget" style="background:white; padding:12px 16px; border-radius:10px; border:1px solid #E5E7EB;">
-          <div style="font-size:0.7rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Total Beds</div>
-          <div style="font-size:1.35rem; font-weight:800; color:var(--primary-deep); margin-top:2px;" id="kpiTotalBeds">--</div>
+          <div class="room-kpi-label" style="font-size:0.7rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Total Beds</div>
+          <div class="room-kpi-value" style="font-size:1.35rem; font-weight:800; color:var(--primary-deep); margin-top:2px;" id="kpiTotalBeds">--</div>
         </div>
         <div class="stat-widget" style="background:white; padding:12px 16px; border-radius:10px; border:1px solid #E5E7EB;">
-          <div style="font-size:0.7rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Occupied Beds</div>
-          <div style="font-size:1.35rem; font-weight:800; color:#ef4444; margin-top:2px;" id="kpiOccupiedBeds">--</div>
+          <div class="room-kpi-label" style="font-size:0.7rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Occupied Beds</div>
+          <div class="room-kpi-value" style="font-size:1.35rem; font-weight:800; color:#ef4444; margin-top:2px;" id="kpiOccupiedBeds">--</div>
         </div>
         <div class="stat-widget" style="background:white; padding:12px 16px; border-radius:10px; border:1px solid #E5E7EB;">
-          <div style="font-size:0.7rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Available Beds</div>
-          <div style="font-size:1.35rem; font-weight:800; color:#10b981; margin-top:2px;" id="kpiVacantBeds">--</div>
+          <div class="room-kpi-label" style="font-size:0.7rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Available Beds</div>
+          <div class="room-kpi-value" style="font-size:1.35rem; font-weight:800; color:#10b981; margin-top:2px;" id="kpiVacantBeds">--</div>
         </div>
         <div class="stat-widget" style="background:white; padding:12px 16px; border-radius:10px; border:1px solid #E5E7EB;">
-          <div style="font-size:0.7rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Reserved Beds</div>
-          <div style="font-size:1.35rem; font-weight:800; color:#3b82f6; margin-top:2px;" id="kpiReservedBeds">--</div>
+          <div class="room-kpi-label" style="font-size:0.7rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Reserved Beds</div>
+          <div class="room-kpi-value" style="font-size:1.35rem; font-weight:800; color:#3b82f6; margin-top:2px;" id="kpiReservedBeds">--</div>
         </div>
         <div class="stat-widget" style="background:white; padding:12px 16px; border-radius:10px; border:1px solid #E5E7EB;">
-          <div style="font-size:0.7rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Maintenance</div>
-          <div style="font-size:1.35rem; font-weight:800; color:#f59e0b; margin-top:2px;" id="kpiMaintenanceBeds">--</div>
+          <div class="room-kpi-label" style="font-size:0.7rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Maintenance</div>
+          <div class="room-kpi-value" style="font-size:1.35rem; font-weight:800; color:#f59e0b; margin-top:2px;" id="kpiMaintenanceBeds">--</div>
         </div>
         <div class="stat-widget" style="background:white; padding:12px 16px; border-radius:10px; border:1px solid #E5E7EB;">
-          <div style="font-size:0.7rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Occupancy %</div>
-          <div style="font-size:1.35rem; font-weight:800; color:var(--primary-brand); margin-top:2px;" id="kpiOccupancyRate">--%</div>
+          <div class="room-kpi-label" style="font-size:0.7rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Occupancy %</div>
+          <div class="room-kpi-value" style="font-size:1.35rem; font-weight:800; color:var(--primary-brand); margin-top:2px;" id="kpiOccupancyRate">--%</div>
         </div>
       </div>
 
