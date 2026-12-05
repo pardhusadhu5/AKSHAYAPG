@@ -644,8 +644,8 @@
 .ui-settings-shell {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  max-width: 960px;
+  gap: 16px;
+  max-width: 1120px;
 }
 
 .ui-settings-tabs {
@@ -682,11 +682,171 @@
   background: #ffffff;
   border: 1px solid #e5e7eb;
   border-radius: 12px;
-  padding: 24px;
+  padding: 20px;
 }
 
 .ui-settings-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 16px;
+  gap: 14px;
+}
+
+/* ==========================================
+   GLOBAL COMPACT PORTAL SPACING & RESPONSIVE GRIDS
+   (Shared across Admin & Student Dashboards)
+   ========================================== */
+:root {
+  --portal-main-pad: 24px 28px;
+  --portal-main-pad-mobile: 12px 14px 24px;
+  --portal-card-pad: 18px 20px;
+  --portal-card-pad-mobile: 13px 14px;
+  --portal-section-gap: 18px;
+  --portal-header-gap: 20px;
+}
+
+/* Reusable 2-Column Mobile KPI Grid (2 cols <=767px, 3 cols tablet where appropriate, auto-fit desktop) */
+.ui-kpi-grid-2 {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 14px;
+  margin-bottom: var(--portal-section-gap);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Reusable Compact Filter / Form Grid (2 cols on tablet/mobile for short fields, 1 col on tiny <340px if needed) */
+.ui-compact-grid-2 {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  box-sizing: border-box;
+}
+
+/* Reusable Mobile 2-Col Quick Button Group */
+.ui-action-grid-mobile {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 767px) {
+  .ui-kpi-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    margin-bottom: 14px !important;
+  }
+  .ui-kpi-grid-2 > * {
+    min-width: 0 !important;
+    padding: 11px 12px !important;
+    border-radius: 11px !important;
+    box-sizing: border-box !important;
+  }
+  .ui-kpi-grid-2 h3,
+  .ui-kpi-grid-2 .kpi-value,
+  .ui-kpi-grid-2 .expense-kpi-val {
+    font-size: 1.18rem !important;
+    line-height: 1.2 !important;
+    word-break: break-word;
+  }
+  .ui-kpi-grid-2 h4,
+  .ui-kpi-grid-2 .kpi-title,
+  .ui-kpi-grid-2 .expense-kpi-title {
+    font-size: 0.68rem !important;
+    line-height: 1.25 !important;
+  }
+  .ui-kpi-grid-2 .expense-kpi-icon,
+  .ui-kpi-grid-2 .sw-icon {
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: 8px !important;
+    flex-shrink: 0;
+  }
+  .ui-kpi-grid-2 .expense-kpi-top {
+    margin-bottom: 6px !important;
+    gap: 6px;
+  }
+  .ui-kpi-grid-2 .expense-kpi-sub,
+  .ui-kpi-grid-2 .kpi-sub {
+    font-size: 0.7rem !important;
+    margin-top: 4px !important;
+    flex-wrap: wrap;
+  }
+
+  .ui-compact-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  .ui-compact-grid-2 > .ui-span-full-mobile {
+    grid-column: 1 / -1 !important;
+  }
+
+  .ui-action-grid-mobile {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    width: 100%;
+  }
+  .ui-action-grid-mobile > button,
+  .ui-action-grid-mobile > a {
+    width: 100% !important;
+    justify-content: center !important;
+    padding: 8px 10px !important;
+    font-size: 0.78rem !important;
+    min-height: 38px;
+  }
+
+  /* Compact Mobile Card Refinement */
+  .ui-mobile-only {
+    gap: 9px !important;
+  }
+  .ui-mobile-card {
+    padding: 12px 13px !important;
+    gap: 8px !important;
+  }
+  .ui-mc-grid {
+    padding: 8px 10px !important;
+    gap: 6px 10px !important;
+  }
+  .ui-mc-actions {
+    padding-top: 6px !important;
+  }
+
+  /* Compact Drawer & Settings on Mobile */
+  .ui-drawer-header {
+    padding: 14px 16px !important;
+  }
+  .ui-drawer-body {
+    padding: 14px 16px !important;
+  }
+  .ui-drawer-footer {
+    padding: 10px 16px !important;
+  }
+  .ui-drawer-section {
+    padding: 11px 13px !important;
+    margin-bottom: 10px !important;
+  }
+  .ui-drawer-kv-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px 10px !important;
+  }
+  .ui-settings-shell {
+    gap: 14px !important;
+  }
+  .ui-settings-card {
+    padding: 15px 14px !important;
+  }
+  .ui-settings-tabs {
+    padding-bottom: 10px !important;
+    gap: 6px !important;
+  }
+  .ui-settings-tab {
+    padding: 7px 11px !important;
+    font-size: 0.78rem !important;
+  }
+}
+
+@media (max-width: 350px) {
+  .ui-compact-grid-2 {
+    grid-template-columns: 1fr !important;
+  }
 }

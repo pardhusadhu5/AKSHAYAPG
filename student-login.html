@@ -14,7 +14,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 100px 24px 60px 24px;
+      padding: 82px 16px 32px 16px;
       background: linear-gradient(135deg, var(--primary-light) 0%, #ffffff 50%, var(--primary-ultra-light) 100%);
       position: relative;
       overflow: hidden;
@@ -26,7 +26,7 @@
       z-index: 2;
     }
     .auth-card {
-      padding: 40px;
+      padding: 28px 26px;
       border-radius: var(--radius-lg);
       border: 1px solid var(--glass-border);
       background: rgba(255, 255, 255, 0.95);
@@ -35,13 +35,13 @@
     }
     .auth-header {
       text-align: center;
-      margin-bottom: 28px;
+      margin-bottom: 20px;
     }
     .auth-header h2 {
-      font-size: 1.8rem;
+      font-size: 1.65rem;
       font-weight: 800;
       color: var(--primary-deep);
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
     .auth-header p {
       color: var(--text-muted);
@@ -127,10 +127,23 @@
     }
     @media (max-width: 767px) {
       .auth-section {
-        padding-top: 80px;
+        padding: 72px 12px 24px 12px;
       }
       .auth-card {
-        padding: 28px 20px;
+        padding: 20px 16px;
+      }
+      .auth-header {
+        margin-bottom: 16px;
+      }
+      .auth-actions-footer {
+        margin-top: 16px;
+        gap: 8px;
+      }
+      .modal-overlay {
+        padding: 12px;
+      }
+      .modal-card {
+        padding: 18px 16px;
       }
     }
   </style>

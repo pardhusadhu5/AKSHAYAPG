@@ -11,7 +11,7 @@
   <style>
     .auth-section {
       min-height: 100vh;
-      padding: 100px 20px 60px 20px;
+      padding: 82px 16px 36px 16px;
       background: linear-gradient(135deg, var(--primary-light) 0%, #ffffff 50%, var(--primary-ultra-light) 100%);
       position: relative;
     }
@@ -23,7 +23,7 @@
       z-index: 2;
     }
     .reg-card {
-      padding: 40px;
+      padding: 26px 28px;
       border-radius: var(--radius-lg);
       border: 1px solid var(--glass-border);
       background: rgba(255, 255, 255, 0.96);
@@ -32,8 +32,8 @@
     }
     .reg-header {
       text-align: center;
-      margin-bottom: 36px;
-      padding-bottom: 20px;
+      margin-bottom: 22px;
+      padding-bottom: 14px;
       border-bottom: 2px solid var(--primary-light);
     }
     .reg-header h2 {
@@ -47,17 +47,17 @@
       font-size: 0.95rem;
     }
     .form-section {
-      margin-bottom: 36px;
+      margin-bottom: 18px;
       background: #fafbfc;
       border: 1px solid rgba(0, 77, 71, 0.08);
       border-radius: var(--radius-md);
-      padding: 24px;
+      padding: 18px;
     }
     .section-title {
-      font-size: 1.15rem;
+      font-size: 1.08rem;
       font-weight: 700;
       color: var(--primary-brand);
-      margin-bottom: 20px;
+      margin-bottom: 14px;
       display: flex;
       align-items: center;
       gap: 10px;
@@ -67,7 +67,7 @@
     .form-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 18px;
+      gap: 14px;
     }
     .form-grid-full {
       grid-column: span 2;
@@ -122,14 +122,27 @@
       justify-content: center;
     }
     @media (max-width: 767px) {
+      .auth-section {
+        padding: 72px 10px 24px 10px;
+      }
       .reg-card {
-        padding: 24px 16px;
+        padding: 18px 14px;
+      }
+      .reg-header {
+        margin-bottom: 16px;
+        padding-bottom: 10px;
       }
       .form-section {
-        padding: 18px 14px;
+        padding: 14px 12px;
+        margin-bottom: 14px;
+      }
+      .section-title {
+        font-size: 1rem;
+        margin-bottom: 10px;
       }
       .form-grid {
         grid-template-columns: 1fr;
+        gap: 10px;
       }
       .form-grid-full {
         grid-column: span 1;

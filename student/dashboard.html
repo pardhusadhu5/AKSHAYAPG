@@ -171,7 +171,7 @@
       max-width: 100%;
       width: 100%;
       box-sizing: border-box;
-      padding: 40px;
+      padding: var(--portal-main-pad, 22px 24px);
       min-height: 100vh;
       transition: margin-left var(--transition-normal);
       display: flex;
@@ -183,17 +183,18 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 36px;
+      margin-bottom: var(--portal-header-gap, 20px);
+      gap: 14px;
     }
     .dh-title h2 {
-      font-size: 1.8rem;
+      font-size: 1.6rem;
       font-weight: 800;
       color: var(--dark-slate);
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
     .dh-title p {
       color: var(--text-muted);
-      font-size: 0.95rem;
+      font-size: 0.9rem;
     }
     .user-profile-badge {
       display: flex;
@@ -234,39 +235,41 @@
     /* Stat Cards Widget Grid */
     .stats-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 24px;
-      margin-bottom: 36px;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
     }
     .stat-widget {
       background: white;
       border-radius: var(--radius-md);
-      padding: 24px;
+      padding: 16px 18px;
       box-shadow: var(--shadow-md);
-      border: 1px solid rgba(0, 77, 71, 0.04);
+      border: 1px solid rgba(0, 77, 71, 0.06);
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
     }
     .sw-info h4 {
-      font-size: 0.9rem;
+      font-size: 0.82rem;
       color: var(--text-muted);
-      font-weight: 500;
-      margin-bottom: 8px;
+      font-weight: 600;
+      margin-bottom: 5px;
     }
     .sw-info h3 {
-      font-size: 1.8rem;
+      font-size: 1.5rem;
       font-weight: 800;
       color: var(--dark-slate);
     }
     .sw-icon {
-      width: 48px;
-      height: 48px;
-      border-radius: 12px;
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.3rem;
+      font-size: 1.15rem;
+      flex-shrink: 0;
     }
     .sw-blue { background: #eff6ff; color: #3b82f6; }
     .sw-green { background: #ecfdf5; color: #10b981; }
@@ -276,28 +279,33 @@
     /* Dashboard Layout Cards */
     .profile-layout-grid {
       display: grid;
-      grid-template-columns: 1.2fr 2fr;
-      gap: 28px;
-      margin-bottom: 28px;
+      grid-template-columns: 1.1fr 2fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
     }
     
     .card-container {
       background: white;
       border-radius: var(--radius-md);
-      padding: 28px;
+      padding: var(--portal-card-pad, 20px);
       box-shadow: var(--shadow-md);
-      border: 1px solid rgba(0, 77, 71, 0.04);
+      border: 1px solid rgba(0, 77, 71, 0.06);
       min-width: 0;
       max-width: 100%;
       box-sizing: border-box;
     }
     .card-container h3 {
-      font-size: 1.2rem;
+      font-size: 1.12rem;
       font-weight: 800;
       color: var(--dark-slate);
-      margin-bottom: 20px;
-      border-bottom: 1px solid rgba(0, 0, 0, 0.04);
-      padding-bottom: 10px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+      padding-bottom: 8px;
     }
     
     .profile-card-details {
@@ -308,14 +316,14 @@
     }
     .profile-image-container {
       position: relative;
-      margin-bottom: 20px;
+      margin-bottom: 12px;
     }
     .profile-avatar-large {
-      width: 140px;
-      height: 140px;
+      width: 112px;
+      height: 112px;
       border-radius: 50%;
       object-fit: cover;
-      border: 4px solid var(--primary-light);
+      border: 3px solid var(--primary-light);
       box-shadow: var(--shadow-md);
     }
     
@@ -323,14 +331,16 @@
       width: 100%;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 10px;
     }
     .info-item {
       display: flex;
       justify-content: space-between;
-      font-size: 0.95rem;
-      border-bottom: 1px dashed rgba(0, 0, 0, 0.04);
-      padding-bottom: 8px;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 0.9rem;
+      border-bottom: 1px dashed rgba(0, 0, 0, 0.05);
+      padding-bottom: 6px;
     }
     .info-item:last-child {
       border-bottom: none;
@@ -414,18 +424,83 @@
       }
       .main-content {
         margin-left: 0;
-        padding: 80px 16px 40px 16px;
+        padding: var(--portal-main-pad-mobile, 74px 12px 28px 12px);
         width: 100%;
         min-width: 0;
       }
       .dashboard-header {
         flex-direction: column;
         align-items: flex-start;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      .dh-title h2 {
+        font-size: 1.35rem;
+      }
+      #studentNotiDropdown {
+        position: fixed !important;
+        left: 12px !important;
+        right: 12px !important;
+        top: 62px !important;
+        width: auto !important;
+        max-width: none !important;
+        padding: 13px !important;
+        z-index: 1250 !important;
+      }
+      .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+        margin-bottom: 14px !important;
+      }
+      .stat-widget {
+        padding: 12px !important;
+        gap: 8px !important;
+      }
+      .sw-info {
+        min-width: 0;
+      }
+      .sw-info h4 {
+        font-size: 0.72rem;
+        margin-bottom: 3px;
+      }
+      .sw-info h3 {
+        font-size: 1.15rem;
+        word-break: break-word;
+      }
+      .sw-icon {
+        width: 34px;
+        height: 34px;
+        font-size: 0.95rem;
+      }
+      .profile-layout-grid {
         gap: 12px;
-        margin-bottom: 24px;
+        margin-bottom: 14px;
       }
       .card-container {
-        padding: 18px 14px;
+        padding: 14px 13px !important;
+      }
+      .card-container h3 {
+        font-size: 1.04rem;
+        margin-bottom: 12px;
+        padding-bottom: 7px;
+      }
+      .info-item {
+        flex-wrap: wrap;
+        font-size: 0.86rem;
+      }
+      .student-deposit-summary-grid > div:nth-child(3) {
+        grid-column: 1 / -1;
+      }
+      #studentFeeSearchInput {
+        flex: 1 1 150px !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+      }
+      .modal-overlay .card-container {
+        width: 95% !important;
+        max-width: 95% !important;
+        padding: 16px 14px !important;
+        margin: 10px auto !important;
       }
       .panel-view,
       .panel-view > div,
@@ -637,7 +712,7 @@
     <!-- 2. PAYMENTS & DUES PANEL -->
     <div class="panel-view" id="paymentsPanel">
       <!-- Current Month Fee & Quick Pay Card -->
-      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:24px; margin-bottom: 28px;">
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap:16px; margin-bottom: 18px;">
         <!-- Current Month Card -->
         <div class="card-container" style="border-left: 5px solid var(--primary-brand);">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
@@ -676,8 +751,8 @@
 
       <!-- Previous Outstanding Fees Card (If any) -->
       <!-- Scan Hostel Payment QR & Upload Payment Receipt -->
-      <div class="card-container" id="studentQrPaymentSection" style="margin-bottom:28px; border-top:4px solid var(--primary-brand);">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid #e2e8f0; padding-bottom:14px; margin-bottom:20px;">
+      <div class="card-container" id="studentQrPaymentSection" style="margin-bottom:18px; border-top:4px solid var(--primary-brand);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid #e2e8f0; padding-bottom:12px; margin-bottom:14px;">
           <div>
             <h3 style="margin:0; font-size:1.1rem; color:var(--primary-deep); display:flex; align-items:center; gap:8px;">
               <i data-lucide="qr-code" style="width:20px; height:20px; color:var(--primary-brand);"></i> Pay via Hostel Payment QR &amp; Upload Receipt
@@ -687,7 +762,7 @@
           <span id="studentQrAvailabilityBadge" class="status-badge inactive">CHECKING QR...</span>
         </div>
 
-        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:24px; align-items:start;">
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap:16px; align-items:start;">
           <!-- Active QR Display Box -->
           <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:18px; text-align:center;">
             <div id="studentQrImageWrapper" style="min-height:210px; display:flex; align-items:center; justify-content:center; background:#fff; border:1px dashed #cbd5e1; border-radius:10px; padding:12px; margin-bottom:14px;">
@@ -711,7 +786,7 @@
             <h4 style="margin:0 0 10px 0; color:var(--primary-deep); font-size:0.98rem;">Submit Payment Screenshot / Receipt</h4>
 
             <!-- Student & Invoice Summary Context Strip (Module 2) -->
-            <div id="studentQrContextStrip" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:8px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; margin-bottom:14px; font-size:0.78rem;">
+            <div id="studentQrContextStrip" class="ui-kpi-grid-2" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:8px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; margin-bottom:14px; font-size:0.78rem;">
               <div><span style="color:var(--text-muted);">Student:</span><br><strong id="qrCtxStudentName">—</strong></div>
               <div><span style="color:var(--text-muted);">Student ID:</span><br><strong id="qrCtxStudentId" style="font-family:monospace;">—</strong></div>
               <div><span style="color:var(--text-muted);">Invoice / Month:</span><br><strong id="qrCtxInvoiceMonth">—</strong></div>
@@ -744,7 +819,7 @@
                 <div id="qrOcrManualHint" style="font-size:0.74rem; color:var(--text-muted); margin-top:4px;">Enter the exact 12-digit numeric UPI Transaction ID / UTR. OCR assists entry and does not verify payment.</div>
               </div>
 
-              <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+              <div class="ui-compact-grid-2" style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
                 <div>
                   <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--dark-slate); margin-bottom:5px;" for="qrSubmitAmountInput">Amount Paid (₹) *</label>
                   <input type="number" id="qrSubmitAmountInput" min="1" step="0.01" required style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
@@ -855,7 +930,7 @@
       </div>
 
       <!-- Phase 4: Student Security Deposit Escrow Card -->
-      <div class="card-container" style="margin-top:28px; border-left: 5px solid #10b981;">
+      <div class="card-container" style="margin-top:18px; border-left: 5px solid #10b981;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:12px;">
           <div>
             <h3 style="margin:0; border:none; padding:0; font-size:1.1rem; color:var(--dark-slate);">🛡️ Security Deposit Escrow</h3>
@@ -866,7 +941,7 @@
           </div>
         </div>
 
-        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:16px; margin-bottom:18px;">
+        <div class="ui-kpi-grid-2 student-deposit-summary-grid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-bottom:14px;">
           <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px;">
             <div style="font-size:0.75rem; color:var(--text-muted); text-transform:uppercase;">Deposit Held Balance</div>
             <div style="font-size:1.35rem; font-weight:800; color:#10b981;" id="studentDepositHeldDisplay">₹0</div>
@@ -975,16 +1050,16 @@
 
     <!-- 4. COMPLAINTS TICKETING DESK PANEL -->
     <div class="panel-view" id="complaintsPanel">
-      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:24px; align-items:start;">
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:16px; align-items:start;">
         <!-- Raise Ticket Card -->
         <div class="card-container">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
             <h3 style="margin:0;">Raise Maintenance Ticket</h3>
             <span style="font-size:0.75rem; background:#eff6ff; color:#2563eb; font-weight:700; padding:3px 8px; border-radius:4px; border:1px solid #bfdbfe;">Quick Support</span>
           </div>
-          <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:16px;">Submit repair requests for electrical, plumbing, Wi-Fi, food, or furniture issues with photo attachments.</p>
+          <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:14px;">Submit repair requests for electrical, plumbing, Wi-Fi, food, or furniture issues with photo attachments.</p>
           <form id="complaintForm" enctype="multipart/form-data">
-            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom:14px;">
+            <div class="ui-compact-grid-2" style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom:14px;">
               <div class="form-group">
                 <label class="form-label" for="complaintCategory">Issue Category *</label>
                 <select id="complaintCategory" class="form-input" required>
@@ -1115,7 +1190,7 @@
 
     <!-- 5. STUDENT DOCUMENTS PANEL -->
     <div class="panel-view" id="documentsPanel">
-      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:24px; align-items:start;">
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:16px; align-items:start;">
         <!-- Upload Document Card -->
         <div class="card-container">
           <h3>Upload Identity Proofs</h3>
@@ -1159,7 +1234,7 @@
 
     <!-- 5. WEEKLY FOOD MENU & MESS MANAGEMENT PANEL (PHASE 9) -->
     <div class="panel-view" id="foodMenuPanel">
-      <div class="card-container" style="margin-bottom:24px;">
+      <div class="card-container" style="margin-bottom:16px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:12px;">
           <div>
             <h3 style="margin:0; border:none; padding:0; font-size:1.3rem; color:var(--primary-deep);">Weekly Food Menu & Mess Schedule</h3>
@@ -1199,14 +1274,14 @@
         </div>
 
         <!-- Meals Display Grid -->
-        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:20px;" id="foodMenuContent">
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:14px;" id="foodMenuContent">
           <!-- Populated dynamically from PostgreSQL database -->
           <div style="grid-column: 1/-1; text-align:center; padding:30px; color:var(--text-muted);">Loading live food menu...</div>
         </div>
       </div>
 
       <!-- Food Preferences & Mess Options Grid -->
-      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:24px; align-items:start;">
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:16px; align-items:start;">
         <!-- Dietary Preferences Card -->
         <div class="card-container">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
