@@ -17,17 +17,35 @@ const { getDb } = require('../config/db');
  */
 function normalizeWhatsAppPhone(rawPhone) {
   if (!rawPhone) return '';
-  let digits = String(rawPhone).replace(/\D/g, '');
+  const digits = String(rawPhone).replace(/\D/g, '');
+  if (!digits || /^(\d)\1+$/.test(digits)) return '';
   if (digits.length === 10) {
-    return `91${digits}`;
-  }
-  if (digits.length === 12 && digits.startsWith('91')) {
-    return digits;
+    return /^[6-9]\d{9}$/.test(digits) ? `91${digits}` : '';
   }
   if (digits.length === 11 && digits.startsWith('0')) {
-    return `91${digits.slice(1)}`;
+    const sub = digits.slice(1);
+    return /^[6-9]\d{9}$/.test(sub) ? `91${sub}` : '';
   }
-  return digits;
+  if (digits.length === 12 && digits.startsWith('91')) {
+    return /^91[6-9]\d{9}$/.test(digits) ? digits : '';
+  }
+  if (digits.length >= 11 && digits.length <= 15) {
+    return digits;
+  }
+  return '';
+}
+
+function getWhatsAppProviderStatus() {
+  const metaToken = String(process.env.WHATSAPP_TOKEN || process.env.META_WHATSAPP_TOKEN || '').trim();
+  const metaPhoneId = String(process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim();
+  const twilioSid = String(process.env.TWILIO_ACCOUNT_SID || '').trim();
+  const twilioAuth = String(process.env.TWILIO_AUTH_TOKEN || '').trim();
+  const genericUrl = String(process.env.WHATSAPP_API_URL || '').trim();
+
+  if (metaToken && metaPhoneId) return { configured: true, provider: 'meta_cloud_api' };
+  if (twilioSid && twilioAuth) return { configured: true, provider: 'twilio' };
+  if (genericUrl) return { configured: true, provider: 'generic_gateway' };
+  return { configured: false, provider: null };
 }
 
 /**
@@ -211,30 +229,32 @@ async function sendWelcomeWhatsApp(student) {
  */
 async function sendParentWhatsAppReminder({
   parentPhone,
+  toPhone,
   messageText,
   templateName = '',
   templateParams = []
 }) {
-  const phone = normalizeWhatsAppPhone(parentPhone);
+  const effectiveRawPhone = parentPhone || toPhone || '';
+  const phone = normalizeWhatsAppPhone(effectiveRawPhone);
   if (!phone || phone.length < 10) {
     return {
       success: false,
       status: 'FAILED',
-      error: 'Valid registered parent phone number is missing.'
+      error: 'Valid registered parent phone number is missing or invalid.'
     };
   }
 
-  const metaToken = process.env.WHATSAPP_TOKEN || process.env.META_WHATSAPP_TOKEN;
-  const metaPhoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+  const metaToken = String(process.env.WHATSAPP_TOKEN || process.env.META_WHATSAPP_TOKEN || '').trim();
+  const metaPhoneId = String(process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim();
 
-  const twilioSid = process.env.TWILIO_ACCOUNT_SID;
-  const twilioAuth = process.env.TWILIO_AUTH_TOKEN;
-  const twilioFrom = process.env.TWILIO_WHATSAPP_NUMBER || 'whatsapp:+14155238886';
+  const twilioSid = String(process.env.TWILIO_ACCOUNT_SID || '').trim();
+  const twilioAuth = String(process.env.TWILIO_AUTH_TOKEN || '').trim();
+  const twilioFrom = String(process.env.TWILIO_WHATSAPP_NUMBER || 'whatsapp:+14155238886').trim();
 
-  const genericUrl = process.env.WHATSAPP_API_URL;
-  const genericKey = process.env.WHATSAPP_API_KEY;
+  const genericUrl = String(process.env.WHATSAPP_API_URL || '').trim();
+  const genericKey = String(process.env.WHATSAPP_API_KEY || '').trim();
 
-  const effectiveTemplate = (templateName || process.env.WHATSAPP_RENT_TEMPLATE_NAME || '').trim();
+  const effectiveTemplate = String(templateName || process.env.WHATSAPP_RENT_TEMPLATE_NAME || '').trim();
 
   try {
     if (metaToken && metaPhoneId) {
@@ -277,10 +297,11 @@ async function sendParentWhatsAppReminder({
       });
 
       const resData = await response.json().catch(() => ({}));
-      if (response.ok && resData.messages && resData.messages[0]) {
+      if (response.ok && resData.messages && resData.messages[0] && resData.messages[0].id) {
         return {
           success: true,
           status: 'SENT',
+          deliveryStatus: resData.messages[0].message_status || 'accepted',
           messageId: resData.messages[0].id,
           providerResponse: JSON.stringify(resData)
         };
@@ -288,6 +309,7 @@ async function sendParentWhatsAppReminder({
       return {
         success: false,
         status: 'FAILED',
+        deliveryStatus: 'failed',
         providerResponse: JSON.stringify(resData),
         error: (resData.error && resData.error.message) || `Meta WhatsApp API error (HTTP ${response.status})`
       };
@@ -314,6 +336,7 @@ async function sendParentWhatsAppReminder({
         return {
           success: true,
           status: 'SENT',
+          deliveryStatus: resData.status || 'queued',
           messageId: resData.sid,
           providerResponse: JSON.stringify({ sid: resData.sid, status: resData.status })
         };
@@ -321,6 +344,7 @@ async function sendParentWhatsAppReminder({
       return {
         success: false,
         status: 'FAILED',
+        deliveryStatus: 'failed',
         providerResponse: JSON.stringify(resData),
         error: resData.message || `Twilio WhatsApp API error (HTTP ${response.status})`
       };
@@ -342,31 +366,36 @@ async function sendParentWhatsAppReminder({
       });
 
       const resData = await response.json().catch(() => ({}));
-      if (response.ok) {
+      const msgId = resData.messageId || resData.id || resData.sid || null;
+      if (response.ok && msgId) {
         return {
           success: true,
           status: 'SENT',
-          messageId: resData.messageId || resData.id || `WA-${Date.now()}`,
+          deliveryStatus: resData.status || 'accepted',
+          messageId: msgId,
           providerResponse: JSON.stringify(resData)
         };
       }
       return {
         success: false,
         status: 'FAILED',
+        deliveryStatus: 'failed',
         providerResponse: JSON.stringify(resData),
-        error: resData.error || `WhatsApp Gateway HTTP ${response.status}`
+        error: resData.error || (response.ok ? 'Provider did not return a valid message acceptance ID.' : `WhatsApp Gateway HTTP ${response.status}`)
       };
     }
 
     return {
       success: false,
       status: 'FAILED',
+      deliveryStatus: 'not_configured',
       error: 'WhatsApp provider credentials not configured. Set WHATSAPP_TOKEN & WHATSAPP_PHONE_NUMBER_ID (or Twilio/Gateway env vars).'
     };
   } catch (err) {
     return {
       success: false,
       status: 'FAILED',
+      deliveryStatus: 'error',
       error: err.message
     };
   }
@@ -375,5 +404,6 @@ async function sendParentWhatsAppReminder({
 module.exports = {
   sendWelcomeWhatsApp,
   sendParentWhatsAppReminder,
-  normalizeWhatsAppPhone
+  normalizeWhatsAppPhone,
+  getWhatsAppProviderStatus
 };

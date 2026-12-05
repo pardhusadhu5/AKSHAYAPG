@@ -6,7 +6,7 @@ const { sendPaymentReceiptEmail } = require('../services/emailService');
 const { createNotification } = require('../services/notificationService');
 const { syncReqFilesToCloudinary, deleteFile } = require('../services/uploadService');
 const { broadcastAdminEvent } = require('../services/realtimeService');
-const { formatBillingMonthLabel, ensureAdvanceFeeInvoice } = require('../services/rentBillingHelper');
+const { formatBillingMonthLabel, ensureAdvanceFeeInvoice, getIstIsoDate, formatIsoCalendarDate } = require('../services/rentBillingHelper');
 const fs = require('fs');
 const path = require('path');
 
@@ -807,9 +807,10 @@ async function getStudentFees(req, res) {
       ['ADMISSION', 'ADVANCE_FEE'].includes(String(f.billingMonth || f.billingmonth || '').toUpperCase())
     );
 
-    // Current month identifier e.g. '2026-11'
-    const now = new Date();
-    const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    // Current month identifier in Asia/Kolkata e.g. '2026-12'
+    const currentIstIso = getIstIsoDate();
+    const [istYear, istMonth] = currentIstIso.split('-').map(Number);
+    const currentMonthStr = `${istYear}-${String(istMonth).padStart(2, '0')}`;
 
     let currentFeeRow = fees.find(f => (f.billingMonth || f.billingmonth) === currentMonthStr);
     let currentFee;
@@ -826,7 +827,7 @@ async function getStudentFees(req, res) {
         amountPaid: 0,
         pendingBalance: parseFloat(student.monthlyRent || student.monthlyrent || 0),
         status: 'unpaid',
-        dueDate: new Date(now.getFullYear(), now.getMonth(), 5).toISOString().split('T')[0],
+        dueDate: formatIsoCalendarDate(istYear, istMonth, 5),
         isGenerated: false
       };
     } else {
@@ -1201,9 +1202,8 @@ async function generateMonthlyFee(req, res) {
     const db = await getDb();
     let { billingMonth } = req.body; // Optional 'YYYY-MM'
 
-    const now = new Date();
     if (!billingMonth) {
-      billingMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      billingMonth = getIstIsoDate().slice(0, 7);
     }
 
     if (!/^\d{4}-\d{2}$/.test(billingMonth)) {
@@ -1270,20 +1270,23 @@ async function generateMonthlyFee(req, res) {
           continue;
         }
 
-        // Determine cycle dates and due date
-        let cycleStart, cycleEnd, dueDate;
+        // Determine cycle dates and due date without timezone day-shift
+        let cycleStartStr, cycleEndStr, dueDateStr;
 
         if (cycleType === 'JOINING_DATE') {
-          const refDate = stud.checkInDate ? new Date(stud.checkInDate) : (stud.joinDate ? new Date(stud.joinDate) : new Date(year, month - 1, 1));
-          const dayOfJoin = Math.min(refDate.getDate(), 28);
-          cycleStart = new Date(year, month - 1, dayOfJoin);
-          cycleEnd = new Date(year, month, dayOfJoin - 1);
-          dueDate = new Date(cycleStart.getTime() + (dueDayNum * 24 * 60 * 60 * 1000));
+          const refDate = stud.checkInDate ? new Date(stud.checkInDate) : (stud.joinDate ? new Date(stud.joinDate) : new Date(Date.UTC(year, month - 1, 1)));
+          const dayOfJoin = Math.min(refDate.getUTCDate(), 28);
+          cycleStartStr = formatIsoCalendarDate(year, month, dayOfJoin);
+          const nextM = new Date(Date.UTC(year, month, dayOfJoin - 1));
+          cycleEndStr = nextM.toISOString().split('T')[0];
+          const dueUtc = new Date(Date.UTC(year, month - 1, dayOfJoin + dueDayNum));
+          dueDateStr = dueUtc.toISOString().split('T')[0];
         } else {
           // Calendar month
-          cycleStart = new Date(year, month - 1, 1);
-          cycleEnd = new Date(year, month, 0); // last day of month
-          dueDate = new Date(year, month - 1, dueDayNum);
+          cycleStartStr = formatIsoCalendarDate(year, month, 1);
+          const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+          cycleEndStr = formatIsoCalendarDate(year, month, lastDay);
+          dueDateStr = formatIsoCalendarDate(year, month, dueDayNum);
         }
 
         const cleanMonth = billingMonth.replace('-', '');
@@ -1300,10 +1303,10 @@ async function generateMonthlyFee(req, res) {
             stud.id,
             billingMonth,
             rentAmount,
-            dueDate.toISOString().split('T')[0],
+            dueDateStr,
             cycleType,
-            cycleStart.toISOString().split('T')[0],
-            cycleEnd.toISOString().split('T')[0],
+            cycleStartStr,
+            cycleEndStr,
             invoiceNumber
           ]
         );

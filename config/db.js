@@ -719,7 +719,7 @@ async function initializeDatabase(db) {
       sendMinute INTEGER NOT NULL DEFAULT 0,
       timezone VARCHAR(100) NOT NULL DEFAULT 'Asia/Kolkata',
       recipients VARCHAR(30) NOT NULL DEFAULT 'BOTH',
-      channels VARCHAR(30) NOT NULL DEFAULT 'BOTH',
+      channels VARCHAR(30) NOT NULL DEFAULT 'GMAIL',
       advanceSubject VARCHAR(255) NOT NULL DEFAULT 'Upcoming Hostel Rent Reminder - {{rent_month}}',
       advanceTemplate TEXT NOT NULL DEFAULT 'Dear {{parent_name}},\n\nThis is a friendly reminder that the monthly hostel rent for {{student_name}} for {{rent_month}} is Rs. {{rent_amount}} and is due on {{due_date}}.\n\nPlease complete the full monthly rent payment of Rs. {{pending_amount}} through the Student Portal or Hostel QR on time.\n\nRegards,\n{{hostel_name}}',
       dueSubject VARCHAR(255) NOT NULL DEFAULT 'Hostel Rent Due Today ({{due_date}}) - {{rent_month}}',
@@ -736,6 +736,7 @@ async function initializeDatabase(db) {
 
   await db.query(`
     INSERT INTO rent_reminder_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+    UPDATE rent_reminder_settings SET channels = 'GMAIL' WHERE id = 1 AND UPPER(COALESCE(channels, '')) <> 'GMAIL';
   `).catch(() => {});
 
   // Clean up legacy {{paid_amount}} placeholder from existing templates for full-monthly-payment policy

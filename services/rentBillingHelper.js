@@ -1,5 +1,21 @@
 const MONTH_REGEX = /^(\d{4})-(\d{2})$/;
 
+function getIstIsoDate(dateInput = new Date()) {
+  const dt = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(dt);
+}
+
+function formatIsoCalendarDate(year, month, day) {
+  const maxDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const clampedDay = Math.min(Math.max(1, day), maxDay);
+  return `${year}-${String(month).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
+}
+
 /**
  * Format database billingMonth tokens ('2026-12', 'ADMISSION', 'ADVANCE_FEE')
  * into full readable display labels ('December 2026', 'Advance Fee') without altering DB keys.
@@ -80,14 +96,15 @@ async function ensureAdvanceFeeInvoice(db, studentId, explicitAmount = null) {
 
   const randomSalt = Math.floor(1000 + Math.random() * 9000);
   const invoiceNumber = `INV-ADV-${String(studentId).padStart(4, '0')}-${randomSalt}`;
+  const dueDateIst = getIstIsoDate();
 
   const { rows: inserted } = await db.query(
     `INSERT INTO payments (
        studentId, billingMonth, amountDue, amountPaid, lateFee, lateFeeApplied,
        status, dueDate, invoiceNumber, notes
-     ) VALUES ($1, 'ADVANCE_FEE', $2, 0, 0, FALSE, 'pending', CURRENT_DATE, $3, $4)
+     ) VALUES ($1, 'ADVANCE_FEE', $2, 0, 0, FALSE, 'pending', $3, $4, $5)
      RETURNING *`,
-    [studentId, amount, invoiceNumber, 'Initial Advance Fee (Equal to 1 Full Month Rent)']
+    [studentId, amount, dueDateIst, invoiceNumber, 'Initial Advance Fee (Equal to 1 Full Month Rent)']
   );
 
   return { created: true, invoice: inserted[0] };
@@ -96,5 +113,7 @@ async function ensureAdvanceFeeInvoice(db, studentId, explicitAmount = null) {
 module.exports = {
   formatBillingMonthLabel,
   resolveStudentApplicableRent,
-  ensureAdvanceFeeInvoice
+  ensureAdvanceFeeInvoice,
+  getIstIsoDate,
+  formatIsoCalendarDate
 };

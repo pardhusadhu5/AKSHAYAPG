@@ -3794,17 +3794,17 @@
             </select>
           </div>
           <div>
-            <label class="form-label" for="autoRemChannels">Delivery Channels</label>
+            <label class="form-label" for="autoRemChannels">Delivery Channel</label>
             <select id="autoRemChannels" class="form-input" onchange="validateAutoRemChannelRecipientCombo()">
-              <option value="BOTH">Both (Gmail &amp; Parent WhatsApp)</option>
-              <option value="GMAIL">Gmail Only</option>
-              <option value="WHATSAPP">WhatsApp Only (Parents Only)</option>
+              <option value="GMAIL" selected>Gmail Only (Active)</option>
+              <option value="WHATSAPP" disabled>WhatsApp (Disabled at this stage)</option>
+              <option value="BOTH" disabled>Both Gmail &amp; WhatsApp (Disabled)</option>
             </select>
           </div>
         </div>
 
         <div id="autoRemWaPolicyHint" style="background:#ecfeff; border:1px solid #a5f3fc; color:#155e75; padding:9px 12px; border-radius:8px; font-size:0.79rem; margin-bottom:16px; font-weight:600;">
-          WhatsApp Policy: WhatsApp rent reminders are delivered strictly to registered Parent / Guardian phone numbers and are never sent to students.
+          Email Delivery Active: Automatic reminders are delivered via Gmail SMTP to your configured Recipients (Student, Parent / Guardian, or Both). WhatsApp delivery is disabled at this stage.
         </div>
 
         <!-- Editable Message Templates -->
@@ -3914,9 +3914,9 @@
             <div>
               <label class="form-label">Communication Channel</label>
               <select id="reminderChannelSelect" class="form-input">
-                <option value="whatsapp" selected>WhatsApp Message (Registered Parents Only)</option>
+                <option value="email" selected>Email Alert (Gmail SMTP)</option>
                 <option value="in_app">In-App Notification</option>
-                <option value="email">Email Alert (Gmail)</option>
+                <option value="whatsapp" disabled>WhatsApp Message (Disabled — Gmail Only)</option>
               </select>
             </div>
           </div>
@@ -10498,23 +10498,14 @@
     }
 
     function validateAutoRemChannelRecipientCombo() {
-      const rec = document.getElementById('autoRemRecipients')?.value;
-      const ch = document.getElementById('autoRemChannels')?.value;
+      const rec = document.getElementById('autoRemRecipients')?.value || 'BOTH';
       const hint = document.getElementById('autoRemWaPolicyHint');
-      if (rec === 'STUDENT' && ch === 'WHATSAPP') {
-        if (hint) {
-          hint.style.background = '#fef2f2';
-          hint.style.borderColor = '#fecaca';
-          hint.style.color = '#991b1b';
-          hint.innerText = 'Invalid combination: WhatsApp can only be sent to Parents/Guardians, never to students. Switch Channel to Gmail or Recipients to Parent/Both.';
-        }
-        return false;
-      }
       if (hint) {
-        hint.style.background = '#ecfeff';
-        hint.style.borderColor = '#a5f3fc';
-        hint.style.color = '#155e75';
-        hint.innerText = 'WhatsApp Policy: WhatsApp rent reminders are delivered strictly to registered Parent / Guardian phone numbers and are never sent to students.';
+        const recLabel = rec === 'STUDENT' ? 'Student Email Only' : (rec === 'PARENT' ? 'Parent / Guardian Email Only' : 'Both (Student & Parent / Guardian Emails)');
+        hint.style.background = '#ecfdf5';
+        hint.style.borderColor = '#a7f3d0';
+        hint.style.color = '#065f46';
+        hint.innerText = `Gmail Only Mode Active: Email reminders will be sent via Gmail SMTP to ${recLabel}. WhatsApp API delivery is disabled (zero WhatsApp API calls).`;
       }
       return true;
     }
@@ -10540,7 +10531,7 @@
           document.getElementById('autoRemSendTime').value = `${String(s.sendHour ?? 10).padStart(2, '0')}:${String(s.sendMinute ?? 0).padStart(2, '0')}`;
         }
         if (document.getElementById('autoRemRecipients')) document.getElementById('autoRemRecipients').value = s.recipients || 'BOTH';
-        if (document.getElementById('autoRemChannels')) document.getElementById('autoRemChannels').value = s.channels || 'BOTH';
+        if (document.getElementById('autoRemChannels')) document.getElementById('autoRemChannels').value = 'GMAIL';
         if (document.getElementById('autoRemAdvSubject')) document.getElementById('autoRemAdvSubject').value = s.advanceSubject || '';
         if (document.getElementById('autoRemAdvBody')) document.getElementById('autoRemAdvBody').value = s.advanceTemplate || '';
         if (document.getElementById('autoRemDueSubject')) document.getElementById('autoRemDueSubject').value = s.dueSubject || '';
@@ -10552,18 +10543,46 @@
         const pBanner = document.getElementById('autoRemProviderBanner');
         if (pBanner && data.channelStatus) {
           const cs = data.channelStatus;
-          const badge = (ok, label) => `<span style="padding:4px 10px; border-radius:999px; font-weight:700; border:1px solid ${ok ? '#86efac' : '#fde68a'}; background:${ok ? '#ecfdf5' : '#fffbeb'}; color:${ok ? '#047857' : '#92400e'};">${label}</span>`;
+          const badge = (ok, label, neutral = false) => `<span style="padding:4px 10px; border-radius:999px; font-weight:700; border:1px solid ${neutral ? '#cbd5e1' : (ok ? '#86efac' : '#fde68a')}; background:${neutral ? '#f1f5f9' : (ok ? '#ecfdf5' : '#fffbeb')}; color:${neutral ? '#475569' : (ok ? '#047857' : '#92400e')};">${label}</span>`;
           pBanner.innerHTML =
             badge(cs.smtpConfigured, cs.smtpConfigured ? 'Gmail SMTP: Configured' : 'Gmail SMTP: Setup Needed in Server Env') +
-            badge(cs.whatsappConfigured, cs.whatsappConfigured ? 'WhatsApp API: Configured' : 'WhatsApp API: Setup Needed in Server Env') +
+            badge(true, 'Delivery Channel: Gmail Only (WhatsApp Off)', true) +
             badge(cs.schedulerSecretConfigured, cs.schedulerSecretConfigured ? 'External Cron Secret: Set' : 'External Cron Secret: Set SCHEDULER_SECRET');
         }
 
         const lastInfo = document.getElementById('autoRemLastRunInfo');
         if (lastInfo) {
-          lastInfo.innerText = s.lastRunAt
-            ? `Last Scheduler Run: ${formatStandardDateTime(s.lastRunAt)} (${s.lastRunStatus || 'OK'}) — ${s.lastRunSummary || ''}`
-            : 'Scheduler has not run yet today.';
+          const esc = (typeof UiRender !== 'undefined' && UiRender.escapeHtml) ? UiRender.escapeHtml : (v => String(v || ''));
+          const summaryLine = s.lastRunAt
+            ? `<div style="margin-bottom:8px;"><strong>Last Scheduler Run:</strong> ${esc(formatStandardDateTime(s.lastRunAt))} (<span style="font-weight:700; color:${s.lastRunStatus === 'FAILED' ? '#b91c1c' : (s.lastRunStatus === 'COMPLETED_WITH_ERRORS' ? '#b45309' : '#047857')};">${esc(s.lastRunStatus || 'OK')}</span>) — ${esc(s.lastRunSummary || '')}</div>`
+            : '<div style="margin-bottom:8px;">Scheduler has not run yet today.</div>';
+
+          const runs = Array.isArray(data.schedulerRuns) ? data.schedulerRuns : [];
+          const runsHtml = runs.length > 0
+            ? `<details style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px;">
+                 <summary style="cursor:pointer; font-weight:700; color:var(--primary-deep); font-size:0.78rem;">Recent Scheduler Executions (${runs.length})</summary>
+                 <div style="margin-top:8px; display:flex; flex-direction:column; gap:6px; max-height:210px; overflow-y:auto;">
+                   ${runs.map(r => {
+                     const st = r.status || 'UNKNOWN';
+                     const stColor = st === 'FAILED' ? '#b91c1c' : (st === 'COMPLETED_WITH_ERRORS' ? '#b45309' : '#047857');
+                     const when = r.finishedat || r.finishedAt || r.startedat || r.startedAt;
+                     const src = r.triggersource || r.triggerSource || 'AUTO_TICK';
+                     const errMsg = r.errormessage || r.errorMessage || '';
+                     const details = r.details || '';
+                     return `<div style="background:white; border:1px solid #e2e8f0; border-radius:6px; padding:7px 9px; font-size:0.74rem;">
+                       <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+                         <span><strong>${esc(src)}</strong> · ${when ? esc(formatStandardDateTime(when)) : '—'}</span>
+                         <span style="font-weight:700; color:${stColor};">${esc(st)}</span>
+                       </div>
+                       ${details ? `<div style="color:#475569; margin-top:3px;">${esc(details)}</div>` : ''}
+                       ${errMsg ? `<div style="color:#b91c1c; margin-top:2px; font-weight:600;">Provider Error: ${esc(errMsg)}</div>` : ''}
+                     </div>`;
+                   }).join('')}
+                 </div>
+               </details>`
+            : '';
+
+          lastInfo.innerHTML = summaryLine + runsHtml;
         }
       } catch (err) {
         console.error('Load Auto Reminder Settings Error:', err);
@@ -10583,7 +10602,7 @@
         sendHour: parseInt(timeVal[0] || '10', 10),
         sendMinute: parseInt(timeVal[1] || '0', 10),
         recipients: document.getElementById('autoRemRecipients')?.value || 'BOTH',
-        channels: document.getElementById('autoRemChannels')?.value || 'BOTH',
+        channels: 'GMAIL',
         advanceSubject: document.getElementById('autoRemAdvSubject')?.value || '',
         advanceTemplate: document.getElementById('autoRemAdvBody')?.value || '',
         dueSubject: document.getElementById('autoRemDueSubject')?.value || '',

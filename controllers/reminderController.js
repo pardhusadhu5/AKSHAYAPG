@@ -39,28 +39,11 @@ async function dispatchSingleStudentChannel({
   let failureReason = null;
 
   if (normChannel === 'whatsapp') {
-    // STRICT POLICY: WhatsApp is strictly sent ONLY to registered Parent/Guardian phone numbers.
+    // WhatsApp API is disabled in Gmail-only mode; ensure zero WhatsApp API calls
     resolvedRole = 'PARENT';
-    const waPhone = whatsappService.normalizeWhatsAppPhone(parentPhone);
-    if (!parentPhone || waPhone.length < 10) {
-      status = 'skipped';
-      failureReason = 'Registered parent phone number is missing (WhatsApp is sent strictly to parents).';
-    } else {
-      recipientContact = parentPhone;
-      const waRes = await whatsappService.sendParentWhatsAppReminder({
-        toPhone: parentPhone,
-        messageText: message
-      });
-      if (waRes.success) {
-        status = 'sent';
-        providerMessageId = waRes.messageId || null;
-        providerResponse = waRes.providerResponse || null;
-      } else {
-        status = 'failed';
-        providerResponse = waRes.providerResponse || null;
-        failureReason = waRes.error || 'WhatsApp delivery failed.';
-      }
-    }
+    recipientContact = parentPhone || null;
+    status = 'skipped';
+    failureReason = 'WhatsApp delivery is disabled (Gmail Only mode).';
   } else if (normChannel === 'gmail') {
     recipientContact = resolvedRole === 'PARENT' ? (guardianEmail || null) : (studentEmail || null);
     if (!recipientContact || !String(recipientContact).trim()) {
@@ -137,42 +120,70 @@ async function dispatchSingleStudentChannel({
   return { status, channel: normChannel, recipientRole: resolvedRole, recipientContact, failureReason };
 }
 
-// Send individual reminder
+// Send individual reminder through actual provider (never fake 'sent')
 async function sendIndividualReminder(req, res) {
   try {
-    const { studentId, title, message, channel } = req.body;
+    const { studentId, title, message, channel, recipientRole } = req.body;
     if (!studentId || !message || !channel) {
       return res.status(400).json({ success: false, message: 'Student ID, message, and channel are required.' });
     }
 
     const db = await getDb();
-
-    // Verify Student
-    const student = (await (async () => { let args = ['SELECT * FROM students WHERE id = $1', [studentId]]; const { rows } = await db.query(args[0], args.slice(1).length ? args.slice(1)[0] : []); return rows[0]; })());
+    const { rows: sRows } = await db.query(
+      `SELECT s.*, u.email AS "studentEmail"
+       FROM students s
+       LEFT JOIN users u ON s.userId = u.id
+       WHERE s.id = $1`,
+      [studentId]
+    );
+    const student = sRows[0];
     if (!student) {
       return res.status(404).json({ success: false, message: 'Student record not found.' });
     }
 
-    // Insert Reminder log
-    (await (async () => {
-         let args = [
-      `INSERT INTO reminders (studentId, title, message, channel, status) VALUES ($1, $2, $3, $4, 'sent')`,
-      [studentId, title || 'Rent Due Alert', message, channel]
-    ];
-         let sql = args[0];
-         let params = args.slice(1).length ? args.slice(1)[0] : [];
-         if (sql.trim().toUpperCase().startsWith('INSERT') && !sql.toUpperCase().includes('RETURNING')) {
-            sql += ' RETURNING id';
-         }
-         const { rows, rowCount } = await db.query(sql, params);
-         return { lastID: rows.length > 0 ? rows[0].id : null, changes: rowCount };
-      })());
+    const settings = await rentReminderService.getRentReminderSettings(db);
+    const nowParts = rentReminderService.getTimeZoneDateParts(new Date(), settings.timezone);
+    const ob = await rentReminderService.getMonthlyRentObligation(db, student, nowParts.yearMonth, settings.dueDay);
+
+    const out = await dispatchSingleStudentChannel({
+      db,
+      stud: student,
+      channel,
+      recipientRole,
+      title: (title && String(title).trim()) || 'Rent Due Alert',
+      message: String(message).trim(),
+      rentMonth: nowParts.yearMonth,
+      stage: 'MANUAL',
+      outstandingAmount: ob.pendingAmount,
+      dueDateStr: ob.dueDate ? rentReminderService.formatReadableDueDate(ob.dueDate) : ''
+    });
+
+    if (out.status === 'failed') {
+      return res.status(502).json({
+        success: false,
+        status: out.status,
+        message: `Delivery failed via ${out.channel}: ${out.failureReason || 'Provider error'}`,
+        recipientContact: out.recipientContact,
+        studentName: student.studentName || student.studentname
+      });
+    }
+
+    if (out.status === 'skipped') {
+      return res.status(400).json({
+        success: false,
+        status: out.status,
+        message: `Skipped via ${out.channel}: ${out.failureReason || 'Recipient contact missing'}`,
+        recipientContact: out.recipientContact,
+        studentName: student.studentName || student.studentname
+      });
+    }
 
     res.status(200).json({
       success: true,
-      message: `Reminder logged successfully via ${channel}.`,
-      recipientPhone: student.parentPhone || student.phone,
-      studentName: student.studentName
+      status: out.status,
+      message: `Reminder sent successfully via ${out.channel} to ${out.recipientContact}.`,
+      recipientPhone: out.recipientContact,
+      studentName: student.studentName || student.studentname
     });
   } catch (err) {
     console.error('Send Reminder Error:', err);
@@ -204,24 +215,28 @@ async function sendBulkReminders(req, res) {
       return res.status(200).json({ success: true, message: 'All student accounts are fully paid for this month.' });
     }
 
+    const settings = await rentReminderService.getRentReminderSettings(db);
+    const targets = rentReminderService.buildDeliveryTargets(settings);
     const counts = { sent: 0, failed: 0, skipped: 0 };
     for (const pay of unpaidPayments) {
       const dueAmt = parseFloat(pay.amountDue ?? pay.amountdue ?? 0);
       const sName = pay.studentName || pay.studentname || 'Student';
-      const msg = `Dear Parent/Guardian, the full monthly hostel rent of Rs. ${dueAmt.toLocaleString('en-IN')} for ${sName} (${billingMonth}) is pending. Please complete the payment. - Akshaya Deluxe Boys Hostel`;
+      const msg = `Dear Parent/Student, the full monthly hostel rent of Rs. ${dueAmt.toLocaleString('en-IN')} for ${sName} (${billingMonth}) is pending. Please complete the payment. - Akshaya Deluxe Boys Hostel`;
 
-      const out = await dispatchSingleStudentChannel({
-        db,
-        stud: { ...pay, id: pay.studentId },
-        channel: 'whatsapp',
-        recipientRole: 'PARENT',
-        title: `Rent Due ${billingMonth}`,
-        message: msg,
-        rentMonth: billingMonth,
-        stage: 'MANUAL',
-        outstandingAmount: dueAmt
-      });
-      counts[out.status] = (counts[out.status] || 0) + 1;
+      for (const t of targets) {
+        const out = await dispatchSingleStudentChannel({
+          db,
+          stud: { ...pay, id: pay.studentId },
+          channel: 'gmail',
+          recipientRole: t.recipientRole,
+          title: `Rent Due ${billingMonth}`,
+          message: msg,
+          rentMonth: billingMonth,
+          stage: 'MANUAL',
+          outstandingAmount: dueAmt
+        });
+        counts[out.status] = (counts[out.status] || 0) + 1;
+      }
     }
 
     res.status(200).json({
@@ -416,51 +431,57 @@ async function sendTargetedReminder(req, res) {
   }
 }
 
-// Send automated reminders for unpaid monthly rent under FULL MONTHLY PAYMENT ONLY policy
+// Send automated reminders for unpaid monthly rent & advance fees under FULL MONTHLY PAYMENT ONLY policy
 async function sendDueReminders(req, res) {
   try {
     const db = await getDb();
     const { rows: unpaidList } = await db.query(
-      `SELECT p.id as paymentId, p.invoiceNumber, p.billingMonth, p.amountDue, p.dueDate, p.status,
+      `SELECT p.id as paymentId, p.invoiceNumber, p.billingMonth, p.amountDue, p.lateFee, p.dueDate, p.createdAt, p.status,
               s.id as "studentId", s.userId, s.studentName, s.phone, s.parentPhone, s.parentName, s.guardianEmail, u.email AS "studentEmail"
        FROM payments p
        JOIN students s ON p.studentId = s.id
        LEFT JOIN users u ON s.userId = u.id
-       WHERE p.status != 'paid'
-         AND p.billingMonth ~ '^\\d{4}-\\d{2}$'
-         AND s.status = 'active'
-       ORDER BY p.dueDate ASC`
+       WHERE LOWER(COALESCE(p.status, 'pending')) != 'paid'
+         AND (p.billingMonth ~ '^\\d{4}-\\d{2}$' OR UPPER(COALESCE(p.billingMonth, '')) IN ('ADMISSION', 'ADVANCE_FEE'))
+         AND LOWER(s.status) = 'active'
+       ORDER BY p.dueDate ASC NULLS LAST, p.id ASC`
     );
 
     if (unpaidList.length === 0) {
-      return res.status(200).json({ success: true, message: 'All student accounts are cleared! No pending or overdue monthly rent found.' });
+      return res.status(200).json({ success: true, message: 'All student accounts are cleared! No pending or overdue rent or advance fee found.' });
     }
 
+    const settings = await rentReminderService.getRentReminderSettings(db);
+    const targets = rentReminderService.buildDeliveryTargets(settings);
     const counts = { total: unpaidList.length, sent: 0, failed: 0, skipped: 0 };
 
     for (const item of unpaidList) {
       const sName = item.studentName || item.studentname || 'Student';
-      const bMonth = item.billingMonth || item.billingmonth || '';
+      const rawMonth = item.billingMonth || item.billingmonth || '';
+      const canonicalMonth = rentReminderService.normalizeInvoiceCycleKey(rawMonth);
+      const monthLabel = rentReminderService.formatReadableRentMonth(canonicalMonth);
       const curStatus = (item.status || 'pending').toUpperCase();
       // Full monthly rent only: no partial-amount subtraction
-      const fullMonthlyRent = parseFloat(item.amountDue || item.amountdue || 0);
-      const dueRaw = item.dueDate || item.duedate;
-      const dueStr = dueRaw ? new Date(dueRaw).toLocaleDateString('en-IN') : 'immediate';
-      const msg = `Dear Parent/Guardian, the full monthly hostel rent for ${sName} of Rs. ${fullMonthlyRent.toLocaleString('en-IN')} for ${bMonth} is ${curStatus} (${dueStr}). Please complete the payment to avoid late fees. - Akshaya Deluxe Boys Hostel`;
+      const fullMonthlyRent = parseFloat(item.amountDue || item.amountdue || 0) + parseFloat(item.lateFee || item.latefee || 0);
+      const dueIso = rentReminderService.parsePgDateToIso(item.dueDate || item.duedate || item.createdAt || item.createdat, 'Asia/Kolkata');
+      const dueStr = dueIso ? rentReminderService.formatReadableDueDate(dueIso) : 'immediate';
+      const msg = `Dear Resident / Parent, the full ${monthLabel} hostel fee for ${sName} of Rs. ${fullMonthlyRent.toLocaleString('en-IN')} is ${curStatus} (due ${dueStr}). Please complete the payment to avoid late fees. - Akshaya Deluxe Boys Hostel`;
 
-      const out = await dispatchSingleStudentChannel({
-        db,
-        stud: { ...item, id: item.studentId },
-        channel: 'whatsapp',
-        recipientRole: 'PARENT',
-        title: `Rent ${curStatus}: ${bMonth}`,
-        message: msg,
-        rentMonth: bMonth,
-        stage: 'MANUAL',
-        outstandingAmount: fullMonthlyRent,
-        dueDateStr: dueStr
-      });
-      counts[out.status] = (counts[out.status] || 0) + 1;
+      for (const t of targets) {
+        const out = await dispatchSingleStudentChannel({
+          db,
+          stud: { ...item, id: item.studentId },
+          channel: 'gmail',
+          recipientRole: t.recipientRole,
+          title: `Rent ${curStatus}: ${monthLabel}`,
+          message: msg,
+          rentMonth: canonicalMonth,
+          stage: 'MANUAL',
+          outstandingAmount: fullMonthlyRent,
+          dueDateStr: dueStr
+        });
+        counts[out.status] = (counts[out.status] || 0) + 1;
+      }
     }
 
     await db.query(
@@ -492,11 +513,8 @@ async function getAutoReminderSettings(req, res) {
 
     const smtp = emailService.getGmailSmtpConfig();
     const smtpConfigured = Boolean(smtp.host && smtp.user && smtp.pass);
-    const whatsappConfigured = Boolean(
-      (process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID) ||
-      (process.env.META_WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID) ||
-      (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN) ||
-      process.env.WHATSAPP_API_URL
+    const schedulerSecretConfigured = Boolean(
+      String(process.env.SCHEDULER_SECRET || process.env.CRON_SECRET || '').trim()
     );
 
     res.status(200).json({
@@ -504,9 +522,17 @@ async function getAutoReminderSettings(req, res) {
       settings,
       schedulerRuns: runs,
       channelStatus: {
+        channelMode: 'GMAIL_ONLY',
         smtpConfigured,
-        whatsappConfigured,
-        schedulerSecretConfigured: Boolean(process.env.SCHEDULER_SECRET || process.env.CRON_SECRET)
+        whatsappConfigured: false,
+        whatsappEnabled: false,
+        schedulerSecretConfigured,
+        cronEndpoint: '/api/reminders/cron/run',
+        missingEnvVars: {
+          smtp: smtpConfigured ? [] : ['SMTP_USER (or GMAIL_USER)', 'SMTP_PASS (or GMAIL_APP_PASSWORD)', 'SMTP_HOST'],
+          whatsapp: [],
+          scheduler: schedulerSecretConfigured ? [] : ['SCHEDULER_SECRET']
+        }
       }
     });
   } catch (err) {
@@ -648,6 +674,16 @@ async function sendTestReminderEmail(req, res) {
   }
 }
 
+// POST /api/reminders/auto/verify-smtp
+async function verifyAutoReminderSmtp(req, res) {
+  try {
+    const verification = await emailService.verifySmtpConnection();
+    return res.status(verification.success ? 200 : (verification.configured ? 502 : 400)).json(verification);
+  } catch (err) {
+    return res.status(500).json({ success: false, configured: false, error: err.message });
+  }
+}
+
 // POST /api/reminders/auto/trigger
 async function triggerAutoRemindersManual(req, res) {
   try {
@@ -737,6 +773,7 @@ module.exports = {
   updateAutoReminderSettings,
   previewAutoReminderTemplates,
   sendTestReminderEmail,
+  verifyAutoReminderSmtp,
   triggerAutoRemindersManual,
   retryReminderLog,
   runScheduledRentCron

@@ -16,6 +16,7 @@ router.get('/auto/settings', verifyToken, requireRole(['admin', 'manager']), rem
 router.put('/auto/settings', verifyToken, requireRole(['admin', 'manager']), reminderController.updateAutoReminderSettings);
 router.post('/auto/preview', verifyToken, requireRole(['admin', 'manager']), reminderController.previewAutoReminderTemplates);
 router.post('/auto/test-email', verifyToken, requireRole(['admin', 'manager']), reminderController.sendTestReminderEmail);
+router.post('/auto/verify-smtp', verifyToken, requireRole(['admin', 'manager']), reminderController.verifyAutoReminderSmtp);
 router.post('/auto/trigger', verifyToken, requireRole(['admin', 'manager']), reminderController.triggerAutoRemindersManual);
 
 // External Scheduler / Cron Trigger (Protected strictly by server-side SCHEDULER_SECRET header)

@@ -1,5 +1,39 @@
 const nodemailer = require('nodemailer');
 
+function createSmtpTransporter() {
+  const { host, port, user, pass, from } = getGmailSmtpConfig();
+  if (!host || !user || !pass) {
+    return { configured: false, host, port, from, transporter: null };
+  }
+  const transporter = nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    auth: { user, pass },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000
+  });
+  return { configured: true, host, port, from, transporter };
+}
+
+async function verifySmtpConnection() {
+  const { configured, host, port, from, transporter } = createSmtpTransporter();
+  if (!configured || !transporter) {
+    return {
+      success: false,
+      configured: false,
+      error: 'Gmail SMTP credentials not configured. Set SMTP_USER (or GMAIL_USER), SMTP_PASS (or GMAIL_APP_PASSWORD), and SMTP_HOST (defaults to smtp.gmail.com).'
+    };
+  }
+  try {
+    await transporter.verify();
+    return { success: true, configured: true, host, port, from, message: 'SMTP connection and authentication verified.' };
+  } catch (err) {
+    return { success: false, configured: true, host, port, error: err.message };
+  }
+}
+
 /**
  * Send payment receipt email to student
  * @param {Object} options Email options
@@ -13,23 +47,12 @@ const nodemailer = require('nodemailer');
  */
 async function sendPaymentReceiptEmail(options) {
   try {
-    const host = process.env.SMTP_HOST;
-    const port = process.env.SMTP_PORT || 587;
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
-    const from = process.env.SMTP_FROM || '"Akshaya Deluxe Hostel" <no-reply@akshayapg.com>';
+    const { configured, from, transporter } = createSmtpTransporter();
 
-    if (!host || !user || !pass) {
+    if (!configured || !transporter) {
       console.log(`[EmailService] SMTP credentials not configured. Skipping email to ${options.to}.`);
       return { success: false, message: 'SMTP not configured' };
     }
-
-    const transporter = nodemailer.createTransport({
-      host,
-      port: Number(port),
-      secure: Number(port) === 465,
-      auth: { user, pass }
-    });
 
     const htmlContent = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
@@ -111,23 +134,12 @@ async function sendPaymentReceiptEmail(options) {
  */
 async function sendPasswordResetEmail(options) {
   try {
-    const host = process.env.SMTP_HOST;
-    const port = process.env.SMTP_PORT || 587;
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
-    const from = process.env.SMTP_FROM || '"Akshaya Deluxe Hostel" <no-reply@akshayapg.com>';
+    const { configured, from, transporter } = createSmtpTransporter();
 
-    if (!host || !user || !pass) {
+    if (!configured || !transporter) {
       console.log(`[EmailService] SMTP credentials not configured. Skipping password reset email to ${options.to}.`);
       return { success: false, message: 'SMTP not configured' };
     }
-
-    const transporter = nodemailer.createTransport({
-      host,
-      port: Number(port),
-      secure: Number(port) === 465,
-      auth: { user, pass }
-    });
 
     const htmlContent = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
@@ -191,23 +203,12 @@ async function sendPasswordResetEmail(options) {
  */
 async function sendAdmissionStatusEmail(options) {
   try {
-    const host = process.env.SMTP_HOST;
-    const port = process.env.SMTP_PORT || 587;
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
-    const from = process.env.SMTP_FROM || '"Akshaya Deluxe Hostel" <no-reply@akshayapg.com>';
+    const { configured, from, transporter } = createSmtpTransporter();
 
-    if (!host || !user || !pass) {
+    if (!configured || !transporter) {
       console.log(`[EmailService] SMTP not configured. Skipping admission status email to ${options.to}.`);
       return { success: false, message: 'SMTP not configured' };
     }
-
-    const transporter = nodemailer.createTransport({
-      host,
-      port: Number(port),
-      secure: Number(port) === 465,
-      auth: { user, pass }
-    });
 
     const statusUpper = (options.status || '').toUpperCase();
     let badgeColor = '#0284c7';
@@ -303,23 +304,12 @@ async function sendAdmissionStatusEmail(options) {
  */
 async function sendRentReminderEmail(options) {
   try {
-    const host = process.env.SMTP_HOST;
-    const port = process.env.SMTP_PORT || 587;
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
-    const from = process.env.SMTP_FROM || '"Akshaya Deluxe Hostel" <no-reply@akshayapg.com>';
+    const { configured, from, transporter } = createSmtpTransporter();
 
-    if (!host || !user || !pass) {
+    if (!configured || !transporter) {
       console.log(`[EmailService] SMTP not configured. Skipping rent reminder email to ${options.to}.`);
       return { success: false, message: 'SMTP not configured' };
     }
-
-    const transporter = nodemailer.createTransport({
-      host,
-      port: Number(port),
-      secure: Number(port) === 465,
-      auth: { user, pass }
-    });
 
     const isOverdue = !!options.isOverdue;
     const subject = isOverdue
@@ -423,23 +413,12 @@ async function sendRentReminderEmail(options) {
  */
 async function sendStayStatusEmail(options) {
   try {
-    const host = process.env.SMTP_HOST;
-    const port = process.env.SMTP_PORT || 587;
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
-    const from = process.env.SMTP_FROM || '"Akshaya Deluxe Hostel" <no-reply@akshayapg.com>';
+    const { configured, from, transporter } = createSmtpTransporter();
 
-    if (!host || !user || !pass) {
+    if (!configured || !transporter) {
       console.log(`[EmailService] SMTP not configured. Skipping stay notification email to ${options.to}.`);
       return { success: false, message: 'SMTP not configured' };
     }
-
-    const transporter = nodemailer.createTransport({
-      host,
-      port: Number(port),
-      secure: Number(port) === 465,
-      auth: { user, pass }
-    });
 
     const isCheckIn = options.type === 'CHECK_IN';
     const title = isCheckIn ? 'Hostel Check-In Confirmation' : 'Hostel Check-Out & Settlement Summary';
@@ -525,23 +504,12 @@ async function sendStayStatusEmail(options) {
  */
 async function sendComplaintStatusEmail(options) {
   try {
-    const host = process.env.SMTP_HOST;
-    const port = process.env.SMTP_PORT || 587;
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
-    const from = process.env.SMTP_FROM || '"Akshaya Deluxe Hostel" <no-reply@akshayapg.com>';
+    const { configured, from, transporter } = createSmtpTransporter();
 
-    if (!host || !user || !pass) {
+    if (!configured || !transporter) {
       console.log(`[EmailService] SMTP not configured. Skipping complaint status email to ${options.to}.`);
       return { success: false, message: 'SMTP not configured' };
     }
-
-    const transporter = nodemailer.createTransport({
-      host,
-      port: Number(port),
-      secure: Number(port) === 465,
-      auth: { user, pass }
-    });
 
     const statusUpper = (options.status || '').toUpperCase();
     let badgeColor = '#3b82f6';
@@ -630,23 +598,12 @@ async function sendComplaintStatusEmail(options) {
  */
 async function sendAnnouncementEmail(options) {
   try {
-    const host = process.env.SMTP_HOST;
-    const port = process.env.SMTP_PORT || 587;
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
-    const from = process.env.SMTP_FROM || '"Akshaya Deluxe Hostel" <no-reply@akshayapg.com>';
+    const { configured, from, transporter } = createSmtpTransporter();
 
-    if (!host || !user || !pass) {
+    if (!configured || !transporter) {
       console.log(`[EmailService] SMTP not configured. Skipping announcement email to ${options.to}.`);
       return { success: false, message: 'SMTP not configured' };
     }
-
-    const transporter = nodemailer.createTransport({
-      host,
-      port: Number(port),
-      secure: Number(port) === 465,
-      auth: { user, pass }
-    });
 
     const isUrgent = (options.priority || '').toUpperCase() === 'URGENT';
 
@@ -699,12 +656,14 @@ function escapeEmailHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+const { formatBillingMonthLabel } = require('./rentBillingHelper');
+
 function getGmailSmtpConfig() {
-  const user = process.env.SMTP_USER || process.env.GMAIL_USER || '';
-  const pass = process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || '';
-  const host = process.env.SMTP_HOST || (user ? 'smtp.gmail.com' : '');
+  const user = String(process.env.SMTP_USER || process.env.GMAIL_USER || '').trim();
+  const pass = String(process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || '').trim();
+  const host = String(process.env.SMTP_HOST || (user ? 'smtp.gmail.com' : '')).trim();
   const port = Number(process.env.SMTP_PORT || 587);
-  const from = process.env.SMTP_FROM || (user ? `"Akshaya Deluxe Hostel" <${user}>` : '"Akshaya Deluxe Hostel" <no-reply@akshayapg.com>');
+  const from = String(process.env.SMTP_FROM || (user ? `"Akshaya Deluxe Hostel" <${user}>` : '"Akshaya Deluxe Hostel" <no-reply@akshayapg.com>')).trim();
   return { host, port, user, pass, from };
 }
 
@@ -726,25 +685,19 @@ async function sendCustomRentReminderEmail({
       return { success: false, error: 'Invalid or missing recipient email address.' };
     }
 
-    const { host, port, user, pass, from } = getGmailSmtpConfig();
-    if (!host || !user || !pass) {
+    const { configured, from, transporter } = createSmtpTransporter();
+    if (!configured || !transporter) {
       return {
         success: false,
         error: 'Gmail SMTP credentials not configured. Set SMTP_HOST, SMTP_USER (Gmail address), and SMTP_PASS (Gmail App Password).'
       };
     }
 
-    const transporter = nodemailer.createTransport({
-      host,
-      port,
-      secure: port === 465,
-      auth: { user, pass }
-    });
-
     const isOverdue = String(stage || '').toUpperCase() === 'OVERDUE';
     const headerColor = isOverdue ? '#b91c1c' : (String(stage || '').toUpperCase() === 'DUE_DATE' ? '#d97706' : '#004D47');
     const portalBase = process.env.APP_URL || 'https://akshayapg.onrender.com';
     const bodyHtml = escapeEmailHtml(bodyText || '').replace(/\r?\n/g, '<br>');
+    const rentLabel = rentMonth ? formatBillingMonthLabel(rentMonth) : '';
 
     const htmlContent = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
@@ -758,7 +711,7 @@ async function sendCustomRentReminderEmail({
           <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 14px; margin: 18px 0;">
             <table style="width: 100%; font-size: 13px; color: #334155;">
               <tr><td><strong>Resident:</strong></td><td style="text-align:right;">${escapeEmailHtml(studentName)}</td></tr>
-              ${rentMonth ? `<tr><td><strong>Rent Month:</strong></td><td style="text-align:right;">${escapeEmailHtml(rentMonth)}</td></tr>` : ''}
+              ${rentLabel ? `<tr><td><strong>Billing Cycle:</strong></td><td style="text-align:right;">${escapeEmailHtml(rentLabel)}</td></tr>` : ''}
               ${dueDate ? `<tr><td><strong>Due Date:</strong></td><td style="text-align:right;">${escapeEmailHtml(dueDate)}</td></tr>` : ''}
               <tr><td><strong>Pending Balance:</strong></td><td style="text-align:right; font-weight:bold; color:${headerColor};">Rs. ${Number(pendingAmount).toLocaleString('en-IN')}</td></tr>
             </table>
@@ -779,7 +732,7 @@ async function sendCustomRentReminderEmail({
     const info = await transporter.sendMail({
       from,
       to: String(to).trim(),
-      subject: subject || `Hostel Rent Reminder - ${rentMonth}`,
+      subject: subject || `Hostel Rent Reminder - ${rentLabel || rentMonth}`,
       text: bodyText || '',
       html: htmlContent
     });
@@ -791,7 +744,11 @@ async function sendCustomRentReminderEmail({
     };
   } catch (err) {
     console.error('[EmailService] Templated Rent Reminder Error:', err.message);
-    return { success: false, error: err.message };
+    return {
+      success: false,
+      error: err.message,
+      providerResponse: err.response || null
+    };
   }
 }
 
@@ -803,6 +760,7 @@ module.exports = {
   sendRentReminderEmail,
   sendCustomRentReminderEmail,
   getGmailSmtpConfig,
+  verifySmtpConnection,
   sendStayStatusEmail,
   sendComplaintStatusEmail,
   sendAnnouncementEmail

@@ -2,6 +2,7 @@ const { getDb } = require('../config/db');
 const emailService = require('./emailService');
 const whatsappService = require('./whatsappService');
 const { createNotification } = require('./notificationService');
+const { formatBillingMonthLabel } = require('./rentBillingHelper');
 
 const DEFAULT_TEMPLATES = {
   advanceSubject: 'Upcoming Hostel Rent Reminder - {{rent_month}}',
@@ -86,10 +87,33 @@ function formatReadableDueDate(isoDateStr) {
 }
 
 function formatReadableRentMonth(yearMonth) {
-  if (!yearMonth || !/^\d{4}-\d{2}$/.test(yearMonth)) return yearMonth || '';
-  const [y, m] = yearMonth.split('-').map(Number);
-  const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  return `${months[(m - 1) % 12]} ${y}`;
+  return formatBillingMonthLabel(yearMonth);
+}
+
+function normalizeInvoiceCycleKey(rawBillingMonth) {
+  const raw = String(rawBillingMonth || '').trim();
+  const upper = raw.toUpperCase();
+  if (upper === 'ADMISSION' || upper === 'ADVANCE_FEE' || upper === 'ADMISSION FEE' || upper === 'ADVANCE FEE') {
+    return 'ADVANCE_FEE';
+  }
+  return raw;
+}
+
+function parsePgDateToIso(rawVal, timeZone = 'Asia/Kolkata') {
+  if (!rawVal) return '';
+  if (rawVal instanceof Date) {
+    return Number.isNaN(rawVal.getTime()) ? '' : getTimeZoneDateParts(rawVal, timeZone).isoDate;
+  }
+  const str = String(rawVal).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    return str;
+  }
+  const dt = new Date(str);
+  if (!Number.isNaN(dt.getTime())) {
+    return getTimeZoneDateParts(dt, timeZone).isoDate;
+  }
+  const prefix = str.split('T')[0].split(' ')[0];
+  return /^\d{4}-\d{2}-\d{2}$/.test(prefix) ? prefix : '';
 }
 
 function renderReminderTemplate(templateText, vars) {
@@ -127,7 +151,7 @@ function normalizeSettingsRow(row) {
     sendMinute: Number(r.sendminute ?? r.sendMinute ?? 0),
     timezone: r.timezone || 'Asia/Kolkata',
     recipients: String(r.recipients || 'BOTH').toUpperCase(),
-    channels: String(r.channels || 'BOTH').toUpperCase(),
+    channels: 'GMAIL',
     advanceSubject: r.advancesubject || r.advanceSubject || DEFAULT_TEMPLATES.advanceSubject,
     advanceTemplate: r.advancetemplate || r.advanceTemplate || DEFAULT_TEMPLATES.advanceTemplate,
     dueSubject: r.duesubject || r.dueSubject || DEFAULT_TEMPLATES.dueSubject,
@@ -156,7 +180,7 @@ async function saveRentReminderSettings(db, input) {
   const sendHour = parseInt(input.sendHour ?? cur.sendHour, 10);
   const sendMinute = parseInt(input.sendMinute ?? cur.sendMinute, 10);
   const recipients = String(input.recipients ?? cur.recipients).trim().toUpperCase();
-  const channels = String(input.channels ?? cur.channels).trim().toUpperCase();
+  const channels = 'GMAIL';
 
   if (!Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31) {
     throw Object.assign(new Error('Monthly rent due date must be between 1 and 31.'), { statusCode: 400 });
@@ -172,12 +196,6 @@ async function saveRentReminderSettings(db, input) {
   }
   if (!VALID_RECIPIENTS.includes(recipients)) {
     throw Object.assign(new Error('Recipients must be STUDENT, PARENT, or BOTH.'), { statusCode: 400 });
-  }
-  if (!VALID_CHANNELS.includes(channels)) {
-    throw Object.assign(new Error('Channels must be GMAIL, WHATSAPP, or BOTH.'), { statusCode: 400 });
-  }
-  if (recipients === 'STUDENT' && channels === 'WHATSAPP') {
-    throw Object.assign(new Error('WhatsApp reminders can only be sent to registered parent phone numbers, not students.'), { statusCode: 400 });
   }
 
   const next = {
@@ -263,59 +281,97 @@ async function saveRentReminderSettings(db, input) {
 }
 
 /**
- * Fetches actual monthly rent ledger obligation from payments table under the FULL MONTHLY PAYMENT ONLY policy.
- * Partial payments are never used here: unpaid students owe full monthly rent; fully paid students owe 0.
- * Ignores non-rent invoices (e.g. ADMISSION/deposits) and unverified QR submissions.
+ * Builds normalized obligation metadata for an actual DB payment row under FULL MONTHLY PAYMENT ONLY policy.
  */
-async function getMonthlyRentObligation(db, student, rentMonth, dueDay, billingCycleType = 'CALENDAR_MONTH') {
-  const { rows: payRows } = await db.query(
-    `SELECT * FROM payments
-     WHERE studentId = $1 AND billingMonth = $2 AND billingMonth ~ '^\\d{4}-\\d{2}$'
-     LIMIT 1`,
-    [student.id, rentMonth]
-  );
+function buildObligationFromInvoiceRow(p, student, dueDay, billingCycleType = 'CALENDAR_MONTH', timeZone = 'Asia/Kolkata') {
+  const cycleKey = normalizeInvoiceCycleKey(p.billingMonth ?? p.billingmonth);
+  const isAdvance = cycleKey === 'ADVANCE_FEE';
+  const baseDue = parseFloat(p.amountDue ?? p.amountdue ?? 0);
+  const lateFee = parseFloat(p.lateFee ?? p.latefee ?? 0);
+  const rentAmount = baseDue + lateFee;
+  const paidAmount = parseFloat(p.amountPaid ?? p.amountpaid ?? 0);
+  const status = String(p.status || 'pending').toLowerCase();
+  const isPaid = status === 'paid' || (rentAmount > 0 && paidAmount >= rentAmount - 0.01);
+  // FULL MONTHLY PAYMENT ONLY: unpaid invoices owe the complete amount until fully settled
+  const pendingAmount = isPaid ? 0 : rentAmount;
 
-  const [y, m] = rentMonth.split('-').map(Number);
-  const defaultDueDate = makeDateStr(y, m, dueDay);
+  let dueDateStr = '';
+  const rawDue = p.dueDate ?? p.duedate;
+  if (isAdvance) {
+    dueDateStr =
+      parsePgDateToIso(rawDue, timeZone) ||
+      parsePgDateToIso(p.createdAt ?? p.createdat, timeZone) ||
+      parsePgDateToIso(student.checkInDate ?? student.checkindate ?? student.joinDate ?? student.joindate, timeZone) ||
+      getTimeZoneDateParts(new Date(), timeZone).isoDate;
+  } else {
+    const [y, m] = cycleKey.split('-').map(Number);
+    const defaultDueDate = makeDateStr(y, m, dueDay);
+    if (rawDue && billingCycleType === 'JOINING_DATE') {
+      dueDateStr = parsePgDateToIso(rawDue, timeZone) || defaultDueDate;
+    } else {
+      dueDateStr = defaultDueDate;
+    }
+  }
+
+  return {
+    hasInvoice: true,
+    isAdvanceFee: isAdvance,
+    rentMonth: cycleKey,
+    feeId: p.id,
+    invoiceNumber: p.invoiceNumber ?? p.invoicenumber ?? null,
+    rentAmount,
+    pendingAmount,
+    isPaid,
+    dueDate: dueDateStr
+  };
+}
+
+/**
+ * Fetches actual monthly rent OR advance fee obligation from payments table under the FULL MONTHLY PAYMENT ONLY policy.
+ * Partial payments are never used: unpaid students owe full amount; fully paid students owe 0.
+ */
+async function getMonthlyRentObligation(db, student, rentMonth, dueDay, billingCycleType = 'CALENDAR_MONTH', timeZone = 'Asia/Kolkata') {
+  const cycleKey = normalizeInvoiceCycleKey(rentMonth);
+  const isAdvance = cycleKey === 'ADVANCE_FEE';
+
+  const { rows: payRows } = isAdvance
+    ? await db.query(
+        `SELECT * FROM payments
+         WHERE studentId = $1 AND UPPER(COALESCE(billingMonth, '')) IN ('ADMISSION', 'ADVANCE_FEE')
+         ORDER BY id ASC LIMIT 1`,
+        [student.id]
+      )
+    : await db.query(
+        `SELECT * FROM payments
+         WHERE studentId = $1 AND billingMonth = $2 AND billingMonth ~ '^\\d{4}-\\d{2}$'
+         LIMIT 1`,
+        [student.id, cycleKey]
+      );
 
   if (payRows[0]) {
-    const p = payRows[0];
-    const baseDue = parseFloat(p.amountDue ?? p.amountdue ?? 0);
-    const lateFee = parseFloat(p.lateFee ?? p.latefee ?? 0);
-    const rentAmount = baseDue + lateFee;
-    const paidAmount = parseFloat(p.amountPaid ?? p.amountpaid ?? 0);
-    const status = String(p.status || 'pending').toLowerCase();
-    const isPaid = status === 'paid' || (rentAmount > 0 && paidAmount >= rentAmount - 0.01);
-    const pendingAmount = isPaid ? 0 : rentAmount;
-
-    let dueDateStr = defaultDueDate;
-    const rawDue = p.dueDate ?? p.duedate;
-    if (rawDue && billingCycleType === 'JOINING_DATE') {
-      dueDateStr = rawDue instanceof Date ? rawDue.toISOString().split('T')[0] : String(rawDue).split('T')[0].split(' ')[0];
-    }
-
-    return {
-      hasInvoice: true,
-      feeId: p.id,
-      rentAmount,
-      pendingAmount,
-      isPaid,
-      dueDate: dueDateStr
-    };
+    return buildObligationFromInvoiceRow(payRows[0], student, dueDay, billingCycleType, timeZone);
   }
+
+  if (isAdvance) {
+    return { hasInvoice: false, isAdvanceFee: true, rentMonth: 'ADVANCE_FEE', feeId: null, rentAmount: 0, pendingAmount: 0, isPaid: true, dueDate: '' };
+  }
+
+  const [y, m] = cycleKey.split('-').map(Number);
+  const defaultDueDate = makeDateStr(y, m, dueDay);
 
   // Fallback to student's monthlyRent if invoice hasn't been generated yet for candidate month
   const baseRent = parseFloat(student.monthlyRent ?? student.monthlyrent ?? 0);
   if (!Number.isFinite(baseRent) || baseRent <= 0) {
-    return { hasInvoice: false, feeId: null, rentAmount: 0, pendingAmount: 0, isPaid: true, dueDate: defaultDueDate };
+    return { hasInvoice: false, isAdvanceFee: false, rentMonth: cycleKey, feeId: null, rentAmount: 0, pendingAmount: 0, isPaid: true, dueDate: defaultDueDate };
   }
 
   let effectiveDueDate = defaultDueDate;
   if (billingCycleType === 'JOINING_DATE' && (student.checkInDate || student.checkindate || student.joinDate || student.joindate)) {
     const rawJoin = student.checkInDate || student.checkindate || student.joinDate || student.joindate;
-    const joinDt = new Date(rawJoin);
-    if (!Number.isNaN(joinDt.getTime())) {
-      const cycleStart = makeDateStr(y, m, Math.min(joinDt.getUTCDate(), 28));
+    const joinIso = parsePgDateToIso(rawJoin, timeZone);
+    if (joinIso) {
+      const joinDay = Math.min(parseInt(joinIso.split('-')[2], 10) || 1, 28);
+      const cycleStart = makeDateStr(y, m, joinDay);
       effectiveDueDate = addCalendarDays(cycleStart, dueDay);
     }
   }
@@ -323,14 +379,16 @@ async function getMonthlyRentObligation(db, student, rentMonth, dueDay, billingC
   // Skip candidate months from before the student joined
   const rawJoin = student.joinDate || student.joindate;
   if (rawJoin) {
-    const joinStr = rawJoin instanceof Date ? rawJoin.toISOString().split('T')[0] : String(rawJoin).split('T')[0].split(' ')[0];
+    const joinStr = parsePgDateToIso(rawJoin, timeZone);
     if (joinStr && joinStr > effectiveDueDate) {
-      return { hasInvoice: false, feeId: null, rentAmount: baseRent, pendingAmount: 0, isPaid: true, dueDate: effectiveDueDate };
+      return { hasInvoice: false, isAdvanceFee: false, rentMonth: cycleKey, feeId: null, rentAmount: baseRent, pendingAmount: 0, isPaid: true, dueDate: effectiveDueDate };
     }
   }
 
   return {
     hasInvoice: false,
+    isAdvanceFee: false,
+    rentMonth: cycleKey,
     feeId: null,
     rentAmount: baseRent,
     pendingAmount: baseRent,
@@ -340,17 +398,18 @@ async function getMonthlyRentObligation(db, student, rentMonth, dueDay, billingC
 }
 
 function getMatchingStageForDueDate(todayIso, dueDateStr, settings) {
+  if (!todayIso || !dueDateStr) return null;
   const advanceDate = addCalendarDays(dueDateStr, -settings.advanceDaysBefore);
   const overdueDate = addCalendarDays(dueDateStr, settings.overdueDaysAfter);
 
+  if (settings.sendOverdueReminder && todayIso >= overdueDate) {
+    return 'OVERDUE';
+  }
   if (settings.sendDueDateReminder && todayIso === dueDateStr) {
     return 'DUE_DATE';
   }
-  if (settings.sendAdvanceReminder && settings.advanceDaysBefore > 0 && todayIso === advanceDate) {
+  if (settings.sendAdvanceReminder && settings.advanceDaysBefore > 0 && todayIso >= advanceDate && todayIso < dueDateStr) {
     return 'ADVANCE';
-  }
-  if (settings.sendOverdueReminder && todayIso === overdueDate) {
-    return 'OVERDUE';
   }
   return null;
 }
@@ -367,22 +426,13 @@ function getTemplateForStage(settings, stage) {
 
 function buildDeliveryTargets(settings) {
   const targets = [];
-  const wantsGmail = settings.channels === 'GMAIL' || settings.channels === 'BOTH';
-  const wantsWhatsApp = settings.channels === 'WHATSAPP' || settings.channels === 'BOTH';
-
-  if (wantsGmail) {
-    if (settings.recipients === 'STUDENT' || settings.recipients === 'BOTH') {
-      targets.push({ channel: 'gmail', recipientRole: 'STUDENT' });
-    }
-    if (settings.recipients === 'PARENT' || settings.recipients === 'BOTH') {
-      targets.push({ channel: 'gmail', recipientRole: 'PARENT' });
-    }
+  // Gmail-only mode: send strictly via Gmail SMTP to configured recipients (Student, Parent/Guardian, or Both).
+  // No WhatsApp API calls are generated or invoked.
+  if (settings.recipients === 'STUDENT' || settings.recipients === 'BOTH') {
+    targets.push({ channel: 'gmail', recipientRole: 'STUDENT' });
   }
-  if (wantsWhatsApp) {
-    // STRICT POLICY: WhatsApp is strictly restricted to PARENT recipients ONLY. Never students.
-    if (settings.recipients === 'PARENT' || settings.recipients === 'BOTH') {
-      targets.push({ channel: 'whatsapp', recipientRole: 'PARENT' });
-    }
+  if (settings.recipients === 'PARENT' || settings.recipients === 'BOTH') {
+    targets.push({ channel: 'gmail', recipientRole: 'PARENT' });
   }
   return targets;
 }
@@ -395,12 +445,11 @@ async function deliverToChannel({
   bodyText,
   stage,
   vars,
-  settings,
   deliverers = {}
 }) {
-  // Final hard security guard: WhatsApp MUST ONLY ever deliver to registered PARENT numbers
-  if (channel === 'whatsapp' && recipientRole !== 'PARENT') {
-    return { success: false, skipped: true, error: 'WhatsApp reminders are restricted strictly to registered parent phone numbers.' };
+  // Hard guard: WhatsApp is disabled in Gmail-only mode; ensure zero WhatsApp API calls
+  if (channel === 'whatsapp') {
+    return { success: false, skipped: true, error: 'WhatsApp delivery is disabled (Gmail Only mode).' };
   }
 
   if (channel === 'gmail') {
@@ -421,29 +470,6 @@ async function deliverToChannel({
       rentMonth: vars.rentMonth,
       pendingAmount: vars.pendingAmount,
       dueDate: formatReadableDueDate(vars.dueDate)
-    });
-  }
-
-  if (channel === 'whatsapp') {
-    const cleanWa = whatsappService.normalizeWhatsAppPhone(recipientContact);
-    if (!cleanWa || cleanWa.length < 10) {
-      return {
-        success: false,
-        skipped: true,
-        error: 'Registered parent phone number is missing or invalid.'
-      };
-    }
-    const waFn = deliverers.sendWhatsApp || whatsappService.sendParentWhatsAppReminder;
-    return waFn({
-      parentPhone: recipientContact,
-      messageText: bodyText,
-      templateName: settings.whatsappTemplateName || '',
-      templateParams: [
-        vars.studentName,
-        formatReadableRentMonth(vars.rentMonth),
-        `Rs. ${Number(vars.pendingAmount || 0).toLocaleString('en-IN')}`,
-        formatReadableDueDate(vars.dueDate)
-      ]
     });
   }
 
@@ -643,6 +669,8 @@ async function runRentReminderScheduler({
     const hostelName = hs.hostelName || 'Akshaya Deluxe Boys Hostel';
     const billingCycleType = hs.billingCycleType || 'CALENDAR_MONTH';
 
+    const tz = settings.timezone || 'Asia/Kolkata';
+
     // Query active students with rent obligations or monthly rent invoices
     const { rows: students } = await db.query(
       `SELECT s.*, u.email AS "studentEmail"
@@ -651,6 +679,29 @@ async function runRentReminderScheduler({
        WHERE LOWER(s.status) = 'active'
        ORDER BY s.id ASC`
     );
+
+    // Fetch ALL relevant rent & advance fee invoices from DB cleanly (prevents ignoring Advance Fee or older unpaid invoices)
+    const { rows: allInvoices } = await db.query(
+      `SELECT p.*
+       FROM payments p
+       JOIN students s ON p.studentId = s.id
+       WHERE LOWER(s.status) = 'active'
+         AND (p.billingMonth ~ '^\\d{4}-\\d{2}$' OR UPPER(COALESCE(p.billingMonth, '')) IN ('ADMISSION', 'ADVANCE_FEE'))
+       ORDER BY p.id ASC`
+    );
+
+    const invoicesByStudent = new Map();
+    for (const inv of allInvoices) {
+      const sid = inv.studentId ?? inv.studentid;
+      if (!invoicesByStudent.has(sid)) invoicesByStudent.set(sid, new Map());
+      const cycleKey = normalizeInvoiceCycleKey(inv.billingMonth ?? inv.billingmonth);
+      // Keep unpaid row over paid if duplicates ever existed, otherwise keep first/latest
+      const existingMap = invoicesByStudent.get(sid);
+      const prevRow = existingMap.get(cycleKey);
+      if (!prevRow || String(prevRow.status || '').toLowerCase() === 'paid') {
+        existingMap.set(cycleKey, inv);
+      }
+    }
 
     const candidateMonths = [
       shiftYearMonth(nowParts.year, nowParts.month, -1),
@@ -663,10 +714,26 @@ async function runRentReminderScheduler({
     let sentCount = 0;
     let failedCount = 0;
     let skippedCount = 0;
+    let firstProviderError = null;
 
     for (const stud of students) {
+      const studentInvMap = invoicesByStudent.get(stud.id) || new Map();
+      const obligationsMap = new Map();
+
+      // 1. Evaluate ALL actual DB invoices for this student (both Advance Fee and Monthly Rent)
+      for (const [cycleKey, invRow] of studentInvMap.entries()) {
+        const ob = buildObligationFromInvoiceRow(invRow, stud, settings.dueDay, billingCycleType, tz);
+        obligationsMap.set(cycleKey, ob);
+      }
+
+      // 2. Fallback check for candidate monthly cycles not yet invoiced in DB
       for (const rentMonth of candidateMonths) {
-        const obligation = await getMonthlyRentObligation(db, stud, rentMonth, settings.dueDay, billingCycleType);
+        if (obligationsMap.has(rentMonth)) continue;
+        const ob = await getMonthlyRentObligation(db, stud, rentMonth, settings.dueDay, billingCycleType, tz);
+        obligationsMap.set(rentMonth, ob);
+      }
+
+      for (const [rentMonth, obligation] of obligationsMap.entries()) {
         if (obligation.isPaid || obligation.pendingAmount <= 0.01) {
           continue;
         }
@@ -689,43 +756,78 @@ async function runRentReminderScheduler({
           });
 
           if (outcomeRes.outcome === 'sent') sentCount++;
-          else if (outcomeRes.outcome === 'failed') failedCount++;
+          else if (outcomeRes.outcome === 'failed') {
+            failedCount++;
+            if (!firstProviderError && outcomeRes.error) {
+              firstProviderError = outcomeRes.error;
+            }
+          }
           else skippedCount++;
         }
       }
     }
 
-    const summaryText = `${nowParts.isoDate}: ${eligibleCount} eligible obligation(s) -> ${sentCount} sent, ${failedCount} failed, ${skippedCount} skipped.`;
+    const finalRunStatus = failedCount > 0 ? (sentCount > 0 ? 'COMPLETED_WITH_ERRORS' : 'FAILED') : 'COMPLETED';
+    const summaryText = `${nowParts.isoDate}: ${eligibleCount} eligible obligation(s) -> ${sentCount} sent, ${failedCount} failed, ${skippedCount} skipped.${firstProviderError ? ` Error: ${firstProviderError}` : ''}`;
+    let recordedRunId = runId;
+
+    if (triggerSource === 'AUTO_TICK' && eligibleCount === 0 && sentCount === 0 && failedCount === 0 && skippedCount === 0) {
+      const { rows: prevIdle } = await db.query(
+        `SELECT id FROM reminder_scheduler_runs
+         WHERE id <> $1 AND triggerSource = 'AUTO_TICK' AND status = 'COMPLETED' AND eligibleCount = 0 AND details LIKE $2
+         ORDER BY id DESC LIMIT 1`,
+        [runId, `${nowParts.isoDate}:%`]
+      );
+      if (prevIdle[0]) {
+        await db.query(`UPDATE reminder_scheduler_runs SET finishedAt = CURRENT_TIMESTAMP WHERE id = $1`, [prevIdle[0].id]);
+        await db.query(`DELETE FROM reminder_scheduler_runs WHERE id = $1`, [runId]);
+        recordedRunId = prevIdle[0].id;
+      } else {
+        await db.query(
+          `UPDATE reminder_scheduler_runs
+           SET status = $1, eligibleCount = 0, sentCount = 0, failedCount = 0, skippedCount = 0, errorMessage = $2, details = $3, finishedAt = CURRENT_TIMESTAMP
+           WHERE id = $4`,
+          [finalRunStatus, firstProviderError, summaryText, runId]
+        );
+      }
+    } else {
+      await db.query(
+        `UPDATE reminder_scheduler_runs
+         SET status = $1, eligibleCount = $2, sentCount = $3, failedCount = $4, skippedCount = $5, errorMessage = $6, details = $7, finishedAt = CURRENT_TIMESTAMP
+         WHERE id = $8`,
+        [finalRunStatus, eligibleCount, sentCount, failedCount, skippedCount, firstProviderError, summaryText, runId]
+      );
+    }
+
     await db.query(
-      `UPDATE reminder_scheduler_runs
-       SET status = 'COMPLETED', eligibleCount = $1, sentCount = $2, failedCount = $3, skippedCount = $4, details = $5, finishedAt = CURRENT_TIMESTAMP
-       WHERE id = $6`,
-      [eligibleCount, sentCount, failedCount, skippedCount, summaryText, runId]
-    );
-    await db.query(
-      `UPDATE rent_reminder_settings SET lastRunAt = CURRENT_TIMESTAMP, lastRunStatus = 'COMPLETED', lastRunSummary = $1 WHERE id = 1`,
-      [summaryText]
+      `UPDATE rent_reminder_settings SET lastRunAt = CURRENT_TIMESTAMP, lastRunStatus = $1, lastRunSummary = $2 WHERE id = 1`,
+      [finalRunStatus, summaryText]
     );
 
     return {
       success: true,
-      runId,
-      status: 'COMPLETED',
+      runId: recordedRunId,
+      status: finalRunStatus,
       dateIst: nowParts.isoDate,
       eligibleCount,
       sentCount,
       failedCount,
       skippedCount,
+      errorMessage: firstProviderError,
       message: summaryText
     };
   } catch (err) {
     console.error('[RentReminderScheduler] Execution Error:', err);
     if (runId) {
       await db.query(
-        `UPDATE reminder_scheduler_runs SET status = 'FAILED', errorMessage = $1, finishedAt = CURRENT_TIMESTAMP WHERE id = $2`,
-        [err.message, runId]
+        `UPDATE reminder_scheduler_runs SET status = 'FAILED', errorMessage = $1, details = $2, finishedAt = CURRENT_TIMESTAMP WHERE id = $3`,
+        [err.message, `Execution failed: ${err.message}`, runId]
       ).catch(() => {});
     }
+    await db.query(
+      `UPDATE rent_reminder_settings SET lastRunAt = CURRENT_TIMESTAMP, lastRunStatus = 'FAILED', lastRunSummary = $1 WHERE id = 1`,
+      [`Execution failed: ${err.message}`]
+    ).catch(() => {});
     throw err;
   } finally {
     if (lockAcquired) {
@@ -792,8 +894,8 @@ async function retryFailedReminder(db, reminderId, deliverers = {}) {
 
   const isAutomatedStage = ['ADVANCE', 'DUE_DATE', 'OVERDUE'].includes(String(stage || '').toUpperCase());
 
-  if (isAutomatedStage && rentMonth && /^\d{4}-\d{2}$/.test(rentMonth)) {
-    obligation = await getMonthlyRentObligation(db, student, rentMonth, settings.dueDay, billingCycleType);
+  if (isAutomatedStage && rentMonth && (/^\d{4}-\d{2}$/.test(rentMonth) || ['ADMISSION', 'ADVANCE_FEE'].includes(String(rentMonth).toUpperCase()))) {
+    obligation = await getMonthlyRentObligation(db, student, rentMonth, settings.dueDay, billingCycleType, settings.timezone || 'Asia/Kolkata');
     if (obligation.isPaid || obligation.pendingAmount <= 0.01) {
       await db.query(
         `UPDATE reminders SET status = 'skipped', failureReason = 'Rent is now fully paid', updatedAt = CURRENT_TIMESTAMP WHERE id = $1`,
@@ -921,6 +1023,9 @@ module.exports = {
   getMonthlyRentObligation,
   getMatchingStageForDueDate,
   buildDeliveryTargets,
+  buildObligationFromInvoiceRow,
+  normalizeInvoiceCycleKey,
+  parsePgDateToIso,
   runRentReminderScheduler,
   retryFailedReminder
 };
