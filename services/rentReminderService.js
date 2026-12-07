@@ -549,17 +549,57 @@ async function dispatchSingleReminderEntry(db, {
     return { outcome: 'skipped', reminderId: skipIns.id, reason: missingContactReason };
   }
 
-  // Atomically reserve unique slot (status='scheduled') so concurrent workers cannot send twice
+  // Prevent duplicate records while allowing legitimate failed deliveries to be retried safely:
+  // 1) Never resend if already SENT or currently SCHEDULED
+  // 2) Reuse the latest FAILED record (if any) instead of inserting duplicate rows
   let reservedId = null;
+  let isRetryRecord = false;
+  const { rows: activeRows } = await db.query(
+    `SELECT id, status FROM reminders
+     WHERE studentId = $1 AND rentMonth = $2 AND reminderStage = $3 AND channel = $4 AND recipientRole = $5
+       AND LOWER(status) IN ('sent', 'scheduled')
+     LIMIT 1`,
+    [student.id, rentMonth, stage, channel, recipientRole]
+  );
+  if (activeRows[0]) {
+    return { outcome: 'duplicate_skipped' };
+  }
+
+  const { rows: existingFailedRows } = await db.query(
+    `SELECT id FROM reminders
+     WHERE studentId = $1 AND rentMonth = $2 AND reminderStage = $3 AND channel = $4 AND recipientRole = $5
+       AND LOWER(status) = 'failed'
+     ORDER BY id DESC
+     LIMIT 1`,
+    [student.id, rentMonth, stage, channel, recipientRole]
+  );
+
   try {
-    const { rows: insRows } = await db.query(
-      `INSERT INTO reminders
-        (studentId, title, message, channel, sentAt, status, rentMonth, reminderStage, recipientRole, recipientContact, outstandingAmount, scheduledFor, updatedAt)
-       VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP, 'scheduled', $5, $6, $7, $8, $9, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-       RETURNING id`,
-      [student.id, subject, messageText, channel, rentMonth, stage, recipientRole, cleanContact, obligation.pendingAmount]
-    );
-    reservedId = insRows[0].id;
+    if (existingFailedRows[0]) {
+      reservedId = existingFailedRows[0].id;
+      isRetryRecord = true;
+      await db.query(
+        `UPDATE reminders
+         SET status = 'scheduled',
+             title = $1,
+             message = $2,
+             recipientContact = $3,
+             outstandingAmount = $4,
+             scheduledFor = CURRENT_TIMESTAMP,
+             updatedAt = CURRENT_TIMESTAMP
+         WHERE id = $5`,
+        [subject, messageText, cleanContact, obligation.pendingAmount, reservedId]
+      );
+    } else {
+      const { rows: insRows } = await db.query(
+        `INSERT INTO reminders
+          (studentId, title, message, channel, sentAt, status, rentMonth, reminderStage, recipientRole, recipientContact, outstandingAmount, scheduledFor, updatedAt)
+         VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP, 'scheduled', $5, $6, $7, $8, $9, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+         RETURNING id`,
+        [student.id, subject, messageText, channel, rentMonth, stage, recipientRole, cleanContact, obligation.pendingAmount]
+      );
+      reservedId = insRows[0].id;
+    }
   } catch (err) {
     if (err && err.code === '23505') {
       return { outcome: 'duplicate_skipped' };
@@ -587,11 +627,12 @@ async function dispatchSingleReminderEntry(db, {
            providerMessageId = $1,
            providerResponse = $2,
            failureReason = NULL,
+           retryCount = COALESCE(retryCount, 0) + $3,
            updatedAt = CURRENT_TIMESTAMP
-       WHERE id = $3`,
-      [res.messageId || null, res.providerResponse || null, reservedId]
+       WHERE id = $4`,
+      [res.messageId || null, res.providerResponse || null, isRetryRecord ? 1 : 0, reservedId]
     );
-    return { outcome: 'sent', reminderId: reservedId };
+    return { outcome: 'sent', reminderId: reservedId, retried: isRetryRecord };
   }
 
   const targetStatus = (res && res.skipped) ? 'skipped' : 'failed';
@@ -601,11 +642,12 @@ async function dispatchSingleReminderEntry(db, {
      SET status = $1,
          providerResponse = $2,
          failureReason = $3,
+         retryCount = COALESCE(retryCount, 0) + $4,
          updatedAt = CURRENT_TIMESTAMP
-     WHERE id = $4`,
-    [targetStatus, (res && res.providerResponse) || null, failMsg, reservedId]
+     WHERE id = $5`,
+    [targetStatus, (res && res.providerResponse) || null, failMsg, isRetryRecord ? 1 : 0, reservedId]
   );
-  return { outcome: targetStatus, reminderId: reservedId, error: failMsg };
+  return { outcome: targetStatus, reminderId: reservedId, error: failMsg, retried: isRetryRecord };
 }
 
 /**
@@ -629,6 +671,24 @@ async function runRentReminderScheduler({
     if (!lockAcquired) {
       return { success: true, status: 'SKIPPED_LOCKED', message: 'Scheduler run already in progress.' };
     }
+
+    // Clean up any orphaned 'scheduled' / 'RUNNING' records left by interrupted runs (advisory lock ensures no run is active)
+    await db.query(
+      `UPDATE reminders
+       SET status = 'failed',
+           failureReason = COALESCE(failureReason, 'Scheduler run interrupted before completion.'),
+           updatedAt = CURRENT_TIMESTAMP
+       WHERE LOWER(status) = 'scheduled'
+         AND updatedAt < CURRENT_TIMESTAMP - INTERVAL '5 minutes'`
+    ).catch(() => {});
+    await db.query(
+      `UPDATE reminder_scheduler_runs
+       SET status = 'FAILED',
+           errorMessage = COALESCE(errorMessage, 'Scheduler run interrupted before completion.'),
+           finishedAt = CURRENT_TIMESTAMP
+       WHERE status = 'RUNNING'
+         AND startedAt < CURRENT_TIMESTAMP - INTERVAL '5 minutes'`
+    ).catch(() => {});
 
     const settings = await getRentReminderSettings(db);
     const nowParts = getTimeZoneDateParts(nowDate, settings.timezone || 'Asia/Kolkata');

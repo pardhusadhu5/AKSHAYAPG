@@ -1,36 +1,161 @@
+const dns = require('dns');
+const net = require('net');
 const nodemailer = require('nodemailer');
 
-function createSmtpTransporter() {
-  const { host, port, user, pass, from } = getGmailSmtpConfig();
-  if (!host || !user || !pass) {
-    return { configured: false, host, port, from, transporter: null };
+/**
+ * Resolve SMTP hostname strictly to an IPv4 address so Render (or any IPv6-disabled runtime)
+ * never attempts unreachable IPv6 connections while preserving TLS SNI against the hostname.
+ */
+async function resolveIpv4SmtpTarget(hostname, dnsDeps = {}) {
+  const host = String(hostname || '').trim();
+  if (!host) {
+    return { host: '', connectHost: '', resolvedIp: null, addressFamily: null, servername: '' };
   }
-  const transporter = nodemailer.createTransport({
+  if (net.isIPv4(host)) {
+    return { host, connectHost: host, resolvedIp: host, addressFamily: 4, servername: host };
+  }
+
+  const lookupFn = dnsDeps.lookup || ((h, opts) => dns.promises.lookup(h, opts));
+  const resolve4Fn = dnsDeps.resolve4 || ((h) => dns.promises.resolve4(h));
+
+  let resolvedIp = null;
+  let lookupErr = null;
+  try {
+    const res = await lookupFn(host, { family: 4 });
+    if (res && res.address && net.isIPv4(res.address)) {
+      resolvedIp = res.address;
+    }
+  } catch (err) {
+    lookupErr = err;
+  }
+
+  if (!resolvedIp) {
+    try {
+      const addrs = await resolve4Fn(host);
+      const firstV4 = Array.isArray(addrs) ? addrs.find(a => net.isIPv4(String(a || '').trim())) : null;
+      if (firstV4) {
+        resolvedIp = String(firstV4).trim();
+      }
+    } catch (r4Err) {
+      const reason = (r4Err && r4Err.message) || (lookupErr && lookupErr.message) || 'No IPv4 A record found';
+      throw new Error(`IPv4 DNS resolution failed for ${host}: ${reason}`);
+    }
+  }
+
+  if (!resolvedIp) {
+    throw new Error(`IPv4 DNS resolution returned no IPv4 address for ${host}`);
+  }
+
+  return {
     host,
-    port,
-    secure: port === 465,
-    auth: { user, pass },
-    connectionTimeout: 10000,
-    greetingTimeout: 10000,
-    socketTimeout: 15000
-  });
-  return { configured: true, host, port, from, transporter };
+    connectHost: resolvedIp,
+    resolvedIp,
+    addressFamily: 4,
+    servername: host
+  };
 }
 
-async function verifySmtpConnection() {
-  const { configured, host, port, from, transporter } = createSmtpTransporter();
-  if (!configured || !transporter) {
+function formatSafeSmtpDiagnostic(err, meta = {}) {
+  const code = err && err.code ? String(err.code) : null;
+  const responseCode = err && err.responseCode ? Number(err.responseCode) : null;
+  const command = err && err.command ? String(err.command) : null;
+  const msg = (err && err.message) ? String(err.message) : 'Unknown SMTP error';
+  const isAuthFailure = code === 'EAUTH' || responseCode === 535 || /Invalid login|Username and Password not accepted|Application-specific password required/i.test(msg);
+  return {
+    host: meta.host || null,
+    port: meta.port || null,
+    resolvedIp: meta.resolvedIp || null,
+    addressFamily: meta.addressFamily || null,
+    code,
+    responseCode,
+    command,
+    isAuthFailure,
+    error: isAuthFailure
+      ? `Gmail SMTP authentication failed (${responseCode || code || 'EAUTH'}). Verify SMTP_USER and Gmail App Password (SMTP_PASS).`
+      : msg
+  };
+}
+
+async function createSmtpTransporter(options = {}) {
+  const { host, port, user, pass, from } = getGmailSmtpConfig();
+  if (!host || !user || !pass) {
+    return { configured: false, host, port, resolvedIp: null, addressFamily: null, from, transporter: null };
+  }
+
+  const target = await resolveIpv4SmtpTarget(host, options.dnsDeps);
+  const createTransportFn = options.createTransport || nodemailer.createTransport.bind(nodemailer);
+  const transportOptions = {
+    host: target.connectHost,
+    port,
+    secure: port === 465,
+    requireTLS: port === 587,
+    servername: target.servername,
+    tls: {
+      servername: target.servername,
+      rejectUnauthorized: true,
+      minVersion: 'TLSv1.2'
+    },
+    auth: { user, pass },
+    connectionTimeout: 15000,
+    greetingTimeout: 15000,
+    socketTimeout: 20000
+  };
+
+  console.info(
+    `[EmailService] Preparing SMTP transport host=${host} port=${port} resolvedIp=${target.resolvedIp} family=IPv${target.addressFamily} starttls=${port === 587} servername=${target.servername}`
+  );
+
+  const transporter = createTransportFn(transportOptions);
+  return {
+    configured: true,
+    host,
+    port,
+    resolvedIp: target.resolvedIp,
+    addressFamily: target.addressFamily,
+    servername: target.servername,
+    from,
+    transporter,
+    transportOptions
+  };
+}
+
+async function verifySmtpConnection(options = {}) {
+  let meta = { host: null, port: null, resolvedIp: null, addressFamily: null };
+  try {
+    const t = await createSmtpTransporter(options);
+    meta = { host: t.host, port: t.port, resolvedIp: t.resolvedIp, addressFamily: t.addressFamily };
+    if (!t.configured || !t.transporter) {
+      return {
+        success: false,
+        configured: false,
+        error: 'Gmail SMTP credentials not configured. Set SMTP_USER (or GMAIL_USER), SMTP_PASS (or GMAIL_APP_PASSWORD), and SMTP_HOST (defaults to smtp.gmail.com).'
+      };
+    }
+    await t.transporter.verify();
+    console.info(`[EmailService] SMTP verify succeeded: host=${t.host} port=${t.port} resolvedIp=${t.resolvedIp} family=IPv${t.addressFamily}`);
+    return {
+      success: true,
+      configured: true,
+      host: t.host,
+      port: t.port,
+      resolvedIp: t.resolvedIp,
+      addressFamily: t.addressFamily,
+      servername: t.servername,
+      starttls: t.port === 587,
+      tlsRejectUnauthorized: true,
+      from: t.from,
+      message: `SMTP IPv4 connection (${t.resolvedIp}:${t.port}) and authentication verified.`
+    };
+  } catch (err) {
+    const diag = formatSafeSmtpDiagnostic(err, meta);
+    console.error(
+      `[EmailService] SMTP verify failed: host=${diag.host || 'unknown'} port=${diag.port || 'unknown'} resolvedIp=${diag.resolvedIp || 'unresolved'} family=${diag.addressFamily ? 'IPv' + diag.addressFamily : 'unknown'} code=${diag.code || 'NONE'} responseCode=${diag.responseCode || 'NONE'} reason=${diag.error}`
+    );
     return {
       success: false,
-      configured: false,
-      error: 'Gmail SMTP credentials not configured. Set SMTP_USER (or GMAIL_USER), SMTP_PASS (or GMAIL_APP_PASSWORD), and SMTP_HOST (defaults to smtp.gmail.com).'
+      configured: Boolean(meta.host),
+      ...diag
     };
-  }
-  try {
-    await transporter.verify();
-    return { success: true, configured: true, host, port, from, message: 'SMTP connection and authentication verified.' };
-  } catch (err) {
-    return { success: false, configured: true, host, port, error: err.message };
   }
 }
 
@@ -47,7 +172,7 @@ async function verifySmtpConnection() {
  */
 async function sendPaymentReceiptEmail(options) {
   try {
-    const { configured, from, transporter } = createSmtpTransporter();
+    const { configured, from, transporter } = await createSmtpTransporter();
 
     if (!configured || !transporter) {
       console.log(`[EmailService] SMTP credentials not configured. Skipping email to ${options.to}.`);
@@ -134,7 +259,7 @@ async function sendPaymentReceiptEmail(options) {
  */
 async function sendPasswordResetEmail(options) {
   try {
-    const { configured, from, transporter } = createSmtpTransporter();
+    const { configured, from, transporter } = await createSmtpTransporter();
 
     if (!configured || !transporter) {
       console.log(`[EmailService] SMTP credentials not configured. Skipping password reset email to ${options.to}.`);
@@ -203,7 +328,7 @@ async function sendPasswordResetEmail(options) {
  */
 async function sendAdmissionStatusEmail(options) {
   try {
-    const { configured, from, transporter } = createSmtpTransporter();
+    const { configured, from, transporter } = await createSmtpTransporter();
 
     if (!configured || !transporter) {
       console.log(`[EmailService] SMTP not configured. Skipping admission status email to ${options.to}.`);
@@ -304,7 +429,7 @@ async function sendAdmissionStatusEmail(options) {
  */
 async function sendRentReminderEmail(options) {
   try {
-    const { configured, from, transporter } = createSmtpTransporter();
+    const { configured, from, transporter } = await createSmtpTransporter();
 
     if (!configured || !transporter) {
       console.log(`[EmailService] SMTP not configured. Skipping rent reminder email to ${options.to}.`);
@@ -413,7 +538,7 @@ async function sendRentReminderEmail(options) {
  */
 async function sendStayStatusEmail(options) {
   try {
-    const { configured, from, transporter } = createSmtpTransporter();
+    const { configured, from, transporter } = await createSmtpTransporter();
 
     if (!configured || !transporter) {
       console.log(`[EmailService] SMTP not configured. Skipping stay notification email to ${options.to}.`);
@@ -504,7 +629,7 @@ async function sendStayStatusEmail(options) {
  */
 async function sendComplaintStatusEmail(options) {
   try {
-    const { configured, from, transporter } = createSmtpTransporter();
+    const { configured, from, transporter } = await createSmtpTransporter();
 
     if (!configured || !transporter) {
       console.log(`[EmailService] SMTP not configured. Skipping complaint status email to ${options.to}.`);
@@ -598,7 +723,7 @@ async function sendComplaintStatusEmail(options) {
  */
 async function sendAnnouncementEmail(options) {
   try {
-    const { configured, from, transporter } = createSmtpTransporter();
+    const { configured, from, transporter } = await createSmtpTransporter();
 
     if (!configured || !transporter) {
       console.log(`[EmailService] SMTP not configured. Skipping announcement email to ${options.to}.`);
@@ -678,14 +803,17 @@ async function sendCustomRentReminderEmail({
   studentName = 'Resident',
   rentMonth = '',
   pendingAmount = 0,
-  dueDate = ''
+  dueDate = '',
+  transporterOptions = {}
 }) {
+  let smtpMeta = { host: null, port: null, resolvedIp: null, addressFamily: null };
   try {
     if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(to).trim())) {
       return { success: false, error: 'Invalid or missing recipient email address.' };
     }
 
-    const { configured, from, transporter } = createSmtpTransporter();
+    const { configured, host, port, resolvedIp, addressFamily, from, transporter } = await createSmtpTransporter(transporterOptions);
+    smtpMeta = { host, port, resolvedIp, addressFamily };
     if (!configured || !transporter) {
       return {
         success: false,
@@ -737,17 +865,28 @@ async function sendCustomRentReminderEmail({
       html: htmlContent
     });
 
+    console.info(
+      `[EmailService] Rent reminder delivered: to=${String(to).trim()} host=${smtpMeta.host} port=${smtpMeta.port} resolvedIp=${smtpMeta.resolvedIp} family=IPv${smtpMeta.addressFamily} messageId=${info.messageId}`
+    );
+
     return {
       success: true,
       messageId: info.messageId,
-      providerResponse: info.response || '250 OK'
+      providerResponse: info.response || '250 OK',
+      resolvedIp: smtpMeta.resolvedIp,
+      addressFamily: smtpMeta.addressFamily
     };
   } catch (err) {
-    console.error('[EmailService] Templated Rent Reminder Error:', err.message);
+    const diag = formatSafeSmtpDiagnostic(err, smtpMeta);
+    console.error(
+      `[EmailService] Templated Rent Reminder Error: to=${String(to || '').trim()} host=${diag.host || 'unknown'} port=${diag.port || 'unknown'} resolvedIp=${diag.resolvedIp || 'unresolved'} family=${diag.addressFamily ? 'IPv' + diag.addressFamily : 'unknown'} code=${diag.code || 'NONE'} responseCode=${diag.responseCode || 'NONE'} reason=${diag.error}`
+    );
     return {
       success: false,
-      error: err.message,
-      providerResponse: err.response || null
+      error: diag.error,
+      providerResponse: err.response || null,
+      resolvedIp: diag.resolvedIp,
+      addressFamily: diag.addressFamily
     };
   }
 }
@@ -760,6 +899,8 @@ module.exports = {
   sendRentReminderEmail,
   sendCustomRentReminderEmail,
   getGmailSmtpConfig,
+  resolveIpv4SmtpTarget,
+  createSmtpTransporter,
   verifySmtpConnection,
   sendStayStatusEmail,
   sendComplaintStatusEmail,

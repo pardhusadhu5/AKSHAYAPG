@@ -660,14 +660,18 @@ async function sendTestReminderEmail(req, res) {
     if (!mailRes.success) {
       return res.status(502).json({
         success: false,
-        message: `Test email delivery failed: ${mailRes.error || 'Unknown SMTP error'}`
+        message: `Test email delivery failed: ${mailRes.error || 'Unknown SMTP error'}`,
+        resolvedIp: mailRes.resolvedIp || null,
+        addressFamily: mailRes.addressFamily || null
       });
     }
 
     res.status(200).json({
       success: true,
       message: `Test email sent successfully to ${String(to).trim()}.`,
-      messageId: mailRes.messageId
+      messageId: mailRes.messageId,
+      resolvedIp: mailRes.resolvedIp || null,
+      addressFamily: mailRes.addressFamily || null
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
