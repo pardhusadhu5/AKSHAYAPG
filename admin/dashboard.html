@@ -2605,9 +2605,10 @@
         <i data-lucide="door-closed"></i>
         <span>Rooms & Beds</span>
       </div>
-      <div class="menu-item" data-panel="paymentsPanel">
+      <div class="menu-item" data-panel="paymentsPanel" id="paymentsMenuLink">
         <i data-lucide="indian-rupee"></i>
         <span>Payments</span>
+        <span id="paymentsPendingBadge" style="margin-left:auto; background:#ef4444; color:white; font-size:0.7rem; font-weight:700; padding:2px 6px; border-radius:10px; display:none;">0</span>
       </div>
       <div class="menu-item" data-panel="expensesPanel" id="expensesMenuLink">
         <i data-lucide="receipt"></i>
@@ -3008,6 +3009,28 @@
 
     <!-- 4. PAYMENTS PANEL -->
     <div class="panel-view" id="paymentsPanel">
+      <!-- Pending Payment Reviews Alert & Queue Card (Always Visible at Top of Payments) -->
+      <div id="pendingPaymentReviewsBanner" class="glass-card" style="padding:16px 18px; margin-bottom:18px; border-left:4px solid #f59e0b; background:#fffbeb;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div style="min-width:0; flex:1 1 260px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <h3 style="margin:0; font-size:1rem; font-weight:800; color:#92400e;">Pending Payment Reviews</h3>
+              <span id="paymentsPanelPendingCountBadge" style="background:#dc2626; color:#fff; font-size:0.72rem; font-weight:800; padding:2px 8px; border-radius:999px;">0</span>
+            </div>
+            <p id="pendingPaymentReviewsSubtitle" style="margin:4px 0 0 0; font-size:0.78rem; color:#78350f;">Loading pending payment proof submissions...</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="btn btn-primary btn-sm" style="background:#d97706; border-color:#d97706; white-space:nowrap;" onclick="openPendingReviewsTab()">
+              <i data-lucide="shield-alert" style="width:14px; height:14px;"></i> Open Verification Queue
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" style="border-color:#fcd34d; color:#92400e; background:#fff; white-space:nowrap;" onclick="fetchAdminQrSubmissionsBadge()">
+              <i data-lucide="refresh-cw" style="width:13px; height:13px;"></i> Refresh
+            </button>
+          </div>
+        </div>
+        <div id="pendingPaymentReviewsQueueList" style="display:none; margin-top:14px; grid-template-columns:repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap:12px;"></div>
+      </div>
+
       <!-- Finance Sub-Tabs Navigation (Monthly Rent vs Security Deposits vs QR Verification) -->
       <div class="finance-subtabs">
         <button id="tabBtnMonthlyRent" class="btn btn-primary btn-sm finance-subtab-btn" onclick="switchFinanceTab('rent')">
@@ -3316,12 +3339,11 @@
           </div>
 
           <div class="qr-filter-pills">
-            <button type="button" class="btn btn-primary btn-sm qr-filter-btn" data-status="all" onclick="filterQrSubmissions('all', this)">All Receipts</button>
-            <button type="button" class="btn btn-outline btn-sm qr-filter-btn" data-status="UNDER_REVIEW" onclick="filterQrSubmissions('UNDER_REVIEW', this)" style="color:var(--dark-slate);">Receipt Submitted – Under Admin Review</button>
-            <button type="button" class="btn btn-outline btn-sm qr-filter-btn" data-status="VERIFICATION_REQUIRED" onclick="filterQrSubmissions('VERIFICATION_REQUIRED', this)" style="color:var(--dark-slate);">Verification Required</button>
-            <button type="button" class="btn btn-outline btn-sm qr-filter-btn" data-status="REUPLOAD_REQUIRED" onclick="filterQrSubmissions('REUPLOAD_REQUIRED', this)" style="color:var(--dark-slate);">Receipt Re-upload Required</button>
-            <button type="button" class="btn btn-outline btn-sm qr-filter-btn" data-status="APPROVED" onclick="filterQrSubmissions('APPROVED', this)" style="color:var(--dark-slate);">Payment Verified – Receipt Generated</button>
-            <button type="button" class="btn btn-outline btn-sm qr-filter-btn" data-status="REJECTED" onclick="filterQrSubmissions('REJECTED', this)" style="color:var(--dark-slate);">Payment Rejected</button>
+            <button type="button" class="btn btn-outline btn-sm qr-filter-btn" data-status="PENDING_REVIEWS" onclick="filterQrSubmissions('PENDING_REVIEWS', this)" style="color:var(--dark-slate);">Pending Reviews (<span id="qrPendingTabFilterCount">0</span>)</button>
+            <button type="button" class="btn btn-outline btn-sm qr-filter-btn" data-status="APPROVED" onclick="filterQrSubmissions('APPROVED', this)" style="color:var(--dark-slate);">Approved Payments</button>
+            <button type="button" class="btn btn-outline btn-sm qr-filter-btn" data-status="REJECTED" onclick="filterQrSubmissions('REJECTED', this)" style="color:var(--dark-slate);">Rejected Submissions</button>
+            <button type="button" class="btn btn-outline btn-sm qr-filter-btn" data-status="REUPLOAD_REQUIRED" onclick="filterQrSubmissions('REUPLOAD_REQUIRED', this)" style="color:var(--dark-slate);">Re-upload Requested</button>
+            <button type="button" class="btn btn-primary btn-sm qr-filter-btn" data-status="all" onclick="filterQrSubmissions('all', this)">All Payment Records</button>
           </div>
 
           <div class="ui-desktop-only table-responsive" style="overflow-x:auto;">
@@ -11099,9 +11121,13 @@
       if (typeof fetchAdminQrSubmissionsBadge === 'function') fetchAdminQrSubmissionsBadge();
     }
 
-    function openQrVerificationFromNotification(statusFilter = 'UNDER_REVIEW') {
+    function openPendingReviewsTab() {
+      openQrVerificationFromNotification('PENDING_REVIEWS');
+    }
+
+    function openQrVerificationFromNotification(statusFilter = 'PENDING_REVIEWS') {
       closeAdminNotiPanel();
-      const targetFilter = statusFilter || 'UNDER_REVIEW';
+      const targetFilter = (statusFilter === 'UNDER_REVIEW' || !statusFilter) ? 'PENDING_REVIEWS' : statusFilter;
       activeQrSubStatusFilter = targetFilter;
       document.querySelectorAll('.qr-filter-btn').forEach(b => {
         const isMatch = b.getAttribute('data-status') === targetFilter;
@@ -11121,8 +11147,8 @@
       const c = String(category || '').toUpperCase();
       const m = String(rawMessage || '').toLowerCase();
 
-      if (t.includes('qr_payment') || t === 'payment_under_review' || m.includes('qr receipt') || m.includes('utr')) {
-        openQrVerificationFromNotification('UNDER_REVIEW');
+      if (t.includes('qr_payment') || t === 'payment_under_review' || m.includes('qr receipt') || m.includes('utr') || m.includes('payment proof')) {
+        openQrVerificationFromNotification('PENDING_REVIEWS');
       } else if (c === 'PAYMENT' || t.includes('payment') || t.includes('rent')) {
         switchPanel('paymentsPanel');
         switchFinanceTab('rent');
@@ -11790,6 +11816,8 @@
             fetchComplaintsManagement(true);
           } else if (activePanel && activePanel.id === 'foodPanel' && typeof fetchFoodManagement === 'function') {
             fetchFoodManagement(true);
+          } else if (activePanel && activePanel.id === 'paymentsPanel' && typeof fetchAdminQrSubmissionsBadge === 'function') {
+            fetchAdminQrSubmissionsBadge();
           }
         }
       });
@@ -15374,6 +15402,7 @@
     let qrSubSearchQuery = '';
     let qrSearchDebounce = null;
     let cachedQrSubmissions = [];
+    let cachedPendingQrSubmissions = [];
     let activeReviewSubmissionId = null;
 
     function escapeQrHtml(str) {
@@ -15392,17 +15421,23 @@
     }
 
     function getQrStatusBadgeHtml(status, label) {
-      const safeLabel = escapeQrHtml(label || status);
-      if (status === 'APPROVED') {
-        return `<span class="status-badge active" style="white-space:nowrap;">${safeLabel}</span>`;
+      const norm = String(status || '').toUpperCase();
+      if (norm === 'APPROVED' || norm === 'VERIFIED') {
+        return `<span class="status-badge active" style="white-space:nowrap;">APPROVED</span>`;
       }
-      if (status === 'REJECTED') {
-        return `<span class="status-badge inactive" style="background:#fee2e2; color:#b91c1c; border-color:#fca5a5; white-space:nowrap;">${safeLabel}</span>`;
+      if (norm === 'REJECTED') {
+        return `<span class="status-badge inactive" style="background:#fee2e2; color:#b91c1c; border-color:#fca5a5; white-space:nowrap;">REJECTED</span>`;
       }
-      if (status === 'REUPLOAD_REQUIRED' || status === 'VERIFICATION_REQUIRED') {
-        return `<span class="status-badge partially" style="background:#ffedd5; color:#c2410c; border-color:#fdba74; white-space:nowrap;">${safeLabel}</span>`;
+      if (norm === 'REUPLOAD_REQUIRED') {
+        return `<span class="status-badge partially" style="background:#ffedd5; color:#c2410c; border-color:#fdba74; white-space:nowrap;">RE-UPLOAD REQUIRED</span>`;
       }
-      return `<span class="status-badge partially" style="background:#fef3c7; color:#92400e; border-color:#fcd34d; white-space:nowrap;">${safeLabel}</span>`;
+      if (norm === 'VERIFICATION_REQUIRED') {
+        return `<span class="status-badge partially" style="background:#ffedd5; color:#c2410c; border-color:#fdba74; white-space:nowrap;">PENDING REVIEW · CHECK</span>`;
+      }
+      if (norm === 'PENDING_REVIEW' || norm === 'UNDER_REVIEW') {
+        return `<span class="status-badge partially" style="background:#fef3c7; color:#92400e; border-color:#fcd34d; white-space:nowrap;">PENDING REVIEW</span>`;
+      }
+      return `<span class="status-badge partially" style="background:#fef3c7; color:#92400e; border-color:#fcd34d; white-space:nowrap;">${escapeQrHtml(label || norm || 'PENDING REVIEW')}</span>`;
     }
 
     async function fetchAdminQrConfig() {
@@ -15627,13 +15662,35 @@
 
     function updateQrBadgeAndStats(summary) {
       if (!summary) return;
-      const badge = document.getElementById('qrPendingReviewNavBadge');
-      const underRev = Number(summary.underReviewCount || 0);
-      latestQrPendingCount = underRev;
-      if (badge) {
-        badge.innerText = String(underRev);
-        badge.style.display = underRev > 0 ? 'inline-block' : 'none';
+      const pendingCount = Number(summary.pendingReviewCount ?? summary.underReviewCount ?? 0);
+      latestQrPendingCount = pendingCount;
+
+      const sidebarBadge = document.getElementById('paymentsPendingBadge');
+      if (sidebarBadge) {
+        if (pendingCount > 0) {
+          sidebarBadge.innerText = String(pendingCount);
+          sidebarBadge.style.display = 'inline-block';
+        } else {
+          sidebarBadge.innerText = '0';
+          sidebarBadge.style.display = 'none';
+        }
       }
+
+      const badge = document.getElementById('qrPendingReviewNavBadge');
+      if (badge) {
+        badge.innerText = String(pendingCount);
+        badge.style.display = pendingCount > 0 ? 'inline-block' : 'none';
+      }
+
+      const panelCountBadge = document.getElementById('paymentsPanelPendingCountBadge');
+      if (panelCountBadge) {
+        panelCountBadge.innerText = String(pendingCount);
+        panelCountBadge.style.display = pendingCount > 0 ? 'inline-block' : 'none';
+      }
+
+      const filterCountEl = document.getElementById('qrPendingTabFilterCount');
+      if (filterCountEl) filterCountEl.innerText = String(pendingCount);
+
       if (typeof syncHeaderNotificationBadge === 'function') syncHeaderNotificationBadge();
       const elUnder = document.getElementById('qrStatUnderReview');
       const elPendingAmt = document.getElementById('qrStatPendingAmount');
@@ -15641,23 +15698,88 @@
       const elReup = document.getElementById('qrStatReupload');
       const elRej = document.getElementById('qrStatRejected');
 
-      if (elUnder) elUnder.innerText = String(underRev);
+      if (elUnder) elUnder.innerText = String(pendingCount);
       if (elPendingAmt) elPendingAmt.innerText = `₹${Number(summary.pendingAmount || 0).toLocaleString('en-IN')} awaiting verification`;
       if (elApp) elApp.innerText = String(summary.approvedCount || 0);
       if (elReup) elReup.innerText = String(summary.reuploadRequiredCount || 0);
       if (elRej) elRej.innerText = String(summary.rejectedCount || 0);
     }
 
+    function renderPendingPaymentReviewsBanner(items) {
+      const banner = document.getElementById('pendingPaymentReviewsBanner');
+      const subtitle = document.getElementById('pendingPaymentReviewsSubtitle');
+      const listEl = document.getElementById('pendingPaymentReviewsQueueList');
+      if (!banner || !listEl) return;
+
+      const queue = Array.isArray(items) ? items : [];
+      if (queue.length === 0) {
+        banner.style.borderLeftColor = '#10b981';
+        banner.style.background = '#f0fdf4';
+        if (subtitle) subtitle.innerText = 'No pending payment proofs awaiting verification. Submitted student proofs always appear here before approval.';
+        listEl.style.display = 'none';
+        listEl.innerHTML = '';
+        return;
+      }
+
+      banner.style.borderLeftColor = '#f59e0b';
+      banner.style.background = '#fffbeb';
+      if (subtitle) {
+        subtitle.innerText = `${queue.length} student payment proof submission${queue.length === 1 ? '' : 's'} waiting for admin verification & approval.`;
+      }
+      listEl.style.display = 'grid';
+      listEl.innerHTML = queue.map(sub => {
+        const payType = sub.paymentType || (sub.billingMonth && String(sub.billingMonth).toUpperCase() === 'ADMISSION' ? 'Advance Fee' : 'Monthly Rent');
+        const cycleLabel = sub.billingMonth ? formatBillingMonthLabel(sub.billingMonth) : 'Hostel Fee';
+        const subDt = sub.submittedAt ? formatStandardDateTime(sub.submittedAt) : '—';
+        const roomBed = sub.roomNumber
+          ? `Room ${escapeQrHtml(sub.roomNumber)}${sub.bedNumber ? ' · Bed ' + escapeQrHtml(sub.bedNumber) : ''}`
+          : 'Unassigned Room';
+        const isPdf = sub.receiptUrl && /\.pdf(\?|$)/i.test(sub.receiptUrl);
+        const proofThumbHtml = sub.receiptUrl
+          ? (isPdf
+              ? `<div style="width:46px; height:46px; border-radius:8px; background:#eff6ff; border:1px solid #bfdbfe; display:flex; align-items:center; justify-content:center; font-size:0.68rem; font-weight:800; color:#1d4ed8; flex-shrink:0;">PDF</div>`
+              : `<img src="${escapeQrHtml(sub.receiptUrl)}" alt="Proof" style="width:46px; height:46px; object-fit:cover; border-radius:8px; border:1px solid #cbd5e1; background:#fff; flex-shrink:0;">`)
+          : '';
+        return `
+          <div style="background:#ffffff; border:1px solid #fde68a; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:10px; min-width:0;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+              <div style="min-width:0;">
+                <div style="font-weight:800; color:var(--dark-slate); font-size:0.9rem; word-break:break-word;">${escapeQrHtml(sub.studentName || 'Student')}</div>
+                <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">${roomBed}</div>
+              </div>
+              ${getQrStatusBadgeHtml(sub.status, sub.statusLabel)}
+            </div>
+            <div style="display:flex; gap:10px; align-items:center; background:#f8fafc; padding:8px 10px; border-radius:8px; border:1px solid #e2e8f0;">
+              ${proofThumbHtml}
+              <div style="min-width:0; flex:1; font-size:0.76rem; line-height:1.4;">
+                <div><strong>${escapeQrHtml(payType)}:</strong> ${escapeQrHtml(cycleLabel)}</div>
+                <div><strong>Amount:</strong> <span style="color:#059669; font-weight:800;">₹${Number(sub.amount || 0).toLocaleString('en-IN')}</span></div>
+                <div style="color:var(--text-muted);">Submitted: ${escapeQrHtml(subDt)}</div>
+              </div>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm" style="flex:1 1 auto;" onclick="openQrReviewModal(${sub.id})">View Proof</button>
+              <button type="button" class="btn btn-primary btn-sm" style="flex:1 1 auto; background:#059669; border-color:#059669;" onclick="openQrReviewModal(${sub.id}, 'APPROVE')">Approve</button>
+              <button type="button" class="btn btn-outline btn-sm" style="flex:1 1 auto; color:#dc2626; border-color:#fca5a5;" onclick="openQrReviewModal(${sub.id}, 'REJECT')">Reject</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
     async function fetchAdminQrSubmissionsBadge() {
       const token = localStorage.getItem('token');
       if (!token) return;
       try {
-        const res = await fetch('/api/payments/admin/qr-submissions?status=UNDER_REVIEW', {
+        const res = await fetch('/api/payments/admin/qr-submissions?status=PENDING_REVIEWS', {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         const data = await res.json();
         if (data.success && data.summary) {
           updateQrBadgeAndStats(data.summary);
+          cachedPendingQrSubmissions = data.submissions || [];
+          renderPendingPaymentReviewsBanner(cachedPendingQrSubmissions);
         }
       } catch (_) {}
     }
@@ -15748,6 +15870,11 @@
         const subDt = sub.submittedAt ? formatStandardDateTime(sub.submittedAt) : '—';
         const payDt = sub.paymentDate ? formatStandardDate(sub.paymentDate) : '—';
         const isApproved = sub.status === 'APPROVED';
+        const isPending = sub.status === 'PENDING_REVIEW' || sub.status === 'UNDER_REVIEW' || sub.status === 'VERIFICATION_REQUIRED';
+        const payType = sub.paymentType || (sub.billingMonth && String(sub.billingMonth).toUpperCase() === 'ADMISSION' ? 'Advance Fee' : 'Monthly Rent');
+        const roomBedText = sub.roomNumber
+          ? `Room ${escapeQrHtml(sub.roomNumber)}${sub.bedNumber ? ' · Bed ' + escapeQrHtml(sub.bedNumber) : ''}`
+          : '';
         const remarksText = sub.adminRemarks ? escapeQrHtml(sub.adminRemarks) : (sub.notes ? `Student Note: ${escapeQrHtml(sub.notes)}` : '—');
         const reviewerText = sub.reviewedBy ? `By ${escapeQrHtml(sub.reviewedBy)}` : 'Awaiting Review';
 
@@ -15757,7 +15884,8 @@
               <div style="font-family:monospace; font-weight:700; color:var(--primary-deep); font-size:0.78rem;">${escapeQrHtml(sub.submissionNumber)}</div>
               <div style="font-size:0.73rem; color:var(--text-muted); margin-top:2px;">${subDt}</div>
               <div style="margin-top:5px; padding-top:4px; border-top:1px dashed #e2e8f0;">
-                <span style="font-weight:700; font-size:0.78rem; color:var(--dark-slate);">${escapeQrHtml(sub.billingMonth ? formatBillingMonthLabel(sub.billingMonth) : 'Hostel Fee')}</span>
+                <span style="display:inline-block; font-size:0.68rem; font-weight:700; color:#0f766e; background:#f0fdfa; border:1px solid #99f6e4; padding:1px 6px; border-radius:4px; margin-bottom:2px;">${escapeQrHtml(payType)}</span>
+                <span style="display:block; font-weight:700; font-size:0.78rem; color:var(--dark-slate);">${escapeQrHtml(sub.billingMonth ? formatBillingMonthLabel(sub.billingMonth) : 'Hostel Fee')}</span>
                 <span style="display:block; font-size:0.71rem; color:var(--text-muted); font-family:monospace;">${escapeQrHtml(sub.invoiceNumber || 'Direct / Custom')}</span>
               </div>
             </td>
@@ -15765,8 +15893,8 @@
               <div style="font-weight:700; color:var(--dark-slate); font-size:0.84rem;">${escapeQrHtml(sub.studentName || 'Student')}</div>
               <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">${escapeQrHtml(sub.studentCustomId || 'ID Pending')}</div>
               <div style="margin-top:4px;">
-                ${sub.roomNumber
-                  ? `<span style="display:inline-block; background:#eff6ff; color:#1d4ed8; border:1px solid #dbeafe; padding:2px 7px; border-radius:6px; font-size:0.72rem; font-weight:600;">Room ${escapeQrHtml(sub.roomNumber)}</span>`
+                ${roomBedText
+                  ? `<span style="display:inline-block; background:#eff6ff; color:#1d4ed8; border:1px solid #dbeafe; padding:2px 7px; border-radius:6px; font-size:0.72rem; font-weight:600;">${roomBedText}</span>`
                   : `<span style="display:inline-block; background:#f1f5f9; color:#64748b; padding:2px 7px; border-radius:6px; font-size:0.72rem;">Unassigned</span>`}
               </div>
             </td>
@@ -15788,15 +15916,16 @@
             </td>
             <td style="text-align:center;">
               <button type="button" class="btn btn-outline btn-sm" onclick="openQrReviewModal(${sub.id})" style="padding:5px 10px; font-size:0.75rem; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;">
-                <i data-lucide="eye" style="width:13px; height:13px;"></i> View Receipt
+                <i data-lucide="eye" style="width:13px; height:13px;"></i> View Proof
               </button>
             </td>
             <td style="text-align:center;">
               <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap;">
                 ${!isApproved ? `
-                  <button type="button" class="btn btn-primary btn-sm" style="padding:5px 11px; font-size:0.74rem; background:#059669; border-color:#059669; white-space:nowrap;" onclick="openQrReviewModal(${sub.id})">
-                    Verify / Review
+                  <button type="button" class="btn btn-primary btn-sm" style="padding:5px 11px; font-size:0.74rem; background:#059669; border-color:#059669; white-space:nowrap;" onclick="openQrReviewModal(${sub.id}, 'APPROVE')">
+                    Approve
                   </button>
+                  ${isPending ? `<button type="button" class="btn btn-outline btn-sm" style="padding:5px 10px; font-size:0.74rem; color:#dc2626; border-color:#fca5a5; white-space:nowrap;" onclick="openQrReviewModal(${sub.id}, 'REJECT')">Reject</button>` : ''}
                 ` : ''}
                 ${isApproved && sub.officialReceiptNumber ? `
                   <button type="button" class="btn btn-outline btn-sm" style="padding:5px 10px; font-size:0.74rem; color:#2563eb; border-color:#93c5fd; white-space:nowrap; display:inline-flex; align-items:center; gap:4px;" onclick="downloadAdminReceiptPdf('${escapeQrHtml(sub.officialReceiptNumber)}')">
@@ -15813,12 +15942,17 @@
         mobileList.innerHTML = meta.slice.map(sub => {
           const payDt = sub.paymentDate ? formatStandardDate(sub.paymentDate) : '—';
           const isApproved = sub.status === 'APPROVED';
+          const isPending = sub.status === 'PENDING_REVIEW' || sub.status === 'UNDER_REVIEW' || sub.status === 'VERIFICATION_REQUIRED';
+          const payType = sub.paymentType || (sub.billingMonth && String(sub.billingMonth).toUpperCase() === 'ADMISSION' ? 'Advance Fee' : 'Monthly Rent');
+          const roomBedText = sub.roomNumber
+            ? `Room ${escapeQrHtml(sub.roomNumber)}${sub.bedNumber ? ' · Bed ' + escapeQrHtml(sub.bedNumber) : ''}`
+            : 'Unassigned';
           return `
             <div class="ui-mobile-card">
               <div class="ui-mc-head">
                 <div>
                   <div class="ui-mc-title">${escapeQrHtml(sub.studentName || 'Student')}</div>
-                  <div class="ui-mc-sub">${escapeQrHtml(sub.submissionNumber)} &bull; ${escapeQrHtml(sub.billingMonth ? formatBillingMonthLabel(sub.billingMonth) : 'Hostel Fee')}</div>
+                  <div class="ui-mc-sub">${escapeQrHtml(sub.submissionNumber)} &bull; ${escapeQrHtml(payType)} &bull; ${escapeQrHtml(sub.billingMonth ? formatBillingMonthLabel(sub.billingMonth) : 'Hostel Fee')}</div>
                 </div>
                 <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
                   ${getQrStatusBadgeHtml(sub.status, sub.statusLabel)}
@@ -15827,13 +15961,14 @@
               </div>
               <div class="ui-mc-grid">
                 <div><div class="ui-mc-label">Amount</div><div class="ui-mc-val" style="color:#059669;">₹${Number(sub.amount || 0).toLocaleString('en-IN')}</div></div>
-                <div><div class="ui-mc-label">Paid Date</div><div class="ui-mc-val">${payDt}</div></div>
+                <div><div class="ui-mc-label">Submitted</div><div class="ui-mc-val">${sub.submittedAt ? formatStandardDateTime(sub.submittedAt) : payDt}</div></div>
                 <div><div class="ui-mc-label">UTR</div><div class="ui-mc-val" style="font-family:monospace;">${escapeQrHtml(sub.referenceNumber || sub.ocrExtractedUtr || '—')}</div></div>
-                <div><div class="ui-mc-label">Room</div><div class="ui-mc-val">${sub.roomNumber ? `Room ${escapeQrHtml(sub.roomNumber)}` : 'Unassigned'}</div></div>
+                <div><div class="ui-mc-label">Room / Bed</div><div class="ui-mc-val">${roomBedText}</div></div>
               </div>
               <div class="ui-mc-actions">
-                <button type="button" class="btn btn-outline btn-sm" onclick="openQrReviewModal(${sub.id})">View Receipt</button>
-                ${!isApproved ? `<button type="button" class="btn btn-primary btn-sm" style="background:#059669; border-color:#059669;" onclick="openQrReviewModal(${sub.id})">Verify / Review</button>` : ''}
+                <button type="button" class="btn btn-outline btn-sm" onclick="openQrReviewModal(${sub.id})">View Proof</button>
+                ${!isApproved ? `<button type="button" class="btn btn-primary btn-sm" style="background:#059669; border-color:#059669;" onclick="openQrReviewModal(${sub.id}, 'APPROVE')">Approve</button>` : ''}
+                ${isPending ? `<button type="button" class="btn btn-outline btn-sm" style="color:#dc2626; border-color:#fca5a5;" onclick="openQrReviewModal(${sub.id}, 'REJECT')">Reject</button>` : ''}
                 ${isApproved && sub.officialReceiptNumber ? `<button type="button" class="btn btn-outline btn-sm" style="color:#2563eb; border-color:#93c5fd;" onclick="downloadAdminReceiptPdf('${escapeQrHtml(sub.officialReceiptNumber)}')">PDF Receipt</button>` : ''}
               </div>
             </div>
@@ -15875,8 +16010,9 @@
       }
     }
 
-    function openQrReviewModal(id) {
-      const sub = cachedQrSubmissions.find(s => Number(s.id) === Number(id));
+    function openQrReviewModal(id, focusIntent = '') {
+      const sub = (cachedQrSubmissions || []).find(s => Number(s.id) === Number(id))
+        || (cachedPendingQrSubmissions || []).find(s => Number(s.id) === Number(id));
       if (!sub) return;
       activeReviewSubmissionId = sub.id;
 
@@ -15959,6 +16095,10 @@
       }
 
       openModal('qrReceiptReviewModal');
+      if (focusIntent === 'REJECT') {
+        const remInput = document.getElementById('qrReviewRemarksInput');
+        if (remInput) setTimeout(() => remInput.focus(), 120);
+      }
       if (typeof lucide !== 'undefined') lucide.createIcons();
     }
 
@@ -15971,6 +16111,12 @@
       if (action === 'APPROVE' && !bankVerified) {
         AppToast.show('Mandatory Check: Please check your actual bank/UPI transaction statement first and tick the confirmation box before approving.');
         if (bankChk) bankChk.focus();
+        return;
+      }
+
+      if (action === 'REJECT' && !remarks) {
+        AppToast.show('Please enter a rejection reason before rejecting this payment submission.');
+        document.getElementById('qrReviewRemarksInput')?.focus();
         return;
       }
 
@@ -15999,7 +16145,9 @@
         if (data.success) {
           showAdminToast(data.message || 'Verification status updated.', action === 'APPROVE' ? 'success' : 'info');
           closeModal('qrReceiptReviewModal');
-          await fetchAdminQrSubmissions(true);
+          if (typeof fetchAdminQrSubmissionsBadge === 'function') await fetchAdminQrSubmissionsBadge();
+          const qrSec = document.getElementById('financeQrVerificationSection');
+          if (qrSec && qrSec.style.display !== 'none') await fetchAdminQrSubmissions(true);
           if (typeof fetchPaymentsLedger === 'function') fetchPaymentsLedger();
           if (typeof fetchStatsAndRecent === 'function') fetchStatsAndRecent();
         } else {
@@ -16017,10 +16165,8 @@
       }
     }
 
-    // Fetch pending QR verification badge count shortly after load
-    setTimeout(() => {
-      if (typeof fetchAdminQrSubmissionsBadge === 'function') fetchAdminQrSubmissionsBadge();
-    }, 800);
+    // Fetch pending QR verification badge count immediately on dashboard load
+    if (typeof fetchAdminQrSubmissionsBadge === 'function') fetchAdminQrSubmissionsBadge();
 
 </script>
 
@@ -16561,8 +16707,8 @@
       </div>
 
       <div class="form-group" style="margin-bottom:12px;">
-        <label class="form-label" for="qrReviewRemarksInput">Admin Verification Remarks (Internal verification note / rejection reason)</label>
-        <textarea id="qrReviewRemarksInput" class="form-input" rows="2" placeholder="e.g. UTR matched in SBI bank statement, or screenshot cropped/blurry — please re-upload with UTR visible."></textarea>
+        <label class="form-label" for="qrReviewRemarksInput">Admin Verification Remarks / Rejection Reason (Required for Rejection)</label>
+        <textarea id="qrReviewRemarksInput" class="form-input" rows="2" placeholder="e.g. UTR matched in SBI bank statement, or reject reason: Payment not received / invalid screenshot."></textarea>
       </div>
 
       <label id="qrModalBankVerifiedWrap" style="display:flex; align-items:flex-start; gap:8px; background:#ecfdf5; border:1px solid #6ee7b7; padding:10px 12px; border-radius:8px; margin-bottom:14px; font-size:0.82rem; color:#065f46; font-weight:600; cursor:pointer;">

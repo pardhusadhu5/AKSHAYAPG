@@ -1836,6 +1836,7 @@ async function sendDueReminders(req, res) {
 
 const QR_STATUS_LABELS = {
   PENDING: 'Payment Pending',
+  PENDING_REVIEW: 'Pending Admin Review',
   UNDER_REVIEW: 'Receipt Submitted – Under Admin Review',
   VERIFICATION_REQUIRED: 'Verification Required',
   REUPLOAD_REQUIRED: 'Receipt Re-upload Required',
@@ -1843,6 +1844,8 @@ const QR_STATUS_LABELS = {
   PARTIAL: 'Partially Paid',
   APPROVED: 'Payment Verified – Receipt Generated'
 };
+
+const PENDING_PAYMENT_REVIEW_STATUSES = ['PENDING_REVIEW', 'UNDER_REVIEW', 'VERIFICATION_REQUIRED'];
 
 function toStoredFileUrl(fileObj) {
   if (!fileObj) return '';
@@ -1870,7 +1873,7 @@ function computeLocalFileHash(fileObj) {
   return crypto.createHash('sha256').update(buf).digest('hex');
 }
 
-const ACTIVE_UTR_STATUSES = ['PENDING', 'UNDER_REVIEW', 'VERIFICATION_REQUIRED', 'VERIFIED', 'APPROVED'];
+const ACTIVE_UTR_STATUSES = ['PENDING', 'PENDING_REVIEW', 'UNDER_REVIEW', 'VERIFICATION_REQUIRED', 'VERIFIED', 'APPROVED'];
 const VERIFIED_UTR_STATUSES = ['VERIFIED', 'APPROVED'];
 
 const UTR_MESSAGES = {
@@ -2191,7 +2194,12 @@ async function getQrSettingsMap(db) {
 
 function formatQrSubmissionRow(row) {
   if (!row) return null;
-  const status = row.status || 'UNDER_REVIEW';
+  const status = row.status || 'PENDING_REVIEW';
+  const rawBillingCycle = String(row.billingMonth || row.billingmonth || row.paymentBillingMonth || row.paymentbillingmonth || '').trim();
+  const upperCycle = rawBillingCycle.toUpperCase();
+  const paymentType = (!rawBillingCycle || upperCycle === 'ADMISSION' || upperCycle === 'ADVANCE_FEE' || upperCycle === 'ADVANCE FEE')
+    ? 'Advance Fee'
+    : 'Monthly Rent';
   let parsedCandidates = [];
   let parsedFlags = [];
   try {
@@ -2215,7 +2223,9 @@ function formatQrSubmissionRow(row) {
     bedNumber: row.bedNumber || row.bednumber || null,
     feeId: row.feeId ?? row.feeid ?? null,
     invoiceNumber: row.invoiceNumber || row.invoicenumber || null,
-    billingMonth: row.billingMonth || row.billingmonth || row.paymentBillingMonth || row.paymentbillingmonth || null,
+    billingMonth: rawBillingCycle || null,
+    paymentType,
+    isPendingReview: PENDING_PAYMENT_REVIEW_STATUSES.includes(status),
     feeStatus: row.feeStatus || row.feestatus || null,
     expectedAmount: row.expectedAmount != null ? parseFloat(row.expectedAmount) : (row.expectedamount != null ? parseFloat(row.expectedamount) : null),
     amountDue: row.amountDue != null ? parseFloat(row.amountDue) : (row.amountdue != null ? parseFloat(row.amountdue) : null),
@@ -2607,7 +2617,7 @@ async function submitQrPaymentReceipt(req, res) {
         return res.status(404).json({ success: false, message: 'Original payment submission was not found for your account.' });
       }
       const exStatus = String(existingMutableSub.status || '').toUpperCase();
-      if (!['UNDER_REVIEW', 'VERIFICATION_REQUIRED', 'REUPLOAD_REQUIRED'].includes(exStatus)) {
+      if (!['PENDING_REVIEW', 'UNDER_REVIEW', 'VERIFICATION_REQUIRED', 'REUPLOAD_REQUIRED'].includes(exStatus)) {
         removeLocalTempFile(req.file);
         return res.status(409).json({
           success: false,
@@ -2718,7 +2728,7 @@ async function submitQrPaymentReceipt(req, res) {
 
       const { rows: dupRows } = await db.query(
         `SELECT id, submissionNumber FROM qr_payment_submissions
-         WHERE studentId = $1 AND feeId = $2 AND status IN ('UNDER_REVIEW', 'VERIFICATION_REQUIRED')
+         WHERE studentId = $1 AND feeId = $2 AND status IN ('PENDING_REVIEW', 'UNDER_REVIEW', 'VERIFICATION_REQUIRED')
            AND ($3::int IS NULL OR id <> $3)
          LIMIT 1`,
         [student.id, feeId, updateSubId]
@@ -2733,7 +2743,7 @@ async function submitQrPaymentReceipt(req, res) {
     } else if (billingMonth) {
       const { rows: dupMonthRows } = await db.query(
         `SELECT id, submissionNumber FROM qr_payment_submissions
-         WHERE studentId = $1 AND billingMonth = $2 AND status IN ('UNDER_REVIEW', 'VERIFICATION_REQUIRED')
+         WHERE studentId = $1 AND billingMonth = $2 AND status IN ('PENDING_REVIEW', 'UNDER_REVIEW', 'VERIFICATION_REQUIRED')
            AND ($3::int IS NULL OR id <> $3)
          LIMIT 1`,
         [student.id, billingMonth, updateSubId]
@@ -2767,9 +2777,9 @@ async function submitQrPaymentReceipt(req, res) {
     const submissionNumber = `QR-${now.getFullYear()}-${String(Date.now()).slice(-6)}${Math.floor(10 + Math.random() * 89)}`;
     const notes = req.body.notes ? String(req.body.notes).trim() : null;
 
-    // Strict backend-enforced initial status (never accept approved/verified status from student request)
-    const enforcedStatus = 'UNDER_REVIEW';
-    const enforcedLabel = QR_STATUS_LABELS.UNDER_REVIEW;
+    // Strict backend-enforced initial status (never accept approved/verified/paid status from student request)
+    const enforcedStatus = 'PENDING_REVIEW';
+    const enforcedLabel = QR_STATUS_LABELS.PENDING_REVIEW;
 
     let insertedRows;
     try {
@@ -2897,7 +2907,7 @@ async function submitQrPaymentReceipt(req, res) {
 
     await db.query(
       `INSERT INTO payment_verification_logs (submissionId, feeId, studentId, previousStatus, newStatus, action, remarks)
-       VALUES ($1, $2, $3, $4, 'UNDER_REVIEW', $5, $6)`,
+       VALUES ($1, $2, $3, $4, 'PENDING_REVIEW', $5, $6)`,
       [
         inserted.id,
         feeId,
@@ -2934,8 +2944,8 @@ async function submitQrPaymentReceipt(req, res) {
         userId: req.user.id,
         studentId: student.id,
         type: 'payment_under_review',
-        title: 'Receipt Submitted – Under Admin Review',
-        message: `Your payment receipt (${submissionNumber}, UTR: ${referenceNumber}) for ₹${amount.toLocaleString('en-IN')} is waiting for admin verification.`,
+        title: 'Payment Proof Submitted – Pending Admin Review',
+        message: `Your payment proof (${submissionNumber}, UTR: ${referenceNumber}) for ₹${amount.toLocaleString('en-IN')} is currently under review by the administration.`,
         category: 'payment',
         channel: 'in_app'
       });
@@ -2947,7 +2957,7 @@ async function submitQrPaymentReceipt(req, res) {
 
     res.status(201).json({
       success: true,
-      message: 'Receipt Submitted – Under Admin Review. Your payment proof is queued for admin bank/UPI verification.',
+      message: 'Your payment proof has been submitted successfully and is currently under review by the administration. Your payment will be confirmed once the admin verifies and approves it.',
       submission
     });
   } catch (err) {
@@ -3009,8 +3019,17 @@ async function getAdminQrSubmissions(req, res) {
     let paramIdx = 1;
 
     if (status && status !== 'all') {
-      whereConditions.push(`qs.status = $${paramIdx++}`);
-      params.push(status.toUpperCase());
+      const upperStatus = String(status).trim().toUpperCase();
+      if (upperStatus === 'PENDING_REVIEWS') {
+        whereConditions.push(`qs.status IN ('PENDING_REVIEW', 'UNDER_REVIEW', 'VERIFICATION_REQUIRED')`);
+      } else if (upperStatus === 'PENDING_REVIEW') {
+        whereConditions.push(`qs.status IN ('PENDING_REVIEW', 'UNDER_REVIEW')`);
+      } else if (upperStatus === 'APPROVED') {
+        whereConditions.push(`qs.status IN ('APPROVED', 'VERIFIED')`);
+      } else {
+        whereConditions.push(`qs.status = $${paramIdx++}`);
+        params.push(upperStatus);
+      }
     }
 
     if (search && search.trim()) {
@@ -3043,6 +3062,7 @@ async function getAdminQrSubmissions(req, res) {
        ${whereClause}
        ORDER BY
          CASE qs.status
+           WHEN 'PENDING_REVIEW' THEN 0
            WHEN 'UNDER_REVIEW' THEN 0
            WHEN 'VERIFICATION_REQUIRED' THEN 1
            WHEN 'REUPLOAD_REQUIRED' THEN 2
@@ -3056,12 +3076,13 @@ async function getAdminQrSubmissions(req, res) {
 
     const { rows: summaryRows } = await db.query(
       `SELECT
-         COUNT(*) FILTER (WHERE status = 'UNDER_REVIEW') AS underreviewcount,
+         COUNT(*) FILTER (WHERE status IN ('PENDING_REVIEW', 'UNDER_REVIEW', 'VERIFICATION_REQUIRED')) AS pendingreviewcount,
+         COUNT(*) FILTER (WHERE status IN ('PENDING_REVIEW', 'UNDER_REVIEW')) AS underreviewcount,
          COUNT(*) FILTER (WHERE status = 'VERIFICATION_REQUIRED') AS verreqcount,
-         COUNT(*) FILTER (WHERE status = 'APPROVED') AS approvedcount,
+         COUNT(*) FILTER (WHERE status IN ('APPROVED', 'VERIFIED')) AS approvedcount,
          COUNT(*) FILTER (WHERE status = 'REJECTED') AS rejectedcount,
          COUNT(*) FILTER (WHERE status = 'REUPLOAD_REQUIRED') AS reuploadcount,
-         COALESCE(SUM(amount) FILTER (WHERE status IN ('UNDER_REVIEW', 'VERIFICATION_REQUIRED')), 0) AS pendingamount
+         COALESCE(SUM(amount) FILTER (WHERE status IN ('PENDING_REVIEW', 'UNDER_REVIEW', 'VERIFICATION_REQUIRED')), 0) AS pendingamount
        FROM qr_payment_submissions`
     );
     const sum = summaryRows[0] || {};
@@ -3097,6 +3118,7 @@ async function getAdminQrSubmissions(req, res) {
         verificationLogs: logsBySub[r.id] || []
       })),
       summary: {
+        pendingReviewCount: parseInt(sum.pendingreviewcount || 0, 10),
         underReviewCount: parseInt(sum.underreviewcount || 0, 10),
         verificationRequiredCount: parseInt(sum.verreqcount || 0, 10),
         approvedCount: parseInt(sum.approvedcount || 0, 10),
@@ -3143,6 +3165,12 @@ async function reviewQrPaymentSubmission(req, res) {
     }
 
     const rawRemarks = req.body.remarks != null ? String(req.body.remarks).trim() : '';
+    if (action === 'REJECT' && !rawRemarks) {
+      return res.status(400).json({
+        success: false,
+        message: 'A rejection reason is required when rejecting a payment submission.'
+      });
+    }
     const reviewerName = req.user.name || req.user.username || req.user.email || 'Hostel Admin';
 
     client = await db.connect();
@@ -3329,6 +3357,17 @@ async function reviewQrPaymentSubmission(req, res) {
       feeId = targetFee.id;
     }
 
+    // Verify invoice belongs to submission student
+    if (Number(targetFee.studentId ?? targetFee.studentid) !== Number(studentId)) {
+      await client.query('ROLLBACK');
+      client.release();
+      client = null;
+      return res.status(400).json({
+        success: false,
+        message: 'Invoice ownership mismatch: submission cannot approve another student invoice.'
+      });
+    }
+
     // Re-check invoice payment eligibility inside row lock
     const curDue = parseFloat(targetFee.amountDue || targetFee.amountdue || 0);
     const curLate = parseFloat(targetFee.lateFee || targetFee.latefee || 0);
@@ -3337,12 +3376,24 @@ async function reviewQrPaymentSubmission(req, res) {
     const newPaid = curPaid + payAmt;
     if (curPaid >= totalTarget && totalTarget > 0) {
       await client.query('ROLLBACK');
+      client.release();
+      client = null;
       return res.status(409).json({
         success: false,
         message: 'Linked invoice is already completely paid. Duplicate payment approval prevented.'
       });
     }
-    const newFeeStatus = newPaid >= totalTarget ? 'paid' : 'partial';
+    if (totalTarget > 0 && newPaid + 0.01 < totalTarget) {
+      const remainingDue = Math.max(0, totalTarget - curPaid);
+      await client.query('ROLLBACK');
+      client.release();
+      client = null;
+      return res.status(400).json({
+        success: false,
+        message: `Partial payments cannot be approved. Submitted amount (₹${payAmt.toLocaleString('en-IN')}) is less than the pending balance due (₹${remainingDue.toLocaleString('en-IN')}). Please reject this submission with an underpayment reason.`
+      });
+    }
+    const newFeeStatus = 'paid';
 
     await client.query(
       `UPDATE payments
@@ -3352,6 +3403,16 @@ async function reviewQrPaymentSubmission(req, res) {
            updatedAt = CURRENT_TIMESTAMP
        WHERE id = $3`,
       [newPaid, newFeeStatus, feeId]
+    );
+
+    const { rows: otherUnpaid } = await client.query(
+      `SELECT id FROM payments WHERE studentId = $1 AND id <> $2 AND status <> 'paid'`,
+      [studentId, feeId]
+    );
+    const overallStudentPayStatus = otherUnpaid.length === 0 ? 'paid' : 'unpaid';
+    await client.query(
+      `UPDATE students SET paymentStatus = $1, updatedAt = CURRENT_TIMESTAMP WHERE id = $2`,
+      [overallStudentPayStatus, studentId]
     );
 
     const refNo = normApprovalUtr || sub.referenceNumber || sub.referencenumber || submissionNumber;

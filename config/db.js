@@ -424,8 +424,8 @@ async function initializeDatabase(db) {
       referenceNumber VARCHAR(255),
       notes TEXT,
       receiptUrl TEXT NOT NULL,
-      status VARCHAR(50) NOT NULL DEFAULT 'UNDER_REVIEW',
-      statusLabel VARCHAR(120) NOT NULL DEFAULT 'Receipt Submitted – Under Admin Review',
+      status VARCHAR(50) NOT NULL DEFAULT 'PENDING_REVIEW',
+      statusLabel VARCHAR(120) NOT NULL DEFAULT 'Pending Admin Review',
       adminRemarks TEXT,
       reviewedBy VARCHAR(255),
       reviewedById INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -442,6 +442,9 @@ async function initializeDatabase(db) {
     CREATE INDEX IF NOT EXISTS idx_qr_sub_fee ON qr_payment_submissions(feeId);
     CREATE INDEX IF NOT EXISTS idx_qr_sub_status ON qr_payment_submissions(status);
   `);
+
+  await db.query(`ALTER TABLE qr_payment_submissions ALTER COLUMN status SET DEFAULT 'PENDING_REVIEW'`).catch(() => {});
+  await db.query(`ALTER TABLE qr_payment_submissions ALTER COLUMN statusLabel SET DEFAULT 'Pending Admin Review'`).catch(() => {});
 
   // 7d. Official Payment Receipts Table (generated ONLY for verified/approved payments)
   await db.query(`

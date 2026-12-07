@@ -2810,6 +2810,11 @@
       });
     }
 
+    function isStudentQrPendingReview(status) {
+      const s = String(status || '').toUpperCase();
+      return s === 'PENDING_REVIEW' || s === 'UNDER_REVIEW' || s === 'VERIFICATION_REQUIRED';
+    }
+
     function filterAndRenderStudentFees(page = 1) {
       const tableBody = document.querySelector('#paymentsHistoryTable tbody');
       const mobileList = document.getElementById('studentPaymentsMobileList');
@@ -2871,10 +2876,10 @@
                 <i data-lucide="download" style="width:12px; height:12px; margin-right:3px;"></i>PDF
               </button>
             ` : ''}
-            ${!isPaidStatus && h.latestQrSubmission && h.latestQrSubmission.status === 'UNDER_REVIEW' ? `
-              <span class="status-badge partially" style="background:#fef3c7; color:#92400e; border-color:#fcd34d; font-size:0.68rem;">Under Review</span>
+            ${!isPaidStatus && h.latestQrSubmission && isStudentQrPendingReview(h.latestQrSubmission.status) ? `
+              <span class="status-badge partially" style="background:#fef3c7; color:#92400e; border-color:#fcd34d; font-size:0.68rem;">Pending Review</span>
             ` : ''}
-            ${!isPaidStatus && (!h.latestQrSubmission || h.latestQrSubmission.status !== 'UNDER_REVIEW') ? `
+            ${!isPaidStatus && (!h.latestQrSubmission || !isStudentQrPendingReview(h.latestQrSubmission.status)) ? `
               <button type="button" class="btn btn-primary" style="padding:4px 8px; font-size:0.74rem; background:#004D47; border-color:#004D47;" onclick='scrollToQrUploadForFee(${JSON.stringify(h)})'>QR Pay</button>
               <button type="button" class="btn btn-primary" style="padding:4px 8px; font-size:0.74rem; background:#16a34a; border-color:#16a34a;" onclick='openPaymentConfirmModal(${JSON.stringify(h)})'>Pay</button>
             ` : ''}
@@ -3030,11 +3035,11 @@
               payNowBtn.style.opacity = '0.6';
               payNowBtn.style.cursor = 'not-allowed';
               payNowBtn.innerHTML = '<i data-lucide="check-circle" style="width:18px; height:18px;"></i> Paid for Current Month';
-            } else if (curQr && curQr.status === 'UNDER_REVIEW') {
+            } else if (curQr && isStudentQrPendingReview(curQr.status)) {
               payNowBtn.disabled = true;
               payNowBtn.style.opacity = '0.85';
               payNowBtn.style.cursor = 'not-allowed';
-              payNowBtn.innerHTML = '<i data-lucide="clock" style="width:18px; height:18px;"></i> Receipt Submitted – Under Admin Review';
+              payNowBtn.innerHTML = '<i data-lucide="clock" style="width:18px; height:18px;"></i> Payment Proof Submitted – Pending Admin Review';
             } else {
               payNowBtn.disabled = false;
               payNowBtn.style.opacity = '1';
@@ -3081,8 +3086,8 @@
                     <span style="font-size:0.8rem; color:#b91c1c; font-weight:700;">₹${Number(bal).toLocaleString('en-IN')} &bull; ${UiRender.escapeHtml(due.status.toUpperCase())} &bull; Due: ${dStr}</span>
                   </div>
                   <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                    ${due.latestQrSubmission && (due.latestQrSubmission.status === 'UNDER_REVIEW' || due.latestQrSubmission.status === 'VERIFICATION_REQUIRED')
-                      ? `<span class="status-badge partially" style="background:#fef3c7; color:#92400e; border-color:#fcd34d;">${escapeStudentQrHtml(due.latestQrSubmission.statusLabel || 'Receipt Submitted – Under Admin Review')}</span>`
+                    ${due.latestQrSubmission && isStudentQrPendingReview(due.latestQrSubmission.status)
+                      ? `<span class="status-badge partially" style="background:#fef3c7; color:#92400e; border-color:#fcd34d;">${escapeStudentQrHtml(due.latestQrSubmission.statusLabel || 'Pending Admin Review')}</span>`
                       : `<button type="button" class="btn btn-primary" style="background:#004D47; border-color:#004D47; padding:6px 12px; font-size:0.8rem;" onclick='scrollToQrUploadForFee(${JSON.stringify(due)})'>Upload QR Receipt</button>
                          <button type="button" class="btn btn-outline" style="color:#ef4444; border-color:#fecaca; padding:6px 12px; font-size:0.8rem;" onclick='openPaymentConfirmModal(${JSON.stringify(due)})'>Pay Online</button>`
                     }
@@ -3898,7 +3903,7 @@
               Upload New Receipt
             </button>
           ` : ''}
-          ${sub.status === 'UNDER_REVIEW' ? '<span style="font-size:0.74rem; color:#92400e; font-weight:600;">Waiting Verification</span>' : ''}
+          ${isStudentQrPendingReview(sub.status) ? '<span style="font-size:0.74rem; color:#92400e; font-weight:600;">Pending Admin Review</span>' : ''}
         `;
 
         return `
@@ -4055,7 +4060,7 @@
             fb.style.background = '#fef3c7';
             fb.style.color = '#92400e';
             fb.style.border = '1px solid #fcd34d';
-            fb.innerText = data.message || 'Your payment receipt has been submitted successfully and is waiting for admin verification.';
+            fb.innerText = data.message || 'Your payment proof has been submitted successfully and is currently under review by the administration. Your payment will be confirmed once the admin verifies and approves it.';
           }
           document.getElementById('studentQrSubmitForm').reset();
           if (dtEl) dtEl.value = new Date().toISOString().split('T')[0];
