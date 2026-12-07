@@ -49,6 +49,7 @@ app.use('/api/food', foodRoutes);
 
 // Catch-all 404 handler for API routes (Returns JSON, preventing HTML fallback errors!)
 app.use('/api', (req, res) => {
+  console.warn(`[API 404] ${req.method} ${req.originalUrl}`);
   res.status(404).json({ success: false, message: `API endpoint ${req.originalUrl} not found.` });
 });
 
@@ -70,9 +71,12 @@ app.use((req, res) => {
 // Start Express Server and connect to Database
 async function startServer() {
   const server = app.listen(PORT, () => {
+    const smtpCfg = require('./services/emailService').getGmailSmtpConfig();
+    const hasSchedulerSecret = Boolean(String(process.env.SCHEDULER_SECRET || process.env.CRON_SECRET || '').trim());
     console.log(`====================================================`);
     console.log(`Akshaya Deluxe Hostel Management Server Active`);
     console.log(`URL: http://localhost:${PORT}`);
+    console.log(`Reminder Cron Route: POST /api/reminders/cron/run (SCHEDULER_SECRET=${hasSchedulerSecret ? 'SET' : 'MISSING'}, SMTP=${Boolean(smtpCfg.host && smtpCfg.user && smtpCfg.pass) ? 'SET' : 'MISSING'})`);
     console.log(`====================================================`);
   });
 

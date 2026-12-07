@@ -21,5 +21,12 @@ router.post('/auto/trigger', verifyToken, requireRole(['admin', 'manager']), rem
 
 // External Scheduler / Cron Trigger (Protected strictly by server-side SCHEDULER_SECRET header)
 router.post('/cron/run', reminderController.runScheduledRentCron);
+router.all('/cron/run', (req, res) => {
+  res.set('Allow', 'POST');
+  res.status(405).json({
+    success: false,
+    message: `Method ${req.method} is not allowed on /api/reminders/cron/run. Use HTTP POST with header 'x-scheduler-secret'.`
+  });
+});
 
 module.exports = router;

@@ -727,7 +727,7 @@ async function retryReminderLog(req, res) {
 // POST /api/reminders/cron/run (Protected by server-side secret header, never exposed to frontend)
 async function runScheduledRentCron(req, res) {
   try {
-    const configuredSecret = process.env.SCHEDULER_SECRET || process.env.CRON_SECRET || '';
+    const configuredSecret = String(process.env.SCHEDULER_SECRET || process.env.CRON_SECRET || '').trim();
     if (!configuredSecret) {
       return res.status(503).json({
         success: false,
@@ -735,17 +735,18 @@ async function runScheduledRentCron(req, res) {
       });
     }
 
-    const headerSecret = req.headers['x-scheduler-secret'] ||
+    const rawHeaderSecret = req.headers['x-scheduler-secret'] ||
       (req.headers['authorization'] && String(req.headers['authorization']).startsWith('Bearer ')
-        ? String(req.headers['authorization']).slice(7).trim()
+        ? String(req.headers['authorization']).slice(7)
         : '');
+    const headerSecret = String(rawHeaderSecret || '').trim();
 
     if (!headerSecret) {
       return res.status(401).json({ success: false, message: 'Unauthorized: Missing scheduler secret.' });
     }
 
-    const bufA = Buffer.from(String(configuredSecret));
-    const bufB = Buffer.from(String(headerSecret));
+    const bufA = Buffer.from(configuredSecret);
+    const bufB = Buffer.from(headerSecret);
     if (bufA.length !== bufB.length || !crypto.timingSafeEqual(bufA, bufB)) {
       return res.status(403).json({ success: false, message: 'Forbidden: Invalid scheduler secret.' });
     }
